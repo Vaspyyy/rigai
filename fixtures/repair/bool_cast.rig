@@ -1,0 +1,11 @@
+fn count_pos3(%a: i64, %b: i64, %c: i64) -> i64
+  effects [pure]
+{
+entry:
+  %pa: bool = gt.i64 %a, 0:i64
+  %pb: bool = gt.i64 %b, 0:i64
+  %pc: bool = gt.i64 %c, 0:i64
+  %s1: i64 = add.i64 %pa, %pb
+  %s2: i64 = add.i64 %s1, %pc
+  ret %s2
+}

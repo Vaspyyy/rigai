@@ -1,0 +1,28 @@
+fn chunk_in_bounds(%x: i64, %y: i64, %z: i64) -> bool
+  effects [pure]
+{
+entry:
+  %x0: bool = ge.i64 %x, 0:i64
+  %x1: bool = lt.i64 %x, 16:i64
+  %y0: bool = ge.i64 %y, 0:i64
+  %y1: bool = lt.i64 %y, 16:i64
+  %z0: bool = ge.i64 %z, 0:i64
+  %z1: bool = lt.i64 %z, 16:i64
+  %okx: bool = and.bool %x0, %x1
+  %oky: bool = and.bool %y0, %y1
+  %okz: bool = and.bool %z0, %z1
+  %okxy: bool = and.bool %okx, %oky
+  %ok: bool = and.bool %okxy, %okz
+  ret %ok
+}
+
+fn chunk_index(%x: i64, %y: i64, %z: i64) -> i64
+  effects [pure]
+{
+entry:
+  %x256: i64 = mul.i64 %x, 256:i64
+  %y16: i64 = mul.i64 %y, 16:i64
+  %xy: i64 = add.i64 %x256, %y16
+  %idx: i64 = add.i64 %xy, %z
+  ret %idx
+}

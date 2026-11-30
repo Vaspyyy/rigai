@@ -1,0 +1,149 @@
+"""Benchmark runner for the Milestone 1 held-out Rig task suite."""
+
+from __future__ import annotations
+
+import statistics
+import time
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from rigai.harness import HarnessConfig, run_work_order
+from rigai.protocol import Status, WorkResult
+from rigai.tasks import BenchmarkTask
+from rigai.workers import WorkerBackend
+
+
+@dataclass(frozen=True)
+class TaskRunSummary:
+    task_id: str
+    category: str
+    expected_status: str
+    actual_status: str
+    matched_expectation: bool
+    passed_first_attempt: bool
+    attempts: int
+    elapsed_ms: float
+    compile_errors: int
+    scope_errors: int
+    oracle_mismatches: int
+    runtime_errors: int
+    ttft_ms_list: list[float]
+    decode_tok_s_list: list[float]
+    prompt_tokens_total: int
+    completion_tokens_total: int
+    cached_tokens_total: int
+    error_detail: str | None = None
+    clarification: str | None = None
+
+
+def _percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    s = sorted(values)
+    k = (len(s) - 1) * (pct / 100.0)
+    lo = int(k)
+    hi = min(len(s) - 1, lo + 1)
+    frac = k - lo
+    return s[lo] * (1.0 - frac) + s[hi] * frac
+
+
+def run_benchmark_suite(
+    tasks: list[BenchmarkTask],
+    worker: WorkerBackend,
+    *,
+    config: HarnessConfig | None = None,
+    label: str = "run",
+) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    results: list[TaskRunSummary] = []
+    raw_results: list[WorkResult] = []
+
+    for task in tasks:
+        res = run_work_order(task.order, worker, config=config)
+        raw_results.append(res)
+
+        compile_errs = sum(1 for a in res.attempts if a.outcome == "compile_error")
+        scope_errs = sum(1 for a in res.attempts if a.outcome == "scope_error")
+        oracle_errs = sum(1 for a in res.attempts if a.outcome == "oracle_mismatch")
+        runtime_errs = sum(1 for a in res.attempts if a.outcome == "runtime_error")
+        ttfts = [a.tokens.ttft_ms for a in res.attempts if a.tokens.ttft_ms is not None]
+        decodes = [a.tokens.decode_tok_s for a in res.attempts if a.tokens.decode_tok_s is not None]
+
+        matched = res.status == task.expected_status
+        passed_first = (
+            matched
+            and len(res.attempts) == 1
+            and res.status == Status.PASSED
+        )
+
+        results.append(
+            TaskRunSummary(
+                task_id=task.task_id,
+                category=task.category,
+                expected_status=task.expected_status.value,
+                actual_status=res.status.value,
+                matched_expectation=matched,
+                passed_first_attempt=passed_first,
+                attempts=len(res.attempts),
+                elapsed_ms=res.elapsed_ms,
+                compile_errors=compile_errs,
+                scope_errors=scope_errs,
+                oracle_mismatches=oracle_errs,
+                runtime_errors=runtime_errs,
+                ttft_ms_list=ttfts,
+                decode_tok_s_list=decodes,
+                prompt_tokens_total=sum(a.tokens.prompt_tokens for a in res.attempts),
+                completion_tokens_total=sum(a.tokens.completion_tokens for a in res.attempts),
+                cached_tokens_total=sum(a.tokens.cached_tokens for a in res.attempts),
+                error_detail=res.error_detail,
+                clarification=res.clarification,
+            )
+        )
+
+    total_elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    code_tasks = [r for r in results if r.category in ("implement", "repair")]
+    impl_tasks = [r for r in results if r.category == "implement"]
+    repair_tasks = [r for r in results if r.category == "repair"]
+    clarify_tasks = [r for r in results if r.category == "clarify"]
+
+    all_latencies = [r.elapsed_ms for r in results]
+    all_decodes = [d for r in results for d in r.decode_tok_s_list]
+    all_ttfts = [t for r in results for t in r.ttft_ms_list]
+
+    code_passed = sum(1 for r in code_tasks if r.matched_expectation)
+    code_passed_1 = sum(1 for r in code_tasks if r.passed_first_attempt)
+    impl_passed = sum(1 for r in impl_tasks if r.matched_expectation)
+    repair_passed = sum(1 for r in repair_tasks if r.matched_expectation)
+    clarify_correct = sum(1 for r in clarify_tasks if r.matched_expectation)
+    false_clarify = sum(
+        1 for r in code_tasks if r.actual_status == Status.NEEDS_CLARIFICATION.value
+    )
+    total_attempts = sum(r.attempts for r in results)
+
+    summary = {
+        "label": label,
+        "compiler_revision": raw_results[0].compiler_revision if raw_results else "",
+        "total_tasks": len(results),
+        "code_tasks": len(code_tasks),
+        "code_pass_at_1": f"{code_passed_1}/{len(code_tasks)}",
+        "code_pass_at_budget": f"{code_passed}/{len(code_tasks)}",
+        "implement_pass": f"{impl_passed}/{len(impl_tasks)}",
+        "repair_pass": f"{repair_passed}/{len(repair_tasks)}",
+        "clarify_accuracy": f"{clarify_correct}/{len(clarify_tasks)}",
+        "false_clarify_on_clear_tasks": false_clarify,
+        "total_attempts": total_attempts,
+        "compile_error_attempts": sum(r.compile_errors for r in results),
+        "scope_error_attempts": sum(r.scope_errors for r in results),
+        "oracle_mismatch_attempts": sum(r.oracle_mismatches for r in results),
+        "runtime_error_attempts": sum(r.runtime_errors for r in results),
+        "median_task_ms": round(statistics.median(all_latencies), 2) if all_latencies else 0.0,
+        "p95_task_ms": round(_percentile(all_latencies, 95.0), 2),
+        "mean_decode_tok_s": round(statistics.mean(all_decodes), 2) if all_decodes else None,
+        "median_ttft_ms": round(statistics.median(all_ttfts), 2) if all_ttfts else None,
+        "total_elapsed_ms": round(total_elapsed_ms, 2),
+    }
+
+    return {
+        "summary": summary,
+        "tasks": [asdict(r) for r in results],
+    }

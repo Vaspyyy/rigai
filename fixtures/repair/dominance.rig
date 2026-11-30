@@ -1,0 +1,14 @@
+fn sum_range(%lo: i64, %hi: i64) -> i64
+  effects [pure]
+{
+entry:
+  %empty: bool = gt.i64 %lo, %hi
+  br %empty, done, loop(%lo, 0:i64)
+loop(%i: i64, %acc: i64):
+  %acc2: i64 = add.i64 %acc, %i
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = le.i64 %i2, %hi
+  br %more, loop(%i2, %acc2), done
+done:
+  ret %acc2
+}

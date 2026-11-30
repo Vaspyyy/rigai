@@ -1,0 +1,439 @@
+"""End-to-end work-order execution harness (isolated compile, scope check, oracle, repair)."""
+
+from __future__ import annotations
+
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from rigai.compiler import (
+    VerifierInfraError,
+    compile_rig,
+    default_rigc_bin,
+    ensure_entry_wrapper,
+    get_rigc_git_revision,
+    inspect_map,
+    revision_matches,
+    verify_map_scope,
+)
+from rigai.oracles import ORACLE_REGISTRY, run_oracle
+from rigai.protocol import (
+    AttemptRecord,
+    RepairFeedback,
+    Status,
+    WorkOrder,
+    WorkResult,
+    WorkerContext,
+)
+from rigai.rig_source import (
+    RigSourceError,
+    make_unified_diff,
+    parse_functions,
+    replace_function_body,
+    sha256_text,
+)
+from rigai.workers import WorkerBackend
+
+
+@dataclass(frozen=True)
+class HarnessConfig:
+    rigc_bin: Path | None = None
+    verify_compiler_revision: bool = True
+
+
+def run_work_order(
+    order: WorkOrder,
+    worker: WorkerBackend,
+    *,
+    config: HarnessConfig | None = None,
+) -> WorkResult:
+    """Execute one bounded Rig work order without ever mutating the working checkout."""
+    t_start = time.perf_counter()
+    cfg = config or HarnessConfig()
+    rigc_bin = cfg.rigc_bin or default_rigc_bin()
+
+    checks_run: list[str] = []
+    attempts: list[AttemptRecord] = []
+
+    def _elapsed() -> float:
+        return (time.perf_counter() - t_start) * 1000.0
+
+    # 1. Verify compiler availability and pinned revision.
+    if not rigc_bin.is_file():
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision="missing",
+            source_digest="",
+            checks_run=(),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=f"rigc binary not found at {rigc_bin}",
+        )
+
+    try:
+        actual_compiler_rev = get_rigc_git_revision(rigc_bin)
+    except VerifierInfraError as exc:
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision="unknown",
+            source_digest="",
+            checks_run=(),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=str(exc),
+        )
+
+    if cfg.verify_compiler_revision and not revision_matches(
+        order.source.compiler_revision, actual_compiler_rev
+    ):
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.COMPILER_MISMATCH,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest="",
+            checks_run=("compiler_revision",),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=(
+                f"Pinned compiler revision '{order.source.compiler_revision}' "
+                f"does not match actual '{actual_compiler_rev}'"
+            ),
+        )
+    checks_run.append("compiler_revision")
+
+    # 2. Verify target source file and source digest (catch stale patches before calling worker).
+    target_path = Path(order.source.target_file)
+    if not target_path.is_file():
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest="",
+            checks_run=tuple(checks_run),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=f"Target file not found: {target_path}",
+        )
+
+    original_source = target_path.read_text(encoding="utf-8")
+    actual_digest = sha256_text(original_source)
+    checks_run.append("source_digest")
+    if actual_digest != order.source.source_digest:
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.STALE_DIGEST,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest=actual_digest,
+            checks_run=tuple(checks_run),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=(
+                f"Source digest mismatch: order expected {order.source.source_digest[:12]}, "
+                f"file on disk is {actual_digest[:12]}"
+            ),
+        )
+
+    # 3. Verify acceptance check is registered before burning worker time.
+    if order.acceptance.check_name not in ORACLE_REGISTRY:
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest=actual_digest,
+            checks_run=tuple(checks_run),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=f"Unknown acceptance check '{order.acceptance.check_name}'",
+        )
+
+    # 4. Parse target source & capture baseline compiled function set in an isolated copy.
+    try:
+        orig_fns = parse_functions(original_source)
+    except RigSourceError as exc:
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest=actual_digest,
+            checks_run=tuple(checks_run),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=f"Failed to parse target file: {exc}",
+        )
+
+    fn_name = order.scope.function_name
+    if fn_name not in orig_fns:
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.VERIFIER_FAILED,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest=actual_digest,
+            checks_run=tuple(checks_run),
+            attempts=(),
+            elapsed_ms=_elapsed(),
+            error_detail=f"Target function '{fn_name}' not found in {target_path}",
+        )
+
+    target_fn = orig_fns[fn_name]
+    neighbor_sources = tuple(
+        orig_fns[n].full_text for n in order.neighbor_functions if n in orig_fns
+    )
+    helper_sigs = order.helper_signatures or tuple(
+        fn.signature_summary for name, fn in orig_fns.items() if name != fn_name
+    )
+
+    baseline_fn_names: set[str] = set(orig_fns.keys())
+    if "main" not in baseline_fn_names:
+        baseline_fn_names.add("main")
+    try:
+        with tempfile.TemporaryDirectory(prefix="rigai_base_") as tmp:
+            tmp_dir = Path(tmp)
+            base_copy = tmp_dir / target_path.name
+            base_copy.write_text(original_source, encoding="utf-8")
+            base_entry = ensure_entry_wrapper(tmp_dir, base_copy)
+            base_map = inspect_map(rigc_bin, base_entry)
+            baseline_fn_names = {f["name"] for f in base_map.get("fns", [])}
+    except VerifierInfraError:
+        # Repair work orders may start from a source file with compile errors;
+        # fall back to the syntactically parsed function set.
+        pass
+
+    # 5. Iterative worker + compile + oracle repair loop within caller budget.
+    feedback: RepairFeedback | None = None
+    max_attempts = max(1, order.budget.max_attempts)
+
+    for attempt_idx in range(1, max_attempts + 1):
+        if (time.perf_counter() - t_start) >= order.budget.wall_clock_s:
+            return WorkResult(
+                order_id=order.order_id,
+                status=Status.BUDGET_EXCEEDED,
+                source_revision=order.source.repo_revision,
+                compiler_revision=actual_compiler_rev,
+                source_digest=actual_digest,
+                checks_run=tuple(checks_run),
+                attempts=tuple(attempts),
+                elapsed_ms=_elapsed(),
+                error_detail=f"Wall-clock budget ({order.budget.wall_clock_s}s) exceeded before attempt {attempt_idx}",
+            )
+
+        a_start = time.perf_counter()
+        ctx = WorkerContext(
+            work_order=order,
+            target_header=target_fn.header,
+            current_function_source=target_fn.full_text,
+            neighbor_sources=neighbor_sources,
+            helper_signatures=helper_sigs,
+            attempt=attempt_idx,
+            feedback=feedback,
+        )
+
+        w_start = time.perf_counter()
+        candidate = worker.propose(ctx)
+        worker_ms = (time.perf_counter() - w_start) * 1000.0
+
+        # Handle clarification before attempting any edit.
+        if candidate.kind == "clarify":
+            attempts.append(
+                AttemptRecord(
+                    attempt=attempt_idx,
+                    candidate_kind="clarify",
+                    outcome="needs_clarification",
+                    elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                    worker_ms=worker_ms,
+                    tokens=candidate.usage,
+                )
+            )
+            return WorkResult(
+                order_id=order.order_id,
+                status=Status.NEEDS_CLARIFICATION,
+                source_revision=order.source.repo_revision,
+                compiler_revision=actual_compiler_rev,
+                source_digest=actual_digest,
+                checks_run=tuple(checks_run),
+                attempts=tuple(attempts),
+                elapsed_ms=_elapsed(),
+                clarification=candidate.question or "Specification is ambiguous.",
+            )
+
+        # Scope & syntactic patch validation.
+        if "scope" not in checks_run:
+            checks_run.append("scope")
+        try:
+            patched_source, norm_body = replace_function_body(
+                original_source, fn_name, candidate.body or ""
+            )
+        except RigSourceError as exc:
+            feedback = RepairFeedback(kind="scope_error", summary=str(exc))
+            attempts.append(
+                AttemptRecord(
+                    attempt=attempt_idx,
+                    candidate_kind="patch",
+                    outcome="scope_error",
+                    elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                    worker_ms=worker_ms,
+                    tokens=candidate.usage,
+                    feedback=feedback,
+                )
+            )
+            continue
+
+        # Isolated compilation & `--map` scope verification.
+        if "rigc_compile" not in checks_run:
+            checks_run.append("rigc_compile")
+        try:
+            with tempfile.TemporaryDirectory(prefix="rigai_patch_") as tmp:
+                tmp_dir = Path(tmp)
+                patched_copy = tmp_dir / target_path.name
+                patched_copy.write_text(patched_source, encoding="utf-8")
+                entry_path = ensure_entry_wrapper(tmp_dir, patched_copy)
+                out_bin = tmp_dir / "unit_bin"
+
+                comp = compile_rig(rigc_bin, entry_path, out_bin, stack_guard=True)
+                if not comp.ok:
+                    diag = comp.diagnostic
+                    summary = (
+                        f"rigc rejected patch with '{diag.get('err')}' at line {diag.get('line')}"
+                        if diag
+                        else f"rigc failed: {comp.stderr_raw.strip()}"
+                    )
+                    feedback = RepairFeedback(
+                        kind="compile_error",
+                        summary=summary,
+                        diagnostic=diag,
+                        source_excerpt=comp.source_excerpt,
+                    )
+                    attempts.append(
+                        AttemptRecord(
+                            attempt=attempt_idx,
+                            candidate_kind="patch",
+                            outcome="compile_error",
+                            elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                            worker_ms=worker_ms,
+                            compile_ms=comp.elapsed_ms,
+                            tokens=candidate.usage,
+                            feedback=feedback,
+                        )
+                    )
+                    continue
+
+                if "rigc_map_scope" not in checks_run:
+                    checks_run.append("rigc_map_scope")
+                patched_map = inspect_map(rigc_bin, entry_path)
+                scope_err = verify_map_scope(patched_map, order.scope, baseline_fn_names)
+                if scope_err is not None:
+                    feedback = RepairFeedback(kind="scope_error", summary=scope_err)
+                    attempts.append(
+                        AttemptRecord(
+                            attempt=attempt_idx,
+                            candidate_kind="patch",
+                            outcome="scope_error",
+                            elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                            worker_ms=worker_ms,
+                            compile_ms=comp.elapsed_ms,
+                            tokens=candidate.usage,
+                            feedback=feedback,
+                        )
+                    )
+                    continue
+
+                # Run harness-owned independent semantic oracle.
+                check_label = f"oracle:{order.acceptance.check_name}"
+                if check_label not in checks_run:
+                    checks_run.append(check_label)
+                oracle_res = run_oracle(
+                    order.acceptance.check_name,
+                    rigc_bin,
+                    patched_copy,
+                    target_path.name,
+                    timeout_s=order.acceptance.timeout_s,
+                )
+        except VerifierInfraError as exc:
+            return WorkResult(
+                order_id=order.order_id,
+                status=Status.VERIFIER_FAILED,
+                source_revision=order.source.repo_revision,
+                compiler_revision=actual_compiler_rev,
+                source_digest=actual_digest,
+                checks_run=tuple(checks_run),
+                attempts=tuple(attempts),
+                elapsed_ms=_elapsed(),
+                error_detail=str(exc),
+            )
+
+        if not oracle_res.passed:
+            fb_kind = (
+                "runtime_error"
+                if oracle_res.failure_kind == "runtime_error"
+                else "oracle_mismatch"
+            )
+            feedback = RepairFeedback(
+                kind=fb_kind,
+                summary=oracle_res.summary,
+                failing_input=oracle_res.failing_input,
+                expected=oracle_res.expected,
+                actual=oracle_res.actual,
+            )
+            attempts.append(
+                AttemptRecord(
+                    attempt=attempt_idx,
+                    candidate_kind="patch",
+                    outcome=fb_kind,
+                    elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                    worker_ms=worker_ms,
+                    compile_ms=comp.elapsed_ms,
+                    oracle_ms=oracle_res.elapsed_ms,
+                    tokens=candidate.usage,
+                    feedback=feedback,
+                )
+            )
+            continue
+
+        # All checks passed!
+        attempts.append(
+            AttemptRecord(
+                attempt=attempt_idx,
+                candidate_kind="patch",
+                outcome="passed",
+                elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                worker_ms=worker_ms,
+                compile_ms=comp.elapsed_ms,
+                oracle_ms=oracle_res.elapsed_ms,
+                tokens=candidate.usage,
+            )
+        )
+        return WorkResult(
+            order_id=order.order_id,
+            status=Status.PASSED,
+            source_revision=order.source.repo_revision,
+            compiler_revision=actual_compiler_rev,
+            source_digest=actual_digest,
+            checks_run=tuple(checks_run),
+            attempts=tuple(attempts),
+            elapsed_ms=_elapsed(),
+            patched_body=norm_body,
+            patched_source=patched_source,
+            unified_diff=make_unified_diff(original_source, patched_source, target_path.name),
+        )
+
+    return WorkResult(
+        order_id=order.order_id,
+        status=Status.CANDIDATE_FAILED,
+        source_revision=order.source.repo_revision,
+        compiler_revision=actual_compiler_rev,
+        source_digest=actual_digest,
+        checks_run=tuple(checks_run),
+        attempts=tuple(attempts),
+        elapsed_ms=_elapsed(),
+        error_detail=feedback.summary if feedback else "Candidate failed within attempt budget",
+    )

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rigai"
+version = "0.1.0"
+description = "Hyperspecialized local Rig worker harness, evaluation suite, and inference experiments (Rai Nano 1)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+rigai = "rigai.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rigai"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

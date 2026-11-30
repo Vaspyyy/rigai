@@ -1,0 +1,249 @@
+"""Pluggable worker backends (scripted mock + OpenAI-compatible local/remote server)."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+from typing import Callable, Protocol
+
+from rigai.grammar import GrammarMode, build_rig_body_grammar
+from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
+
+_FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)```", re.DOTALL)
+_CLARIFY_RE = re.compile(r"^\s*CLARIFY:\s*([^\r\n]+)", re.MULTILINE)
+
+
+class WorkerBackend(Protocol):
+    def propose(self, context: WorkerContext) -> WorkerCandidate: ...
+
+
+class ScriptedWorker:
+    """Deterministic worker for automated tests and local vertical-slice demos."""
+
+    def __init__(
+        self,
+        responses: list[WorkerCandidate] | Callable[[WorkerContext], WorkerCandidate],
+    ) -> None:
+        self._responses = responses
+        self._calls = 0
+
+    def propose(self, context: WorkerContext) -> WorkerCandidate:
+        if callable(self._responses):
+            return self._responses(context)
+        idx = min(self._calls, len(self._responses) - 1)
+        self._calls += 1
+        return self._responses[idx]
+
+
+_SYSTEM_PROMPT = """You are Rai Nano 1, a specialized worker writing Rig (typed-SSA source compiled by rigc).
+
+Strict Rig rules:
+- No infix operators, no type inference, no implicit casts, no comment syntax (`;` and `#` are errors).
+- Every value and literal carries an explicit type: `%a: i64`, `16:i64`, `0:bool`.
+- Ops carry their type suffix: `add.i64`, `sub.i64`, `mul.i64`, `shl.i64`, `lt.i64`, `ge.i64`, `and.bool`.
+- `,` and `:` attach to the word before and need a space after: `%a, 16:i64`.
+- Block labels start at column 0 (`entry:`); instructions are indented with 2 spaces.
+
+Example of a valid Rig function body (lines strictly inside `{ ... }`):
+```rig
+entry:
+  %t: i64 = mul.i64 %a, 4:i64
+  %r: i64 = add.i64 %t, %b
+  ret %r
+```
+
+Output rules:
+- If the contract leaves a required implementation choice ambiguous (for example missing axis order, rounding mode, or boundary rule), DO NOT guess. Reply with exactly:
+  CLARIFY: <one concise question stating what is unspecified>
+- Otherwise, reply with ONLY the replacement function body (the lines strictly inside `{ ... }`, starting with `entry:`) wrapped in a ```rig fenced block. Do NOT repeat the `fn ...` header or outer `{` `}` braces."""
+
+
+_SYSTEM_PROMPT_RAW_GRAMMAR = """You are Rai Nano 1, a specialized worker writing Rig (typed-SSA source compiled by rigc).
+
+Strict Rig rules:
+- No infix operators, no type inference, no implicit casts, no comment syntax (`;` and `#` are errors).
+- Every value and literal carries an explicit type: `%a: i64`, `16:i64`, `0:bool`.
+- Ops carry their type suffix: `add.i64`, `sub.i64`, `mul.i64`, `shl.i64`, `shr.i64`, `and.i64`, `or.i64`, `xor.i64`, `lt.i64`, `le.i64`, `gt.i64`, `ge.i64`, `eq.i64`, `ne.i64`, `and.bool`, `or.bool`, `xor.bool`, `zext.i64`, `select.i64`, `ptradd.ptr`, `load.i64`.
+- `,` and `:` attach to the word before and need a space after: `%a, 16:i64`.
+- Block labels start at column 0 (`entry:`); instructions are indented with 2 spaces.
+- Loops use block parameters (`loop(%i: i64, %acc: i64):`) and `br %cond, target1(...), target2(...)`. Every value used in another block must dominate it or be passed as a block argument.
+
+Example of a valid Rig function body:
+entry:
+  %t: i64 = mul.i64 %a, 4:i64
+  %r: i64 = add.i64 %t, %b
+  ret %r
+
+Output rules:
+- If the contract leaves a required implementation choice ambiguous (for example missing axis order or unspecified invalid-input behavior), output ONLY one line:
+CLARIFY: <one concise question>
+- Otherwise, output ONLY the raw Rig function body starting directly with `entry:` (no markdown fences, no prose, no outer `{` `}` braces)."""
+
+
+def build_worker_messages(
+    context: WorkerContext,
+    *,
+    raw_output: bool = False,
+) -> list[dict[str, str]]:
+    wo = context.work_order
+    parts = [
+        f"Task: Replace ONLY the body of `{wo.scope.function_name}`.",
+        f"Required signature: params={list(wo.scope.expected_params)}, "
+        f"ret={wo.scope.expected_ret}, effects={list(wo.scope.expected_effects)}",
+        f"\nContract:\n{wo.contract}",
+        f"\nTarget function header (immutable):\n{context.target_header}",
+        f"\nCurrent function definition:\n{context.current_function_source}",
+    ]
+    if context.helper_signatures:
+        parts.append("\nAvailable helpers:\n" + "\n".join(context.helper_signatures))
+    if context.neighbor_sources:
+        parts.append(
+            "\nNeighboring function(s) showing module conventions:\n"
+            + "\n\n".join(context.neighbor_sources)
+        )
+    if wo.acceptance.description:
+        parts.append(f"\nAcceptance check ({wo.acceptance.check_name}):\n{wo.acceptance.description}")
+
+    if context.feedback is not None:
+        fb = context.feedback
+        fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
+        if fb.diagnostic:
+            fb_lines.append(f"Compiler diagnostic: {json.dumps(fb.diagnostic)}")
+        if fb.source_excerpt:
+            fb_lines.append(f"Source excerpt:\n{fb.source_excerpt}")
+        if fb.failing_input is not None:
+            fb_lines.append(
+                f"Failing input: {json.dumps(fb.failing_input)} | "
+                f"expected={fb.expected} | actual={fb.actual}"
+            )
+        fb_lines.append("Provide a corrected replacement body only.")
+        parts.append("\n".join(fb_lines))
+
+    return [
+        {"role": "system", "content": _SYSTEM_PROMPT_RAW_GRAMMAR if raw_output else _SYSTEM_PROMPT},
+        {"role": "user", "content": "\n".join(parts)},
+    ]
+
+
+def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
+    clarify_m = _CLARIFY_RE.match(text.strip())
+    if clarify_m:
+        return WorkerCandidate(
+            kind="clarify",
+            question=clarify_m.group(1).strip(),
+            usage=usage,
+            raw_text=text,
+        )
+
+    fence_m = _FENCE_RE.search(text)
+    body = fence_m.group(1) if fence_m else text.strip()
+    return WorkerCandidate(
+        kind="patch",
+        body=body,
+        usage=usage,
+        raw_text=text,
+    )
+
+
+class OpenAICompatWorker:
+    """Zero-dependency HTTP client for llama-server / vLLM / Ollama / OpenAI-compatible APIs."""
+
+    def __init__(
+        self,
+        base_url: str,
+        model: str,
+        *,
+        api_key: str = "local",
+        temperature: float = 0.0,
+        max_tokens: int = 512,
+        timeout_s: float = 30.0,
+        grammar_mode: GrammarMode = "none",
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.timeout_s = timeout_s
+        self.grammar_mode: GrammarMode = grammar_mode
+
+    def propose(self, context: WorkerContext) -> WorkerCandidate:
+        use_grammar = self.grammar_mode != "none"
+        messages = build_worker_messages(context, raw_output=use_grammar)
+        body_obj: dict[str, object] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+        }
+        if use_grammar:
+            body_obj["grammar"] = build_rig_body_grammar(
+                ret_type=context.work_order.scope.expected_ret,
+                allow_clarify=(self.grammar_mode == "body-or-clarify"),
+            )
+        payload = json.dumps(body_obj).encode("utf-8")
+
+        url = f"{self.base_url}/v1/chat/completions"
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+            method="POST",
+        )
+
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                raw_resp = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace").strip()
+            raise RuntimeError(
+                f"Worker endpoint {url} returned HTTP {exc.code}: {err_body}"
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Worker endpoint {url} failed: {exc}") from exc
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+        choices = raw_resp.get("choices") or []
+        if not choices:
+            raise RuntimeError(f"Worker endpoint returned no choices: {raw_resp}")
+        text = choices[0].get("message", {}).get("content", "") or ""
+        usage_raw = raw_resp.get("usage") or {}
+        timings = raw_resp.get("timings") or {}
+        prompt_tokens = int(usage_raw.get("prompt_tokens", timings.get("prompt_n", 0)))
+        completion_tokens = int(
+            usage_raw.get("completion_tokens", timings.get("predicted_n", 0))
+        )
+        cached_tokens = int(timings.get("cache_n", 0))
+        decode_ms = float(timings.get("predicted_ms", elapsed_ms))
+        ttft_ms = float(timings["prompt_ms"]) if "prompt_ms" in timings else None
+        prompt_tok_s = (
+            float(timings["prompt_per_second"])
+            if "prompt_per_second" in timings
+            else None
+        )
+        decode_tok_s = (
+            float(timings["predicted_per_second"])
+            if "predicted_per_second" in timings
+            else (
+                completion_tokens / (decode_ms / 1000.0)
+                if completion_tokens > 0 and decode_ms > 0
+                else None
+            )
+        )
+        usage = TokenUsage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cached_tokens=cached_tokens,
+            decode_ms=decode_ms,
+            ttft_ms=ttft_ms,
+            prompt_tok_s=prompt_tok_s,
+            decode_tok_s=decode_tok_s,
+        )
+        return parse_worker_text(text, usage)

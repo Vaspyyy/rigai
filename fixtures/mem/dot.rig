@@ -1,0 +1,24 @@
+fn sum_i64_slice(%a: ptr, %n: i64) -> i64
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done(0:i64), loop(0:i64, 0:i64)
+loop(%i: i64, %acc: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %pa: ptr = ptradd.ptr %a, %off
+  %va: i64 = load.i64 %pa
+  %acc2: i64 = add.i64 %acc, %va
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %acc2), done(%acc2)
+done(%r: i64):
+  ret %r
+}
+
+fn dot_i64(%a: ptr, %b: ptr, %n: i64) -> i64
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  ret 0:i64
+}

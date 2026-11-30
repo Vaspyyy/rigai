@@ -1,0 +1,274 @@
+"""CLI for checking the local RigAI environment and running Milestone 1 work orders."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from rigai.bench import run_benchmark_suite
+from rigai.compiler import VerifierInfraError, default_rigc_bin, get_rigc_git_revision
+from rigai.harness import HarnessConfig, run_work_order
+from rigai.protocol import (
+    AcceptanceSpec,
+    BudgetSpec,
+    ScopeSpec,
+    SourceIdentity,
+    WorkOrder,
+    WorkerCandidate,
+)
+from rigai.rig_source import sha256_text
+from rigai.tasks import build_milestone1_suite
+from rigai.workers import OpenAICompatWorker, ScriptedWorker
+
+
+def _default_chunk_fixture() -> Path:
+    return Path(__file__).resolve().parents[2] / "fixtures" / "voxel" / "chunk.rig"
+
+
+def make_chunk_index_order(
+    target_file: Path,
+    compiler_rev: str,
+    *,
+    contract: str | None = None,
+    digest_override: str | None = None,
+    max_attempts: int = 2,
+    wall_clock_s: float = 30.0,
+) -> WorkOrder:
+    src = target_file.read_text(encoding="utf-8")
+    digest = digest_override if digest_override is not None else sha256_text(src)
+    default_contract = (
+        "Coordinates x, y, z are in 0 through 15 inclusive on each axis. "
+        "Return the linear index with x stored contiguously, then y, then z "
+        "(i.e. z * 256 + y * 16 + x). Inputs outside [0, 15] are the caller's responsibility."
+    )
+    return WorkOrder(
+        order_id="voxel-chunk-index-16",
+        source=SourceIdentity(
+            repo_revision="local-fixture",
+            compiler_revision=compiler_rev,
+            target_file=str(target_file),
+            function_name="chunk_index",
+            source_digest=digest,
+        ),
+        scope=ScopeSpec(
+            function_name="chunk_index",
+            expected_params=("i64", "i64", "i64"),
+            expected_ret="i64",
+            expected_effects=("pure",),
+        ),
+        contract=contract if contract is not None else default_contract,
+        acceptance=AcceptanceSpec(
+            check_name="chunk-index-16",
+            description="Expected indices: (1,0,0)->1, (0,1,0)->16, (0,0,1)->256, (15,15,15)->4095.",
+        ),
+        budget=BudgetSpec(max_attempts=max_attempts, wall_clock_s=wall_clock_s),
+        neighbor_functions=("chunk_in_bounds",),
+    )
+
+
+def _cmd_check_env(args: argparse.Namespace) -> int:
+    rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
+    llama_bin = shutil.which("llama-server")
+    info: dict[str, object] = {
+        "rigc_bin": str(rigc_bin),
+        "rigc_exists": rigc_bin.is_file(),
+        "fixture_chunk_rig": str(_default_chunk_fixture()),
+        "fixture_exists": _default_chunk_fixture().is_file(),
+        "llama_server": llama_bin,
+    }
+    if rigc_bin.is_file():
+        try:
+            info["rigc_revision"] = get_rigc_git_revision(rigc_bin)
+        except VerifierInfraError as exc:
+            info["rigc_revision_error"] = str(exc)
+    if llama_bin:
+        proc = subprocess.run(
+            [llama_bin, "--list-devices"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+            check=False,
+        )
+        devices = [
+            ln.strip()
+            for ln in (proc.stdout + "\n" + proc.stderr).splitlines()
+            if "CUDA" in ln or "Vulkan" in ln
+        ]
+        info["llama_devices"] = devices
+    print(json.dumps(info, indent=2))
+    return 0 if info["rigc_exists"] else 1
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
+    rev = get_rigc_git_revision(rigc_bin)
+    fixture = _default_chunk_fixture()
+    cfg = HarnessConfig(rigc_bin=rigc_bin)
+
+    swapped_body = (
+        "entry:\n"
+        "  %x256: i64 = mul.i64 %x, 256:i64\n"
+        "  %y16: i64 = mul.i64 %y, 16:i64\n"
+        "  %xy: i64 = add.i64 %x256, %y16\n"
+        "  %idx: i64 = add.i64 %xy, %z\n"
+        "  ret %idx"
+    )
+    correct_body = (
+        "entry:\n"
+        "  %z256: i64 = mul.i64 %z, 256:i64\n"
+        "  %y16: i64 = mul.i64 %y, 16:i64\n"
+        "  %zy: i64 = add.i64 %z256, %y16\n"
+        "  %idx: i64 = add.i64 %zy, %x\n"
+        "  ret %idx"
+    )
+
+    order = make_chunk_index_order(fixture, rev)
+    worker = ScriptedWorker(
+        [
+            WorkerCandidate(kind="patch", body=swapped_body),
+            WorkerCandidate(kind="patch", body=correct_body),
+        ]
+    )
+    res_repair = run_work_order(order, worker, config=cfg)
+
+    stale_order = make_chunk_index_order(fixture, rev, digest_override="0" * 64)
+    res_stale = run_work_order(stale_order, ScriptedWorker([]), config=cfg)
+
+    ambiguous_order = make_chunk_index_order(
+        fixture,
+        rev,
+        contract="Coordinates are in 0..15. Return the linear index of the voxel.",
+    )
+    res_clarify = run_work_order(
+        ambiguous_order,
+        ScriptedWorker(
+            [
+                WorkerCandidate(
+                    kind="clarify",
+                    question="Which axis order should be used (e.g., x contiguous then y then z)?",
+                )
+            ]
+        ),
+        config=cfg,
+    )
+
+    summary = {
+        "repair_flow": res_repair.to_dict(),
+        "stale_digest_rejection": res_stale.to_dict(),
+        "ambiguous_clarification": res_clarify.to_dict(),
+    }
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+def _cmd_run_chunk(args: argparse.Namespace) -> int:
+    rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
+    rev = args.compiler_rev or get_rigc_git_revision(rigc_bin)
+    target = Path(args.target_file) if args.target_file else _default_chunk_fixture()
+    order = make_chunk_index_order(
+        target,
+        rev,
+        max_attempts=args.max_attempts,
+        wall_clock_s=args.wall_clock_s,
+    )
+    worker = OpenAICompatWorker(
+        base_url=args.base_url,
+        model=args.model,
+        api_key=args.api_key,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        grammar_mode=args.grammar,
+    )
+    res = run_work_order(order, worker, config=HarnessConfig(rigc_bin=rigc_bin))
+    print(json.dumps(res.to_dict(), indent=2))
+    return 0 if res.status.value == "passed" else 1
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
+    rev = args.compiler_rev or get_rigc_git_revision(rigc_bin)
+    tasks = build_milestone1_suite(
+        rev,
+        max_attempts=args.max_attempts,
+        wall_clock_s=args.wall_clock_s,
+    )
+    if args.only:
+        wanted = set(args.only.split(","))
+        tasks = [t for t in tasks if t.task_id in wanted or t.category in wanted]
+
+    worker = OpenAICompatWorker(
+        base_url=args.base_url,
+        model=args.model,
+        api_key=args.api_key,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        grammar_mode=args.grammar,
+    )
+    label = args.label or f"{args.model}[grammar={args.grammar}]"
+    report = run_benchmark_suite(
+        tasks,
+        worker,
+        config=HarnessConfig(rigc_bin=rigc_bin),
+        label=label,
+    )
+    rendered = json.dumps(report, indent=2)
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="rigai", description="RigAI local Rig worker harness")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_env = sub.add_parser("check-env", help="Verify local rigc binary, revision, and fixtures")
+    p_env.add_argument("--rigc-bin", default=None)
+    p_env.set_defaults(func=_cmd_check_env)
+
+    p_demo = sub.add_parser("demo", help="Run Milestone 1 vertical-slice scenarios against real rigc")
+    p_demo.add_argument("--rigc-bin", default=None)
+    p_demo.set_defaults(func=_cmd_demo)
+
+    p_run = sub.add_parser("run-chunk", help="Run chunk_index work order against an OpenAI-compatible server")
+    p_run.add_argument("--base-url", default="http://127.0.0.1:8080")
+    p_run.add_argument("--model", required=True)
+    p_run.add_argument("--api-key", default="local")
+    p_run.add_argument("--rigc-bin", default=None)
+    p_run.add_argument("--compiler-rev", default=None)
+    p_run.add_argument("--target-file", default=None)
+    p_run.add_argument("--max-attempts", type=int, default=2)
+    p_run.add_argument("--wall-clock-s", type=float, default=30.0)
+    p_run.add_argument("--temperature", type=float, default=0.0)
+    p_run.add_argument("--max-tokens", type=int, default=512)
+    p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
+    p_run.set_defaults(func=_cmd_run_chunk)
+
+    p_bench = sub.add_parser("bench", help="Run the 12-task Milestone 1 Rig benchmark suite")
+    p_bench.add_argument("--base-url", default="http://127.0.0.1:8080")
+    p_bench.add_argument("--model", required=True)
+    p_bench.add_argument("--api-key", default="local")
+    p_bench.add_argument("--rigc-bin", default=None)
+    p_bench.add_argument("--compiler-rev", default=None)
+    p_bench.add_argument("--max-attempts", type=int, default=2)
+    p_bench.add_argument("--wall-clock-s", type=float, default=30.0)
+    p_bench.add_argument("--temperature", type=float, default=0.0)
+    p_bench.add_argument("--max-tokens", type=int, default=512)
+    p_bench.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
+    p_bench.add_argument("--only", default=None, help="Comma-separated task IDs or categories")
+    p_bench.add_argument("--label", default=None)
+    p_bench.add_argument("--out", default=None, help="Write full JSON report to this path")
+    p_bench.set_defaults(func=_cmd_bench)
+
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
