@@ -1,0 +1,629 @@
+{
+  "summary": {
+    "label": "Qwen2.5-Coder-0.5B Q4_K_M (v2)",
+    "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+    "total_tasks": 24,
+    "code_tasks": 20,
+    "code_pass_at_1": "0/20",
+    "code_pass_at_budget": "0/20",
+    "code_pass_rate": 0.0,
+    "implement_pass": "0/14",
+    "repair_pass": "0/6",
+    "clarify_accuracy": "4/4",
+    "false_clarify_on_clear_tasks": 20,
+    "verified_code_orders_per_sec": 0.0,
+    "verified_all_orders_per_sec": 0.6085,
+    "total_attempts": 24,
+    "compile_error_attempts": 0,
+    "scope_error_attempts": 0,
+    "oracle_mismatch_attempts": 0,
+    "runtime_error_attempts": 0,
+    "median_task_ms": 247.1,
+    "p95_task_ms": 540.05,
+    "mean_decode_tok_s": 168.99,
+    "median_ttft_ms": 27.81,
+    "total_elapsed_ms": 6573.48
+  },
+  "tasks": [
+    {
+      "task_id": "impl_chunk_index",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 562.8465280024102,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        258.128
+      ],
+      "decode_tok_s_list": [
+        193.35373884111797
+      ],
+      "prompt_tokens_total": 1776,
+      "completion_tokens_total": 54,
+      "cached_tokens_total": 0,
+      "error_detail": null,
+      "clarification": "The function `chunk_index` should return the value `z * 256 + y * 16 + x` when `x`, `y`, and `z` are within the range `[0, 15]`."
+    },
+    {
+      "task_id": "impl_voxel_face_mask",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 387.7700670127524,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        25.934
+      ],
+      "decode_tok_s_list": [
+        232.86523634401578
+      ],
+      "prompt_tokens_total": 1671,
+      "completion_tokens_total": 83,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The voxel-face-mask function should return a 6-bit i64 mask where bit 0=+x, bit 1=-x, bit 2=+y, bit 3=-y, bit 4=+z, bit 5=-z is 1 iff that face is exposed (neighbor is 0:bool). The upper bits must be 0."
+    },
+    {
+      "task_id": "impl_clamp_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 254.85525200201664,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.344
+      ],
+      "decode_tok_s_list": [
+        150.65040414868037
+      ],
+      "prompt_tokens_total": 1652,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The function should clamp the input value to the specified range, ensuring that the input is within the valid range."
+    },
+    {
+      "task_id": "impl_sum_range",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 165.68776000349317,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        23.866
+      ],
+      "decode_tok_s_list": [
+        200.34605227210636
+      ],
+      "prompt_tokens_total": 1626,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The inclusive sum of all signed integers from 1 to 5 is 15."
+    },
+    {
+      "task_id": "impl_pack_rgb24",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 290.7288279966451,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.637
+      ],
+      "decode_tok_s_list": [
+        172.6558559868418
+      ],
+      "prompt_tokens_total": 1591,
+      "completion_tokens_total": 39,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "Pack RGB values into a 24-bit i64 value by masking each component to its low 8 bits and packing them into a 24-bit value."
+    },
+    {
+      "task_id": "impl_dot_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 381.801613009884,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        39.924
+      ],
+      "decode_tok_s_list": [
+        159.50438796571294
+      ],
+      "prompt_tokens_total": 1757,
+      "completion_tokens_total": 51,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The dot product of two contiguous i64 arrays at pointers %a and %b of length %n (each element is 8 bytes) should be computed as follows:"
+    },
+    {
+      "task_id": "repair_swapped_axes",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 263.65319899923634,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        45.554
+      ],
+      "decode_tok_s_list": [
+        131.22167378291897
+      ],
+      "prompt_tokens_total": 1853,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The coordinates x, y, z must match z*256 + y*16 + x."
+    },
+    {
+      "task_id": "repair_dominance",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 204.5629829954123,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        23.412
+      ],
+      "decode_tok_s_list": [
+        208.8596934478693
+      ],
+      "prompt_tokens_total": 1576,
+      "completion_tokens_total": 32,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The sum_range function should compute the inclusive sum of %lo..%hi (0:i64 if %lo > %hi)."
+    },
+    {
+      "task_id": "repair_bool_cast",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 162.96598900225945,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.718
+      ],
+      "decode_tok_s_list": [
+        222.7977831620575
+      ],
+      "prompt_tokens_total": 1605,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "How many of %a, %b, %c are strictly > 0:i64?"
+    },
+    {
+      "task_id": "repair_off_by_one",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 297.79554599372204,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        24.479
+      ],
+      "decode_tok_s_list": [
+        204.15305646290247
+      ],
+      "prompt_tokens_total": 1576,
+      "completion_tokens_total": 50,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The sum_range function should compute the inclusive sum from %lo through %hi (0:i64 if %lo > %hi). The current implementation fails because it does not handle the case where %lo > %hi."
+    },
+    {
+      "task_id": "clarify_axis_order",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 114.92865999753121,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.841
+      ],
+      "decode_tok_s_list": [
+        214.84969473439207
+      ],
+      "prompt_tokens_total": 1718,
+      "completion_tokens_total": 13,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The axis memory layout order is unspecified."
+    },
+    {
+      "task_id": "clarify_rgb_overflow",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 103.25469898816664,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        21.112
+      ],
+      "decode_tok_s_list": [
+        238.41149824597255
+      ],
+      "prompt_tokens_total": 1526,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The channel bit order and overflow policy are unspecified."
+    },
+    {
+      "task_id": "dev_popcount_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 205.93842399830464,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        18.163
+      ],
+      "decode_tok_s_list": [
+        167.48368644477225
+      ],
+      "prompt_tokens_total": 1533,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The number of 1-bits in the 64-bit pattern of %x is 64."
+    },
+    {
+      "task_id": "dev_gcd_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 198.1979199917987,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.872
+      ],
+      "decode_tok_s_list": [
+        172.41929818959736
+      ],
+      "prompt_tokens_total": 1730,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The greatest common divisor of two non-negative integers is the largest integer that divides both of them without leaving a remainder."
+    },
+    {
+      "task_id": "dev_array_max_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 259.0658070112113,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        25.504
+      ],
+      "decode_tok_s_list": [
+        140.49094317868023
+      ],
+      "prompt_tokens_total": 1587,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The maximum signed i64 element in the contiguous i64 array at %a of length %n is %a."
+    },
+    {
+      "task_id": "dev_reverse_i64_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 410.88429499359336,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.805
+      ],
+      "decode_tok_s_list": [
+        151.47401363266124
+      ],
+      "prompt_tokens_total": 1658,
+      "completion_tokens_total": 54,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The function should reverse the %n signed i64 elements starting at %a in place. Do nothing when %n <= 1. You may call the helper `swap_slots(%a, %i, %j)` or swap directly."
+    },
+    {
+      "task_id": "dev_prefix_sum_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 205.93720399483573,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.31
+      ],
+      "decode_tok_s_list": [
+        108.56898835416652
+      ],
+      "prompt_tokens_total": 1669,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The prefix sum of an empty array is 0."
+    },
+    {
+      "task_id": "dev_f32_lerp",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 373.9126160071464,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        22.464
+      ],
+      "decode_tok_s_list": [
+        144.5406682084338
+      ],
+      "prompt_tokens_total": 1583,
+      "completion_tokens_total": 48,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The function `f32_lerp` should return `0.0` when `t` is `0.5`, and `2.5` when `t` is `0.25`."
+    },
+    {
+      "task_id": "dev_repair_unsigned_cmp",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 239.3427830102155,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.057
+      ],
+      "decode_tok_s_list": [
+        111.60714285714286
+      ],
+      "prompt_tokens_total": 1521,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The unsigned 64-bit minimum of 0 and -1 is 0."
+    },
+    {
+      "task_id": "dev_repair_mem_stride",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 359.6361350064399,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        36.387
+      ],
+      "decode_tok_s_list": [
+        84.72631634688366
+      ],
+      "prompt_tokens_total": 1662,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The sum of 4 contiguous i64 elements starting at 10 is 55."
+    },
+    {
+      "task_id": "dev_std_str_count_byte",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 202.88130499830004,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        21.571
+      ],
+      "decode_tok_s_list": [
+        200.48290229509342
+      ],
+      "prompt_tokens_total": 1499,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "How many bytes in 'banana' equal 97 (not counting the terminating NUL)?"
+    },
+    {
+      "task_id": "dev_std_mem_prefix_match",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 605.215567004052,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.7
+      ],
+      "decode_tok_s_list": [
+        120.49506257136464
+      ],
+      "prompt_tokens_total": 1546,
+      "completion_tokens_total": 64,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The function `mem_prefix_match` should return `1:bool` iff the byte buffer `ptr` starts with the prefix buffer `b` (i.e., `ptr >= b` and the first `bn` bytes match; an empty prefix `bn == 0` always matches)."
+    },
+    {
+      "task_id": "dev_clarify_div_zero",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 167.67454400542192,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        23.887
+      ],
+      "decode_tok_s_list": [
+        163.62595107584062
+      ],
+      "prompt_tokens_total": 1561,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The formula and b==0 behavior are unspecified."
+    },
+    {
+      "task_id": "dev_clarify_empty_max",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 152.68084799754433,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        28.977
+      ],
+      "decode_tok_s_list": [
+        160.1445876848812
+      ],
+      "prompt_tokens_total": 1610,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 1248,
+      "error_detail": null,
+      "clarification": "The sum of an empty array is 0."
+    }
+  ]
+}

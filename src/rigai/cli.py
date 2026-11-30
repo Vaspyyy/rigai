@@ -21,6 +21,7 @@ from rigai.protocol import (
     WorkerCandidate,
 )
 from rigai.rig_source import sha256_text
+from rigai.parallel_worker import ParallelRigVerifiedWorker
 from rigai.tasks import build_milestone1_suite
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite
 from rigai.workers import OpenAICompatWorker, ScriptedWorker
@@ -176,14 +177,27 @@ def _cmd_run_chunk(args: argparse.Namespace) -> int:
         max_attempts=args.max_attempts,
         wall_clock_s=args.wall_clock_s,
     )
-    worker = OpenAICompatWorker(
-        base_url=args.base_url,
-        model=args.model,
-        api_key=args.api_key,
-        temperature=args.temperature,
-        max_tokens=args.max_tokens,
-        grammar_mode=args.grammar,
-    )
+    if args.parallel_k > 1:
+        worker = ParallelRigVerifiedWorker(
+            base_url=args.base_url,
+            model=args.model,
+            k=args.parallel_k,
+            sample_temperature=args.sample_temp,
+            max_tokens=args.max_tokens,
+            prompt_version=args.prompt_version,
+            grammar_mode=args.grammar,
+            rigc_bin=rigc_bin,
+        )
+    else:
+        worker = OpenAICompatWorker(
+            base_url=args.base_url,
+            model=args.model,
+            api_key=args.api_key,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            grammar_mode=args.grammar,
+            prompt_version=args.prompt_version,
+        )
     res = run_work_order(order, worker, config=HarnessConfig(rigc_bin=rigc_bin))
     print(json.dumps(res.to_dict(), indent=2))
     return 0 if res.status.value == "passed" else 1
@@ -210,14 +224,27 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         wanted = set(args.only.split(","))
         tasks = [t for t in tasks if t.task_id in wanted or t.category in wanted]
 
-    worker = OpenAICompatWorker(
-        base_url=args.base_url,
-        model=args.model,
-        api_key=args.api_key,
-        temperature=args.temperature,
-        max_tokens=args.max_tokens,
-        grammar_mode=args.grammar,
-    )
+    if args.parallel_k > 1:
+        worker = ParallelRigVerifiedWorker(
+            base_url=args.base_url,
+            model=args.model,
+            k=args.parallel_k,
+            sample_temperature=args.sample_temp,
+            max_tokens=args.max_tokens,
+            prompt_version=args.prompt_version,
+            grammar_mode=args.grammar,
+            rigc_bin=rigc_bin,
+        )
+    else:
+        worker = OpenAICompatWorker(
+            base_url=args.base_url,
+            model=args.model,
+            api_key=args.api_key,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            grammar_mode=args.grammar,
+            prompt_version=args.prompt_version,
+        )
     label = args.label or f"{args.model}[grammar={args.grammar}]"
     report = run_benchmark_suite(
         tasks,
@@ -258,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--temperature", type=float, default=0.0)
     p_run.add_argument("--max-tokens", type=int, default=512)
     p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
+    p_run.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
+    p_run.add_argument("--parallel-k", type=int, default=1)
+    p_run.add_argument("--sample-temp", type=float, default=0.4)
     p_run.set_defaults(func=_cmd_run_chunk)
 
     p_bench = sub.add_parser("bench", help="Run a Rig benchmark suite (milestone1 | dev | holdout)")
@@ -272,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--temperature", type=float, default=0.0)
     p_bench.add_argument("--max-tokens", type=int, default=512)
     p_bench.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
+    p_bench.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
+    p_bench.add_argument("--parallel-k", type=int, default=1)
+    p_bench.add_argument("--sample-temp", type=float, default=0.4)
     p_bench.add_argument("--only", default=None, help="Comma-separated task IDs or categories")
     p_bench.add_argument("--label", default=None)
     p_bench.add_argument("--out", default=None, help="Write full JSON report to this path")

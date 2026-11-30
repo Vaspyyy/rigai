@@ -7,7 +7,9 @@ import re
 import time
 import urllib.error
 import urllib.request
-from typing import Callable, Protocol
+from typing import Callable, Literal, Protocol
+
+PromptVersion = Literal["v1", "v2"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
@@ -83,10 +85,65 @@ CLARIFY: <one concise question>
 - Otherwise, output ONLY the raw Rig function body starting directly with `entry:` (no markdown fences, no prose, no outer `{` `}` braces)."""
 
 
+_SYSTEM_PROMPT_V2 = """You are Rai Nano 1, a specialized worker writing Rig (typed-SSA source compiled by rigc).
+
+STRICT RIG RULES (never violate):
+1. Pure typed SSA: every value name `%v` may be defined ONLY ONCE per function (never reassign `%x` or `%acc` -> `redefined_value`). Use fresh names (`%x1`, `%acc2`).
+2. No infix operators, no implicit casts, no type inference, no comments (`;` `#` `//` are errors).
+3. Every literal and value has an explicit type: `0:i64`, `8:i64`, `1:bool`, `0.0:f32`, `0:i32`.
+4. Every op has an explicit type suffix and exact spacing (`,` and `:` attach to preceding word, space after):
+   - Signed int (`i64`/`i32`): `add`, `sub`, `mul`, `div`, `rem`, `and`, `or`, `xor`, `shl`, `shr` (logical), `sar` (arithmetic), `eq`, `ne`, `lt`, `le`, `gt`, `ge`.
+   - Unsigned int (`i64`/`i32`): `ult`, `ule`, `ugt`, `uge`, `udiv`, `urem`.
+   - Bool: `and.bool`, `or.bool`, `xor.bool` (NOT `not`; invert bool `%b` via `xor.bool %b, 1:bool`).
+   - Casts: `zext.i64 %b` (bool/i32 -> i64), `sext.i64 %x` (i32 -> i64), `trunc.i32 %x` (i64 -> i32).
+   - Select: `%r: i64 = select.i64 %cond, %when_true, %when_false` (branchless).
+   - Float (`f32`/`f64`): `add.f32`, `sub.f32`, `mul.f32`, `div.f32`, `fma.f32 %a, %b, %c` (`a*b+c`), `min.f32`, `max.f32`.
+   - Memory: `%p: ptr = ptradd.ptr %base, %byte_offset` (`i64` elements are 8 bytes: `mul.i64 %i, 8:i64`; `f32`/`i32` are 4 bytes; bytes are 1 byte). `load.i64 %p`, `store.i64 %p, %v`, `load8.i64 %p` (zero-extends byte to i64), `load.f32 %p`, `store.f32 %p, %v`.
+   - Calls: `%r: T = call fn_name(%a, %b)` or `call void_fn(%a)`.
+   - GPU kernels (`kernel fn`): `%i: i64 = global_id 0:i64`.
+5. Control flow uses blocks with params (no `if`/`while`). Block labels start at column 0; instructions are indented 2 spaces. A value used in a block must dominate it or be passed as a block param (`use_not_dominated`). Every `br target(args...)` must match target's exact param count (`block_args`). For `-> void` functions, return with bare `ret`.
+
+GENERIC SYNTAX EXAMPLES:
+Example A (loop with block params + memory load):
+```rig
+entry:
+  %bad: bool = le.i64 %n, 0:i64
+  br %bad, done(0:i64), loop(0:i64, 0:i64)
+loop(%i: i64, %s: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %arr, %off
+  %v: i64 = load.i64 %p
+  %s2: i64 = add.i64 %s, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %s2), done(%s2)
+done(%out: i64):
+  ret %out
+```
+
+Example B (bool -> i64 and select):
+```rig
+entry:
+  %c: bool = gt.i64 %a, %b
+  %inv: bool = xor.bool %c, 1:bool
+  %bit: i64 = zext.i64 %inv
+  %m: i64 = select.i64 %c, %a, %b
+  %r: i64 = add.i64 %m, %bit
+  ret %r
+```
+
+OUTPUT RULES:
+- Read the Contract carefully. If ALL required behavior is specified (including when the contract says out-of-range inputs are the caller's responsibility or checked by `require`), DO NOT ask for clarification—implement the body.
+- ONLY if a genuinely required semantic choice is completely unspecified (e.g., missing axis order, missing overflow policy when out-of-range inputs are explicitly allowed, missing sentinel for empty input, missing rounding mode), output ONE line:
+  CLARIFY: <one concise question>
+- Otherwise output ONLY the replacement function body (strictly inside `{ ... }`, starting with `entry:`) in a ```rig fenced block. Never repeat the `fn ...` header or `{` `}`."""
+
+
 def build_worker_messages(
     context: WorkerContext,
     *,
     raw_output: bool = False,
+    prompt_version: PromptVersion = "v1",
 ) -> list[dict[str, str]]:
     wo = context.work_order
     parts = [
@@ -122,8 +179,15 @@ def build_worker_messages(
         fb_lines.append("Provide a corrected replacement body only.")
         parts.append("\n".join(fb_lines))
 
+    if raw_output:
+        sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
+    elif prompt_version == "v2":
+        sys_prompt = _SYSTEM_PROMPT_V2
+    else:
+        sys_prompt = _SYSTEM_PROMPT
+
     return [
-        {"role": "system", "content": _SYSTEM_PROMPT_RAW_GRAMMAR if raw_output else _SYSTEM_PROMPT},
+        {"role": "system", "content": sys_prompt},
         {"role": "user", "content": "\n".join(parts)},
     ]
 
@@ -161,6 +225,7 @@ class OpenAICompatWorker:
         max_tokens: int = 512,
         timeout_s: float = 30.0,
         grammar_mode: GrammarMode = "none",
+        prompt_version: PromptVersion = "v1",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -169,10 +234,13 @@ class OpenAICompatWorker:
         self.max_tokens = max_tokens
         self.timeout_s = timeout_s
         self.grammar_mode: GrammarMode = grammar_mode
+        self.prompt_version: PromptVersion = prompt_version
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
         use_grammar = self.grammar_mode != "none"
-        messages = build_worker_messages(context, raw_output=use_grammar)
+        messages = build_worker_messages(
+            context, raw_output=use_grammar, prompt_version=self.prompt_version
+        )
         body_obj: dict[str, object] = {
             "model": self.model,
             "messages": messages,
