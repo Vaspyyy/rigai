@@ -1,0 +1,10 @@
+fn clamp_i64(%v: i64, %lo: i64, %hi: i64) -> i64
+  effects [pure]
+{
+entry:
+  %below: bool = lt.i64 %v, %lo
+  %t1: i64 = select.i64 %below, %hi, %v
+  %above: bool = gt.i64 %t1, %hi
+  %res: i64 = select.i64 %above, %lo, %t1
+  ret %res
+}

@@ -1,0 +1,23 @@
+fn abs_diff(%a: i64, %b: i64) -> i64
+  effects [pure]
+{
+entry:
+  %gt: bool = gt.i64 %a, %b
+  %d1: i64 = sub.i64 %a, %b
+  %d2: i64 = sub.i64 %b, %a
+  %r: i64 = select.i64 %gt, %d1, %d2
+  ret %r
+}
+
+fn gcd_i64(%a: i64, %b: i64) -> i64
+  effects [pure]
+  require {
+    %pa: bool = ge.i64 %a, 0:i64
+    %pb: bool = ge.i64 %b, 0:i64
+    %ok: bool = and.bool %pa, %pb
+    check %ok
+  }
+{
+entry:
+  ret 0:i64
+}

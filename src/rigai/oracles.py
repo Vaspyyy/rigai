@@ -686,6 +686,8 @@ def run_oracle(
     target_filename: str,
     timeout_s: float = 2.0,
 ) -> OracleResult:
+    import rigai.oracles_v2  # noqa: F401  Ensure v2 oracles are registered.
+
     fn = ORACLE_REGISTRY.get(check_name)
     if fn is None:
         raise VerifierInfraError(

@@ -120,6 +120,10 @@ def run_benchmark_suite(
     )
     total_attempts = sum(r.attempts for r in results)
 
+    code_elapsed_s = sum(r.elapsed_ms for r in code_tasks) / 1000.0
+    total_elapsed_s = total_elapsed_ms / 1000.0
+    all_matched = sum(1 for r in results if r.matched_expectation)
+
     summary = {
         "label": label,
         "compiler_revision": raw_results[0].compiler_revision if raw_results else "",
@@ -127,10 +131,13 @@ def run_benchmark_suite(
         "code_tasks": len(code_tasks),
         "code_pass_at_1": f"{code_passed_1}/{len(code_tasks)}",
         "code_pass_at_budget": f"{code_passed}/{len(code_tasks)}",
+        "code_pass_rate": round(code_passed / len(code_tasks), 4) if code_tasks else 0.0,
         "implement_pass": f"{impl_passed}/{len(impl_tasks)}",
         "repair_pass": f"{repair_passed}/{len(repair_tasks)}",
         "clarify_accuracy": f"{clarify_correct}/{len(clarify_tasks)}",
         "false_clarify_on_clear_tasks": false_clarify,
+        "verified_code_orders_per_sec": round(code_passed / code_elapsed_s, 4) if code_elapsed_s > 0 else 0.0,
+        "verified_all_orders_per_sec": round(all_matched / total_elapsed_s, 4) if total_elapsed_s > 0 else 0.0,
         "total_attempts": total_attempts,
         "compile_error_attempts": sum(r.compile_errors for r in results),
         "scope_error_attempts": sum(r.scope_errors for r in results),

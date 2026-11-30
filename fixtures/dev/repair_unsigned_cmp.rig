@@ -1,0 +1,8 @@
+fn umin_i64(%a: i64, %b: i64) -> i64
+  effects [pure]
+{
+entry:
+  %lt: bool = lt.i64 %a, %b
+  %r: i64 = select.i64 %lt, %a, %b
+  ret %r
+}

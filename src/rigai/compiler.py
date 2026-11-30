@@ -189,6 +189,16 @@ def verify_map_scope(
     Returns an error description string on mismatch, or None if valid.
     """
     fns_by_name = {f["name"]: f for f in map_data.get("fns", [])}
+    if scope.is_kernel:
+        # SPIR-V kernel fns are not listed in x86-64 `--map` fns; syntactic header
+        # preservation is enforced by replace_function_body, and SPIR-V + cpu_dispatch
+        # verify the kernel signature and semantics.
+        if baseline_fn_names is not None and set(fns_by_name.keys()) != baseline_fn_names:
+            return (
+                f"Compiled function set changed: expected {sorted(baseline_fn_names)}, "
+                f"got {sorted(fns_by_name.keys())}"
+            )
+        return None
     if scope.function_name not in fns_by_name:
         return f"Compiled --map missing target function '{scope.function_name}'"
     fn = fns_by_name[scope.function_name]

@@ -22,6 +22,7 @@ from rigai.protocol import (
 )
 from rigai.rig_source import sha256_text
 from rigai.tasks import build_milestone1_suite
+from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite
 from rigai.workers import OpenAICompatWorker, ScriptedWorker
 
 
@@ -191,11 +192,20 @@ def _cmd_run_chunk(args: argparse.Namespace) -> int:
 def _cmd_bench(args: argparse.Namespace) -> int:
     rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
     rev = args.compiler_rev or get_rigc_git_revision(rigc_bin)
-    tasks = build_milestone1_suite(
-        rev,
-        max_attempts=args.max_attempts,
-        wall_clock_s=args.wall_clock_s,
-    )
+    if args.suite == "milestone1":
+        tasks = build_milestone1_suite(
+            rev, max_attempts=args.max_attempts, wall_clock_s=args.wall_clock_s
+        )
+    elif args.suite == "dev":
+        tasks = build_dev_v2_suite(
+            rev, max_attempts=args.max_attempts, wall_clock_s=args.wall_clock_s
+        )
+    elif args.suite == "holdout":
+        tasks = build_holdout_v2_suite(
+            rev, max_attempts=args.max_attempts, wall_clock_s=args.wall_clock_s
+        )
+    else:
+        raise ValueError(f"Unknown suite: {args.suite}")
     if args.only:
         wanted = set(args.only.split(","))
         tasks = [t for t in tasks if t.task_id in wanted or t.category in wanted]
@@ -250,7 +260,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     p_run.set_defaults(func=_cmd_run_chunk)
 
-    p_bench = sub.add_parser("bench", help="Run the 12-task Milestone 1 Rig benchmark suite")
+    p_bench = sub.add_parser("bench", help="Run a Rig benchmark suite (milestone1 | dev | holdout)")
+    p_bench.add_argument("--suite", choices=("milestone1", "dev", "holdout"), default="dev")
     p_bench.add_argument("--base-url", default="http://127.0.0.1:8080")
     p_bench.add_argument("--model", required=True)
     p_bench.add_argument("--api-key", default="local")

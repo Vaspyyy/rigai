@@ -1,0 +1,21 @@
+fn swap_slots(%a: ptr, %i: i64, %j: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %oi: i64 = mul.i64 %i, 8:i64
+  %oj: i64 = mul.i64 %j, 8:i64
+  %pi: ptr = ptradd.ptr %a, %oi
+  %pj: ptr = ptradd.ptr %a, %oj
+  %vi: i64 = load.i64 %pi
+  %vj: i64 = load.i64 %pj
+  store.i64 %pi, %vj
+  store.i64 %pj, %vi
+  ret
+}
+
+fn reverse_i64_inplace(%a: ptr, %n: i64) -> void
+  effects [no_syscall, no_alloc]
+{
+entry:
+  ret
+}

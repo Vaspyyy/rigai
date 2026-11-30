@@ -1,0 +1,14 @@
+fn count_down_sum(%n: i64) -> i64
+  effects [pure]
+{
+entry:
+  %done0: bool = le.i64 %n, 0:i64
+  br %done0, fin(0:i64), loop(%n)
+loop(%k: i64, %acc: i64):
+  %acc2: i64 = add.i64 %acc, %k
+  %k2: i64 = sub.i64 %k, 1:i64
+  %more: bool = gt.i64 %k2, 0:i64
+  br %more, loop(%k2, %acc2), fin(%acc2)
+fin(%r: i64):
+  ret %r
+}

@@ -18,6 +18,7 @@ from rigai.compiler import (
     verify_map_scope,
 )
 from rigai.oracles import ORACLE_REGISTRY, run_oracle
+import rigai.oracles_v2  # noqa: F401  Register v2 dev/holdout oracles.
 from rigai.protocol import (
     AttemptRecord,
     RepairFeedback,

@@ -35,6 +35,7 @@ class ScopeSpec:
     expected_ret: str
     expected_effects: tuple[str, ...] = ()
     replace_body_only: bool = True
+    is_kernel: bool = False
 
 
 @dataclass(frozen=True)
