@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, Literal, Protocol
 
-PromptVersion = Literal["v1", "v2"]
+PromptVersion = Literal["v1", "v2", "nano"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
@@ -139,6 +139,12 @@ OUTPUT RULES:
 - Otherwise output ONLY the replacement function body (strictly inside `{ ... }`, starting with `entry:`) in a ```rig fenced block. Never repeat the `fn ...` header or `{` `}`."""
 
 
+_SYSTEM_PROMPT_NANO = """You are Rai Nano 1, a Rig typed-SSA worker.
+Replace ONLY the target function body (strictly inside `{ ... }`, starting with `entry:`) in a ```rig block.
+Never repeat the `fn` header, outer braces, or comments. Every value is single-assignment SSA with explicit types.
+If a required semantic choice is genuinely unspecified, output ONLY one line: CLARIFY: <question>."""
+
+
 def build_worker_messages(
     context: WorkerContext,
     *,
@@ -181,6 +187,8 @@ def build_worker_messages(
 
     if raw_output:
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
+    elif prompt_version == "nano":
+        sys_prompt = _SYSTEM_PROMPT_NANO
     elif prompt_version == "v2":
         sys_prompt = _SYSTEM_PROMPT_V2
     else:

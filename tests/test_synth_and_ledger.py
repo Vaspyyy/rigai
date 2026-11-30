@@ -27,6 +27,7 @@ def test_generate_small_verified_corpus_compiles_with_zero_leakage(tmp_path: Pat
     manifest = generate_verified_corpus(
         num_implement=24,
         num_repair=12,
+        num_semantic_repair=0,
         num_clarify=8,
         seed=7,
         out_path=out_jsonl,

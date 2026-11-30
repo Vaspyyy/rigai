@@ -305,3 +305,16 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
   2. **Implication for Track 1.1:** Context-free GBNF is falsified as a standalone fix; the next experiment must be a **stateful incremental Rig SSA masker** (tracking defined names, dominating typed values, reachable labels, and stopping after all reachable blocks terminate) paired with **SFT + PocketRL RLVR** so the model actually knows Rig SSA semantics.
   3. **Bandwidth reality check:** 1.5B Q4_K_M decoded at **180 tok/s** and 3B at **109 tok/s** (with `rigc` + native oracle taking only **~3.5 ms** per attempt)—meaning >99% of wall-clock latency is GPU inference, and Qwen's 152k-vocab `lm_head` + GGUF overhead consume a major share of GDDR6 bandwidth.
 
+### Exp 004 / 004b / 004c / GA104 Microbench — First Specialization + `COMPACT-32k` + Parallel `K=4` (`2026-12-01`)
+* **GA104 Hardware Microbenchmark (`kernels/bench_ga104.cu`, RTX 3070 46 SMs, 4 MiB L2, warmed P0 clocks):**
+  * **Sustained GDDR6 read (64 MiB):** **`350.8 GB/s`** (78.3% of 448 GB/s peak).
+  * **Persisting L2 (`cudaLimitPersistingL2CacheSize = 2.75 MiB`, 2.06 MiB window):** **`5,448.6 GB/s` (15.5× GDDR6)** — validates the physical basis of §4.2 (L2-pinned tiny routers/draft cores).
+  * **`lm_head` W4A16 GEMV (`K=1536`):** `151,936` vocab = **`0.428 ms`** (273 GB/s) → `32,768` vocab = **`0.067 ms` (6.4× faster, 375 GB/s)** → `16,384` vocab = **`0.035 ms` (12.2× faster, 360 GB/s)**.
+  * **Naive scalar shift-unpack W2A16 vs W4A16:** **`0.73×` (slower!)** on `[8960 × 1536]` — falsifies naive scalar 2-bit unpacking; sub-4-bit requires vectorized/LUT MMQ kernels (`IQ2_XS`/`Q2_K`).
+* **End-to-End `eval_dev_v2` (24 tasks) on RTX 3070:**
+  * **Exp 004 (`Rai-Nano-1.5B SFT-v1`, local QLoRA r=32, 2.85 GiB peak VRAM, `nano` prompt):** jumped `1.5B` from **`1/20` → `7/20`** (`4/14` impl, `3/6` repair, `4/4` clarify), beating unmodified `7B` (`6/20`, `0.057 verified/s`) by **4.08× (`0.2303 verified/s`)** at half the VRAM (`3,192` vs `6,281 MiB`).
+  * **Exp 004c (§1.7 `COMPACT-32k` exact BPE-closure pruning, `151,665 → 32,768`):** GGUF shrank `941 → 793 MiB`, decode jumped **`159.7 → 196.5 tok/s` (+23.0%)** (`199.1 tok/s` with repair-ctx fix), pass rate stayed **`7/20`** (`4/4` clarify, exact `72/72` Rig token fertility), lifting **`verified_code_orders_per_sec` `0.230 → 0.263` (+14.1% end-to-end!)**. Status: **VALIDATED WIN**.
+  * **Exp 004b (§3.6 `ParallelRigVerifiedWorker`, `K=4`):** aggregate decode hit **`425.1 tok/s`** (2.66× batching) and pass rate jumped **`7/20 → 8/20`** (`pass@1` `6/20 → 7/20`), but running `K=4` on all attempts raised median latency `955 → 1,423 ms` (`0.164 verified/s`). **Next lead:** Adaptive `K` (`K=1` on attempt 1, `K=4` only on attempt-2 repair).
+  * **Exp 005a/005b (§6.6 Aggressive Full-Weight `Muon` at `lr=1e-4`–`1.5e-4`):** Full-weight Muon with `lr=1e-4` over 1.5 epochs caused catastrophic forgetting of instruction-following & ambiguity reasoning (`0/4` clarify, `1/14` impl on 1.5B vs `4/4` clarify, `4/14` impl on LoRA!). **Implication:** Preserve pretrained reasoning subspace via **BF16 LoRA** or gentle low-LR full-weight updates.
+
+

@@ -27,6 +27,7 @@ class ParallelRigVerifiedWorker:
         model: str,
         *,
         k: int = 4,
+        adaptive_k: bool = False,
         sample_temperature: float = 0.4,
         max_tokens: int = 448,
         prompt_version: str = "v2",
@@ -36,6 +37,7 @@ class ParallelRigVerifiedWorker:
         self.base_url = base_url
         self.model = model
         self.k = max(1, k)
+        self.adaptive_k = adaptive_k
         self.sample_temperature = sample_temperature
         self.max_tokens = max_tokens
         self.prompt_version = prompt_version
@@ -78,7 +80,7 @@ class ParallelRigVerifiedWorker:
             return verify_map_scope(m, ctx.work_order.scope) is None
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
-        if self.k == 1:
+        if self.k == 1 or (self.adaptive_k and context.attempt == 1):
             return self._call_slot(0, context)[1]
 
         with ThreadPoolExecutor(max_workers=self.k) as pool:

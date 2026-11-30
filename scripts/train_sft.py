@@ -114,9 +114,9 @@ def encode_examples(
     records: list[dict[str, Any]],
     tokenizer: Any,
     max_seq_len: int,
-) -> list[tuple[list[int], list[int]]]:
-    """Tokenize chat records with assistant-only loss labels (-100 on prompt)."""
-    encoded: list[tuple[list[int], list[int]]] = []
+) -> list[tuple[list[int], int]]:
+    """Tokenize chat records into `(full_ids, prompt_len)` for assistant-only `logits_to_keep` loss."""
+    encoded: list[tuple[list[int], int]] = []
     skipped = 0
     for rec in records:
         msgs = rec["messages"]
@@ -132,30 +132,41 @@ def encode_examples(
         if len(full_ids) > max_seq_len or len(prompt_ids) >= len(full_ids):
             skipped += 1
             continue
-        labels = [-100] * len(prompt_ids) + full_ids[len(prompt_ids) :]
-        encoded.append((full_ids, labels))
+        encoded.append((full_ids, len(prompt_ids)))
     print(f"Encoded {len(encoded)} examples (skipped {skipped} > {max_seq_len} tokens)", flush=True)
     return encoded
 
 
+def _assistant_only_loss(
+    model: nn.Module,
+    full_ids: list[int],
+    prompt_len: int,
+    device: torch.device,
+) -> tuple[torch.Tensor, int]:
+    """Compute cross-entropy ONLY on assistant tokens using `logits_to_keep` (cuts lm_head VRAM ~10-15x)."""
+    x = torch.tensor([full_ids[:-1]], dtype=torch.long, device=device)
+    targets = torch.tensor(full_ids[prompt_len:], dtype=torch.long, device=device)
+    n_comp = targets.numel()
+    # We need logits for positions [prompt_len - 1 .. len(full_ids) - 2], i.e. the last n_comp positions of x
+    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        out = model(input_ids=x, logits_to_keep=n_comp)
+        logits = out.logits[0]  # [n_comp, vocab]
+        loss = torch.nn.functional.cross_entropy(logits.float(), targets)
+    return loss, n_comp
+
+
 def evaluate_val_loss(
     model: nn.Module,
-    val_data: list[tuple[list[int], list[int]]],
+    val_data: list[tuple[list[int], int]],
     device: torch.device,
 ) -> float:
     model.eval()
     total_loss = 0.0
     total_tokens = 0
     with torch.no_grad():
-        for ids, labels in val_data:
-            x = torch.tensor([ids], dtype=torch.long, device=device)
-            y = torch.tensor([labels], dtype=torch.long, device=device)
-            n_tok = int((y != -100).sum().item())
-            if n_tok == 0:
-                continue
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                out = model(input_ids=x, labels=y)
-            total_loss += float(out.loss.item()) * n_tok
+        for full_ids, p_len in val_data:
+            loss, n_tok = _assistant_only_loss(model, full_ids, p_len, device)
+            total_loss += float(loss.item()) * n_tok
             total_tokens += n_tok
     model.train()
     return total_loss / max(1, total_tokens)
@@ -253,7 +264,8 @@ def main() -> int:
         )
         model = get_peft_model(model, lora_cfg)
         model.print_trainable_parameters()
-        opt = torch.optim.AdamW(
+        import bitsandbytes as bnb
+        opt = bnb.optim.PagedAdamW8bit(
             [p for p in model.parameters() if p.requires_grad],
             lr=args.lr,
             weight_decay=0.01,
@@ -308,14 +320,11 @@ def main() -> int:
         for idx in order:
             if opt_step >= total_opt_steps:
                 break
-            ids, labels = train_data[idx]
-            x = torch.tensor([ids], dtype=torch.long, device=device)
-            y = torch.tensor([labels], dtype=torch.long, device=device)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                out = model(input_ids=x, labels=y)
-                loss = out.loss / args.grad_accum
+            full_ids, p_len = train_data[idx]
+            raw_loss, _ = _assistant_only_loss(model, full_ids, p_len, device)
+            loss = raw_loss / args.grad_accum
             loss.backward()
-            running_loss += float(out.loss.item())
+            running_loss += float(raw_loss.item())
             running_count += 1
             micro += 1
 

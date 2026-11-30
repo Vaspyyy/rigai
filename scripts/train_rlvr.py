@@ -247,9 +247,15 @@ def _compute_egca_token_weights(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-model", required=True)
-    ap.add_argument("--adapter-dir", required=True)
+    ap.add_argument("--adapter-dir", default="", help="Optional LoRA adapter dir to continue from")
+    ap.add_argument("--init-model", default="", help="Optional merged HF checkpoint dir to start RLVR from")
+    ap.add_argument("--full-bf16", action="store_true", help="Train full BF16 weights instead of 4-bit QLoRA")
+    ap.add_argument("--lora-r", type=int, default=32)
+    ap.add_argument("--lora-alpha", type=int, default=64)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
+    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="nano")
+    ap.add_argument("--rigc-bin", default="", help="Path to rigc binary (default: auto-detect)")
     ap.add_argument("--steps", type=int, default=80)
     ap.add_argument("--group-size", type=int, default=4)
     ap.add_argument("--lr", type=float, default=3e-5)
@@ -259,41 +265,72 @@ def main() -> int:
     ap.add_argument("--conciseness-weight", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--quants", default="Q4_K_M")
+    ap.add_argument("--skip-export", action="store_true")
     args = ap.parse_args()
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     torch.cuda.manual_seed_all(args.seed)
 
-    rigc_bin = default_rigc_bin()
+    rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     tasks = _make_rl_pool(seed=args.seed + 100, n=max(160, args.steps * 2))
 
-    tokenizer = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=False)
+    src_model = args.init_model or args.base_model
+    tokenizer = AutoTokenizer.from_pretrained(src_model, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    bnb_cfg = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_use_double_quant=True,
-        bnb_4bit_compute_dtype=torch.bfloat16,
-    )
-    base = AutoModelForCausalLM.from_pretrained(
-        args.base_model,
-        quantization_config=bnb_cfg,
-        device_map={"": 0},
-        dtype=torch.bfloat16,
-    )
-    base.config.use_cache = False
-    model = PeftModel.from_pretrained(base, args.adapter_dir, is_trainable=True)
-    model.gradient_checkpointing_enable()
-    opt = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad],
-        lr=args.lr,
-        weight_decay=0.0,
-    )
+    if args.full_bf16:
+        model = AutoModelForCausalLM.from_pretrained(
+            src_model,
+            dtype=torch.bfloat16,
+            device_map={"": 0},
+        )
+        model.config.use_cache = False
+        model.gradient_checkpointing_enable()
+        base = model
+        opt = torch.optim.AdamW(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=args.lr,
+            weight_decay=0.0,
+        )
+    else:
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        )
+        base = AutoModelForCausalLM.from_pretrained(
+            src_model,
+            quantization_config=bnb_cfg,
+            device_map={"": 0},
+            dtype=torch.bfloat16,
+        )
+        base.config.use_cache = False
+        if args.adapter_dir:
+            model = PeftModel.from_pretrained(base, args.adapter_dir, is_trainable=True)
+        else:
+            from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+            base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+            lora_cfg = LoraConfig(
+                r=args.lora_r,
+                lora_alpha=args.lora_alpha,
+                lora_dropout=0.0,
+                bias="none",
+                task_type="CAUSAL_LM",
+                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+            model = get_peft_model(base, lora_cfg)
+        model.gradient_checkpointing_enable()
+        import bitsandbytes as bnb
+        opt = bnb.optim.PagedAdamW8bit(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=args.lr,
+            weight_decay=0.0,
+        )
 
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()
@@ -306,7 +343,7 @@ def main() -> int:
     for step in range(1, args.steps + 1):
         task = tasks[(step - 1) % len(tasks)]
         ctx = _make_worker_context(task.spec, task.spec.stub_body, attempt=1)
-        msgs = build_worker_messages(ctx, raw_output=False, prompt_version="v2")
+        msgs = build_worker_messages(ctx, raw_output=False, prompt_version=args.prompt_version)
         prompt_text = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         prompt_ids = tokenizer(prompt_text, return_tensors="pt", add_special_tokens=False)["input_ids"].to(device)
         p_len = prompt_ids.shape[1]
@@ -369,12 +406,11 @@ def main() -> int:
             if abs(adv) < 1e-4 or not comp_seqs[g]:
                 continue
             full_ids = prompt_ids[0].tolist() + comp_seqs[g]
+            n_comp = len(comp_seqs[g])
             x = torch.tensor([full_ids[:-1]], dtype=torch.long, device=device)
-            y = torch.tensor([full_ids[1:]], dtype=torch.long, device=device)
+            comp_targets = torch.tensor([comp_seqs[g]], dtype=torch.long, device=device)
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                logits = model(input_ids=x).logits
-                comp_logits = logits[:, p_len - 1 :, :]
-                comp_targets = y[:, p_len - 1 :]
+                comp_logits = model(input_ids=x, logits_to_keep=n_comp).logits
                 log_probs = F.log_softmax(comp_logits.float(), dim=-1)
                 tok_lp = log_probs.gather(-1, comp_targets.unsqueeze(-1)).squeeze(-1)[0]
                 if args.use_egca:
@@ -406,30 +442,43 @@ def main() -> int:
             )
 
     peak_vram_gib = round(torch.cuda.max_memory_allocated() / (1024**3), 3)
-    adapter_out = out_dir / "adapter"
-    model.save_pretrained(adapter_out)
-    tokenizer.save_pretrained(adapter_out)
-    del model
-    del base
-    del opt
-    torch.cuda.empty_cache()
-
-    print("Merging RLVR LoRA into BF16 on CPU & exporting GGUF ...", flush=True)
     merged_dir = out_dir / "merged_hf"
-    base_cpu = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
-    merged = PeftModel.from_pretrained(base_cpu, str(adapter_out)).merge_and_unload()
-    merged.save_pretrained(merged_dir, safe_serialization=True)
-    tokenizer.save_pretrained(merged_dir)
-    del merged
-    del base_cpu
+    if args.full_bf16:
+        model.save_pretrained(merged_dir, safe_serialization=True)
+        tokenizer.save_pretrained(merged_dir)
+        del model
+        del opt
+        torch.cuda.empty_cache()
+    else:
+        adapter_out = out_dir / "adapter"
+        model.save_pretrained(adapter_out)
+        tokenizer.save_pretrained(adapter_out)
+        del model
+        del base
+        del opt
+        torch.cuda.empty_cache()
 
-    from scripts.train_sft import export_to_gguf
-    quants = [q.strip() for q in args.quants.split(",") if q.strip()]
-    ggufs = export_to_gguf(merged_dir, out_dir / "gguf", args.slug, quants)
+        if not args.skip_export:
+            print("Merging RLVR LoRA into BF16 on CPU & exporting GGUF ...", flush=True)
+            base_cpu = AutoModelForCausalLM.from_pretrained(src_model, dtype=torch.bfloat16, device_map="cpu")
+            merged = PeftModel.from_pretrained(base_cpu, str(adapter_out)).merge_and_unload()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+            tokenizer.save_pretrained(merged_dir)
+            del merged
+            del base_cpu
+
+    ggufs: dict[str, str] = {}
+    if not args.skip_export:
+        from scripts.train_sft import export_to_gguf
+        quants = [q.strip() for q in args.quants.split(",") if q.strip()]
+        ggufs = export_to_gguf(merged_dir, out_dir / "gguf", args.slug, quants)
 
     summary = {
         "base_model": args.base_model,
-        "init_adapter": args.adapter_dir,
+        "init_model": args.init_model or None,
+        "init_adapter": args.adapter_dir or None,
+        "full_bf16": args.full_bf16,
+        "prompt_version": args.prompt_version,
         "steps": args.steps,
         "updated_steps": updated_steps,
         "group_size": args.group_size,

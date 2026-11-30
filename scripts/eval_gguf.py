@@ -17,11 +17,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from rigai.ledger import LedgerEntry, append_ledger, utc_now_iso  # noqa: E402
 
 
-def wait_for_health(port: int, srv: subprocess.Popen[str], timeout_s: float = 300.0) -> None:
+def wait_for_health(port: int, srv: subprocess.Popen[str], log_path: Path, timeout_s: float = 300.0) -> None:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         if srv.poll() is not None:
-            tail = (srv.stdout.read() if srv.stdout else "")[-2500:]
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[-2500:] if log_path.is_file() else ""
             raise RuntimeError(f"llama-server exited early ({srv.returncode}):\n{tail}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1.0) as r:
@@ -62,16 +62,18 @@ def main() -> int:
     ap.add_argument("--draft-ngl", type=int, default=99)
     ap.add_argument("--spec-type", default="none")
     ap.add_argument("--draft-max", type=int, default=8)
+    ap.add_argument("--lookup-cache-static", default=None)
     ap.add_argument("--ctx", type=int, default=4096)
     ap.add_argument("--ctk", default="f16")
     ap.add_argument("--ctv", default="f16")
     ap.add_argument("--cache-reuse", type=int, default=64)
-    ap.add_argument("--prompt-version", choices=("v1", "v2"), default="v2")
+    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="v2")
     ap.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--max-tokens", type=int, default=448)
     ap.add_argument("--temp", type=float, default=0.0)
     ap.add_argument("--parallel-k", type=int, default=1)
+    ap.add_argument("--adaptive-k", action="store_true")
     ap.add_argument("--sample-temp", type=float, default=0.4)
     ap.add_argument("--port", type=int, default=18080)
     ap.add_argument("--verdict", default="measured")
@@ -105,35 +107,42 @@ def main() -> int:
         cmd.extend(["-np", str(args.parallel_k)])
     if args.spec_type != "none":
         cmd.extend(["--spec-type", args.spec_type, "--draft-max", str(args.draft_max)])
+    if args.lookup_cache_static:
+        cmd.extend(["--lookup-cache-static", str(Path(args.lookup_cache_static).resolve())])
     if args.draft_model:
         cmd.extend(["--model-draft", str(Path(args.draft_model).resolve()), "-ngld", str(args.draft_ngl)])
 
     out_dir = ROOT / "results" / args.suite
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / f"{args.exp_id}.json"
+    srv_log = out_dir / f"{args.exp_id}.server.log"
 
-    srv = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    log_fh = srv_log.open("w", encoding="utf-8")
+    srv = subprocess.Popen(cmd, stdout=log_fh, stderr=subprocess.STDOUT, text=True)
     try:
-        wait_for_health(args.port, srv)
+        wait_for_health(args.port, srv, srv_log)
         vram = query_vram()
         print(f"[{args.exp_id}] Server ready | VRAM: {vram}", flush=True)
 
+        bench_cmd = [
+            "uv", "run", "rigai", "bench",
+            "--suite", args.suite,
+            "--base-url", f"http://127.0.0.1:{args.port}",
+            "--model", args.label,
+            "--prompt-version", args.prompt_version,
+            "--grammar", args.grammar,
+            "--max-attempts", str(args.max_attempts),
+            "--max-tokens", str(args.max_tokens),
+            "--temperature", str(args.temp),
+            "--parallel-k", str(args.parallel_k),
+            "--sample-temp", str(args.sample_temp),
+            "--label", args.label,
+            "--out", str(out_file),
+        ]
+        if args.adaptive_k:
+            bench_cmd.append("--adaptive-k")
         p = subprocess.run(
-            [
-                "uv", "run", "rigai", "bench",
-                "--suite", args.suite,
-                "--base-url", f"http://127.0.0.1:{args.port}",
-                "--model", args.label,
-                "--prompt-version", args.prompt_version,
-                "--grammar", args.grammar,
-                "--max-attempts", str(args.max_attempts),
-                "--max-tokens", str(args.max_tokens),
-                "--temperature", str(args.temp),
-                "--parallel-k", str(args.parallel_k),
-                "--sample-temp", str(args.sample_temp),
-                "--label", args.label,
-                "--out", str(out_file),
-            ],
+            bench_cmd,
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -198,6 +207,9 @@ def main() -> int:
             srv.wait(timeout=5)
         except subprocess.TimeoutExpired:
             srv.kill()
+        log_fh.close()
+        srv_log.unlink(missing_ok=True)
+        time.sleep(2.5)
 
     return 0
 

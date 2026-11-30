@@ -212,6 +212,7 @@ def run_work_order(
 
     # 5. Iterative worker + compile + oracle repair loop within caller budget.
     feedback: RepairFeedback | None = None
+    active_fn_source = target_fn.full_text
     max_attempts = max(1, order.budget.max_attempts)
 
     for attempt_idx in range(1, max_attempts + 1):
@@ -232,7 +233,7 @@ def run_work_order(
         ctx = WorkerContext(
             work_order=order,
             target_header=target_fn.header,
-            current_function_source=target_fn.full_text,
+            current_function_source=active_fn_source,
             neighbor_sources=neighbor_sources,
             helper_signatures=helper_sigs,
             attempt=attempt_idx,
@@ -274,6 +275,7 @@ def run_work_order(
             patched_source, norm_body = replace_function_body(
                 original_source, fn_name, candidate.body or ""
             )
+            active_fn_source = f"{target_fn.header}\n{norm_body}\n}}"
         except RigSourceError as exc:
             feedback = RepairFeedback(kind="scope_error", summary=str(exc))
             attempts.append(

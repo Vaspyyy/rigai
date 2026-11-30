@@ -1099,10 +1099,73 @@ _CLARIFY_TEMPLATES = [
 ]
 
 
+def _corrupt_for_semantic_repair(spec: SynthSpec, rng: random.Random) -> tuple[str, RepairFeedback] | None:
+    """Create a syntactically valid Rig body with a realistic semantic bug + failing example."""
+    body = spec.body
+    # 1. Off-by-one loop bound (`le.i64` -> `lt.i64`)
+    if " = le.i64 %i2, " in body:
+        broken = body.replace(" = le.i64 %i2, ", " = lt.i64 %i2, ", 1)
+        fb = RepairFeedback(
+            kind="oracle_mismatch",
+            summary=f"{spec.fn_name} missed the upper bound element (off-by-one loop condition)",
+            failing_input={"note": "boundary inclusive check"},
+            expected="inclusive upper bound result",
+            actual="result missing final iteration",
+        )
+        return broken, fb
+    # 2. Unsigned vs signed comparison (`ugt.i64` -> `gt.i64`)
+    if " = ugt.i64 " in body:
+        broken = body.replace(" = ugt.i64 ", " = gt.i64 ", 1)
+        fb = RepairFeedback(
+            kind="oracle_mismatch",
+            summary=f"{spec.fn_name}(0, -1) used signed comparison instead of unsigned `ugt.i64`",
+            failing_input={"a": 0, "b": -1},
+            expected=-1,
+            actual=0,
+        )
+        return broken, fb
+    # 3. Byte stride instead of 8-byte i64 stride (`mul.i64 %i, 8:i64` -> `mul.i64 %i, 1:i64`)
+    if " = mul.i64 %i, 8:i64" in body:
+        broken = body.replace(" = mul.i64 %i, 8:i64", " = mul.i64 %i, 1:i64", 1)
+        fb = RepairFeedback(
+            kind="oracle_mismatch",
+            summary=f"{spec.fn_name} read wrong memory offset (1-byte stride instead of 8-byte i64 stride)",
+            failing_input={"i": 1},
+            expected="a[1] at byte offset 8",
+            actual="misaligned load at byte offset 1",
+        )
+        return broken, fb
+    # 4. Swapped select branches (`select.i64 %ab, %a, %b` -> `select.i64 %ab, %b, %a`)
+    if "select.i64 %ab, %a, %b" in body:
+        broken = body.replace("select.i64 %ab, %a, %b", "select.i64 %ab, %b, %a", 1)
+        fb = RepairFeedback(
+            kind="oracle_mismatch",
+            summary=f"{spec.fn_name} swapped the true/false operands of `select.i64`",
+            failing_input={"a": 1, "b": 5, "c": 3},
+            expected=1 if "min" in spec.fn_name else 5,
+            actual=5 if "min" in spec.fn_name else 1,
+        )
+        return broken, fb
+    # 5. Swapped axes in grid2d (`mul.i64 %y,` <-> `mul.i64 %x,`)
+    if spec.family == "affine" and "grid_offset" in spec.fn_name:
+        if "mul.i64 %y," in body and "add.i64 %row, %x" in body:
+            broken = body.replace("mul.i64 %y,", "mul.i64 %x,").replace("add.i64 %row, %x", "add.i64 %row, %y")
+            fb = RepairFeedback(
+                kind="oracle_mismatch",
+                summary=f"{spec.fn_name}(1, 0) returned row stride instead of 1 (axes swapped)",
+                failing_input={"x": 1, "y": 0},
+                expected=1,
+                actual="row_width",
+            )
+            return broken, fb
+    return None
+
+
 def generate_verified_corpus(
     *,
     num_implement: int = 1200,
     num_repair: int = 500,
+    num_semantic_repair: int = 250,
     num_clarify: int = 160,
     seed: int = 42,
     prompt_version: PromptVersion = "v2",
@@ -1189,6 +1252,30 @@ def generate_verified_corpus(
                 }
             )
             repair_count += 1
+
+        # 2b. Semantic oracle-mismatch repair trajectories (valid Rig with logic bug -> exact fix)
+        sem_count = 0
+        for s_idx in range(num_semantic_repair * 4):
+            if sem_count >= num_semantic_repair or not verified_specs:
+                break
+            spec = rng.choice(verified_specs)
+            sem = _corrupt_for_semantic_repair(spec, rng)
+            if sem is None:
+                continue
+            broken_body, fb = sem
+            ctx = _make_worker_context(spec, broken_body, attempt=2, feedback=fb)
+            msgs = build_worker_messages(ctx, raw_output=False, prompt_version=prompt_version)
+            assistant_text = f"```rig\n{spec.body.strip()}\n```"
+            records.append(
+                {
+                    "id": f"sem_repair_{sem_count}",
+                    "kind": "repair",
+                    "family": f"sem_repair_{spec.family}",
+                    "fn_name": spec.fn_name,
+                    "messages": msgs + [{"role": "assistant", "content": assistant_text}],
+                }
+            )
+            sem_count += 1
 
     # 3. Clarification examples (balanced so model learns WHEN to clarify without false alarms)
     for c_idx in range(num_clarify):
