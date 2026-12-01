@@ -522,6 +522,19 @@ Rather than relying solely on synthetic benchmarks, RigAI's flagship real-world 
 
 * **North-Star RSI Metric:** **`Frontier tokens consumed per verified improvement to RigAI itself`**, tracked across generations under mandatory guardrails (**sealed holdout suites, independent numerical/hardware oracles, sandboxed execution, and automatic rollback** to prevent proxy reward-hacking).
 
+### 6. Eliminating Unnecessary Neural Inference (*"The Fastest Model Is the One You Didn't Run"*)
+
+Beyond making Nano faster (`Nano 1`), smarter (`Nano 2`), and denser (`Nano 3` / `Rig-Wire`), five complementary system layers systematically shift work off the GPU onto deterministic CPU/compiler infrastructure:
+
+| Layer | Role | Practical Design & RTX 3070 / Integrity Refinements |
+| :--- | :--- | :--- |
+| **`RigBuild`** | Content-addressed incremental build graph (*Ninja for AI engineering*) | Reuses the receipt fields already in `WorkOrder` (`repo_revision`, `compiler_revision`, `source_digest`, `scope`, `contract`, `checks_run`). Only invalidated nodes trigger new inference; pairs directly with `toolforge` (`prism` + `glint` + `seek` + `splice` + `crux` + `recap`) for **Puny v0**. |
+| **`RigVault`** | Permanent registry of canonicalized, oracle-verified Rig functions | Matches compatible signatures/effects/contracts and **re-verifies against the new independent oracle** (0 neural tokens on cache hits). *Guardrail:* strictly disabled on generalization benchmarks / sealed holdouts. |
+| **`RigSolver`** | Sub-millisecond deterministic SSA mutation repair *(high immediate ROI)* | Our `Rai2-7B-v5.2` telemetry shows **65% of remaining misses (`17/26`) already compile cleanly** and fail by 1 comparison (`lt`↔`le`, `ult`↔`lt`), signedness (`shr`↔`sar`, `sext`↔`zext`), swapped `select`, stride (`4`↔`8`), or off-by-one constant. Testing 20–50 bounded 1-op mutations across 16 Ryzen 5800X cores via sub-ms `rigc` takes **`<15 ms` (`0 MiB` VRAM)** — `50–110×` faster than a `7B`/`14B` Attempt-2 pass — before escalating to a larger model. *Guardrail:* only valid with strong multi-case independent oracles so mutations cannot overfit a single example. |
+| **Empirical `rigc` ISA Evolution** | Telemetry-driven primitive discovery (extends Nano 3.1 + 3.2) | Instrument Nano outputs for frequent multi-op idioms & failure modes (already surfaced `min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64` in Wave 1). *Guardrail:* enforce a strict **ISA simplicity/Pareto budget** so `rigc` stays small and never bloats into niche one-off ops. |
+| **`Rai Arena`** | Telemetry-driven specialist routing (*adapted for 8 GB VRAM*) | Keeping 6 separate `7B` specialists resident does **not** fit in 8 GB VRAM (disk swapping kills latency), and `Rai2-14B-v5` already hits `100%` on `float_simd`, `multi_std`, `gpu_kernel`, and `repair`. On RTX 3070, implement Arena via **Multi-LoRA hot-swapping** (one resident base model + tiny `10–30 MB` per-request specialist LoRAs in `llama-server`, targeting measured bottlenecks like `cfg_loop` or Attempt-2 `Medic`) or sub-1.5B specialists, scheduled with `pulse` telemetry. |
+
+
 
 
 
