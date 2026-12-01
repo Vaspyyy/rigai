@@ -72,6 +72,8 @@ class RepairFeedback:
     failing_input: dict[str, Any] | None = None
     expected: Any = None
     actual: Any = None
+    failed_body: str | None = None
+    error_slice: str | None = None
 
 
 @dataclass(frozen=True)

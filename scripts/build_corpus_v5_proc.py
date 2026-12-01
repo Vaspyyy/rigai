@@ -45,6 +45,7 @@ from rigai.protocol import (  # noqa: E402
     WorkOrder,
     WorkerContext,
 )
+from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line  # noqa: E402
 from rigai.rig_source import parse_functions, sha256_text  # noqa: E402
 from rigai.synth import SynthSpec, _default_stub  # noqa: E402
 from rigai.workers import build_worker_messages  # noqa: E402
@@ -1975,13 +1976,20 @@ def _verify_and_build_chunk(
                         if not bcomp.ok and bcomp.diagnostic:
                             diag = bcomp.diagnostic
                             summary = f"rigc rejected patch with '{diag.get('err')}' at line {diag.get('line')}"
+                            err_slice = None
+                            if isinstance(diag.get("line"), int):
+                                bl = file_line_to_body_line(bad_src, spec.fn_name, diag["line"])
+                                err_slice = extract_ssa_backward_slice(bad_body, bl, hops=2)
                             fb = RepairFeedback(
                                 kind="compile_error",
                                 summary=summary,
                                 diagnostic=diag,
                                 source_excerpt=bcomp.source_excerpt,
+                                failed_body=bad_body,
+                                error_slice=err_slice,
                             )
-                            ctx_rep = _make_ctx(spec, bad_body, attempt=2, feedback=fb, workgroup=wg)
+                            # Upgrade 1: keep Attempt 1's immutable original stub as current_function_source!
+                            ctx_rep = _make_ctx(spec, spec.stub_body, attempt=2, feedback=fb, workgroup=wg)
                             records.append(_rec(spec, ctx_rep, ans, f"repair_compile_{bug_tag}"))
                 else:
                     sem = _inject_semantic_bug(spec.body, spec, rng)
@@ -1997,8 +2005,9 @@ def _verify_and_build_chunk(
                             fb = RepairFeedback(
                                 kind="oracle_mismatch",
                                 summary=fb_summary,
+                                failed_body=bad_body,
                             )
-                            ctx_rep = _make_ctx(spec, bad_body, attempt=2, feedback=fb, workgroup=wg)
+                            ctx_rep = _make_ctx(spec, spec.stub_body, attempt=2, feedback=fb, workgroup=wg)
                             records.append(_rec(spec, ctx_rep, ans, f"repair_semantic_{bug_tag}"))
     return records, ok_cnt, fail_cnt
 

@@ -13,6 +13,7 @@ PromptVersion = Literal["v1", "v2", "nano", "v3_compact"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
+from rigai.repair_slice import format_compact_repair_tail
 
 _FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)```", re.DOTALL)
 _CLARIFY_RE = re.compile(r"^\s*CLARIFY:\s*([^\r\n]+)", re.MULTILINE)
@@ -192,18 +193,21 @@ def build_worker_messages(
 
     if context.feedback is not None:
         fb = context.feedback
-        fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
-        if fb.diagnostic:
-            fb_lines.append(f"Compiler diagnostic: {json.dumps(fb.diagnostic)}")
-        if fb.source_excerpt:
-            fb_lines.append(f"Source excerpt:\n{fb.source_excerpt}")
-        if fb.failing_input is not None:
-            fb_lines.append(
-                f"Failing input: {json.dumps(fb.failing_input)} | "
-                f"expected={fb.expected} | actual={fb.actual}"
-            )
-        fb_lines.append("Provide a corrected replacement body only.")
-        parts.append("\n".join(fb_lines))
+        if prompt_version == "v3_compact" or fb.failed_body is not None or fb.error_slice is not None:
+            parts.append(format_compact_repair_tail(fb))
+        else:
+            fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
+            if fb.diagnostic:
+                fb_lines.append(f"Compiler diagnostic: {json.dumps(fb.diagnostic)}")
+            if fb.source_excerpt:
+                fb_lines.append(f"Source excerpt:\n{fb.source_excerpt}")
+            if fb.failing_input is not None:
+                fb_lines.append(
+                    f"Failing input: {json.dumps(fb.failing_input)} | "
+                    f"expected={fb.expected} | actual={fb.actual}"
+                )
+            fb_lines.append("Provide a corrected replacement body only.")
+            parts.append("\n".join(fb_lines))
 
     if raw_output:
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
@@ -358,14 +362,45 @@ class OpenAICompatWorker:
         return parse_worker_text(text, usage)
 
 
+PreRouteMode = Literal["none", "kernel", "heavy"]
+
+
+def make_cascade_pre_router(mode: PreRouteMode) -> Callable[[WorkerContext], bool] | None:
+    """Deterministic zero-overhead cascade pre-router based strictly on immutable WorkOrder signature."""
+    if mode == "none":
+        return None
+    if mode == "kernel":
+        def _route_kernel(ctx: WorkerContext) -> bool:
+            return bool(ctx.work_order.scope.is_kernel or ctx.target_header.lstrip().startswith("kernel fn"))
+        return _route_kernel
+    if mode == "heavy":
+        def _route_heavy(ctx: WorkerContext) -> bool:
+            sc = ctx.work_order.scope
+            if sc.is_kernel or ctx.target_header.lstrip().startswith("kernel fn"):
+                return True
+            simd_types = {"f32x4", "f32x8", "i32x4", "i32x8"}
+            if sc.expected_ret in simd_types or any(t in simd_types for t in sc.expected_params):
+                return True
+            if any(st in ctx.target_header for st in ("f32x4", "f32x8")):
+                return True
+            if len(ctx.helper_signatures) >= 2:
+                return True
+            return False
+        return _route_heavy
+    raise ValueError(f"Unknown pre-route mode: {mode}")
+
+
 class CascadedWorker:
     """Compiler-verified two-tier model cascade (`fast` attempt 1 -> `strong` fallback attempt 2+).
 
     Exploits `rigc`'s 0.2 ms deterministic compiler + sandboxed oracle verification so no
     learned router is needed: ordinary tasks finish on the fast nano tier, and only
     compiler/oracle-rejected attempts escalate to the larger strong tier resident in VRAM.
-    When `clean_escalate=True`, the strong model receives the clean original work order
-    rather than debugging the weaker fast model's failed draft.
+    Optional deterministic `pre_route_strong` skips doomed Tier-1 attempts on signature-identified
+    heavy tasks (e.g. `kernel fn`, SIMD, multi-helper) and gives them a real 2-attempt strong
+    repair with prefix-preserving compacted backward-slice feedback.
+    When Attempt 1 ran on `fast` and failed, `clean_escalate=True` sends the clean original work
+    order to `strong` rather than debugging the weaker fast model's failed draft.
     """
 
     def __init__(
@@ -374,18 +409,36 @@ class CascadedWorker:
         strong: WorkerBackend,
         *,
         clean_escalate: bool = True,
+        pre_route_strong: Callable[[WorkerContext], bool] | None = None,
     ) -> None:
         self.fast = fast
         self.strong = strong
         self.clean_escalate = clean_escalate
+        self.pre_route_strong = pre_route_strong
         self._orig_contexts: dict[str, WorkerContext] = {}
+        self._pre_routed: set[str] = set()
+        self.total_orders: int = 0
+        self.pre_routed_orders: int = 0
+        self.escalated_orders: int = 0
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
         wo = context.work_order
-        wo_key = f"{wo.scope.function_name}:{hash(wo.contract)}"
+        wo_key = f"{wo.order_id}:{wo.scope.function_name}:{hash(wo.contract)}"
         if context.attempt <= 1:
+            self.total_orders += 1
             self._orig_contexts[wo_key] = context
+            if self.pre_route_strong is not None and self.pre_route_strong(context):
+                self._pre_routed.add(wo_key)
+                self.pre_routed_orders += 1
+                return self.strong.propose(context)
+            self._pre_routed.discard(wo_key)
             return self.fast.propose(context)
+        # Attempt 2+:
+        # If Attempt 1 was pre-routed straight to `strong`, stay on `strong` WITH compacted feedback!
+        if wo_key in self._pre_routed:
+            return self.strong.propose(context)
+        # Otherwise Attempt 1 ran on `fast` and failed -> escalate to `strong`.
+        self.escalated_orders += 1
         if self.clean_escalate and wo_key in self._orig_contexts:
             return self.strong.propose(self._orig_contexts[wo_key])
         return self.strong.propose(context)

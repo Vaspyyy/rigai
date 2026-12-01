@@ -83,13 +83,16 @@ def test_swapped_axis_caught_by_exhaustive_oracle_then_repaired() -> None:
         if ctx.attempt == 1:
             return WorkerCandidate(kind="patch", body=SWAPPED_AXES_BODY)
         # Attempt 2 must receive the exact failing input, expected, and actual from the oracle,
-        # AND must see attempt 1's actual failing body in current_function_source (not the original stub).
+        # keep current_function_source immutable for KV prefix caching, and receive attempt 1's
+        # failing body in feedback.failed_body at the prompt tail (Upgrade 1).
         assert ctx.feedback is not None
         assert ctx.feedback.kind == "oracle_mismatch"
         assert ctx.feedback.failing_input == {"x": 1, "y": 0, "z": 0}
         assert ctx.feedback.expected == 1
         assert ctx.feedback.actual == 256
-        assert "mul.i64 %x, 256:i64" in ctx.current_function_source
+        assert ctx.current_function_source == seen_contexts[0].current_function_source
+        assert ctx.feedback.failed_body is not None
+        assert "mul.i64 %x, 256:i64" in ctx.feedback.failed_body
         return WorkerCandidate(kind="patch", body=CORRECT_BODY)
 
     res = run_work_order(order, ScriptedWorker(respond), config=cfg)

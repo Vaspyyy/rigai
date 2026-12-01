@@ -192,8 +192,10 @@ def run_mine_rlef(args: argparse.Namespace) -> int:
             failing_input=fb_d.get("failing_input"),
             expected=fb_d.get("expected"),
             actual=fb_d.get("actual"),
+            failed_body=fb_d.get("failed_body") or r["body"],
+            error_slice=fb_d.get("error_slice"),
         )
-        ctx2 = _make_problem_ctx(p, r["body"], attempt=2, feedback=fb)
+        ctx2 = _make_problem_ctx(p, default_stub_for(p.ret), attempt=2, feedback=fb)
         msgs2 = build_worker_messages(ctx2, raw_output=False, prompt_version=PROMPT_VERSION)
         rlef_records.append({
             "family": p.family,

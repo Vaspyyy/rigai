@@ -65,6 +65,7 @@ from rigai.protocol import (  # noqa: E402
     WorkOrder,
     WorkerContext,
 )
+from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line  # noqa: E402
 from rigai.rig_source import RigSourceError, parse_functions, replace_function_body, sha256_text  # noqa: E402
 from rigai.tasks_v3_common import default_stub_for  # noqa: E402
 from rigai.workers import build_worker_messages, parse_worker_text  # noqa: E402
@@ -434,6 +435,10 @@ def verify_candidate_worker(task_tuple: tuple[dict[str, Any], str, str]) -> dict
                 f"rigc rejected patch with '{diag.get('err')}' at line {diag.get('line')}"
                 if diag else f"rigc failed: {comp.stderr_raw.strip()}"
             )
+            err_slice = None
+            if diag and isinstance(diag.get("line"), int):
+                bl = file_line_to_body_line(patched_src, p.fn_name, diag["line"])
+                err_slice = extract_ssa_backward_slice(norm_body, bl, hops=2)
             return {
                 "passed": False,
                 "kind": "compile_error",
@@ -443,6 +448,8 @@ def verify_candidate_worker(task_tuple: tuple[dict[str, Any], str, str]) -> dict
                     "summary": summary,
                     "diagnostic": diag,
                     "source_excerpt": comp.source_excerpt,
+                    "failed_body": norm_body,
+                    "error_slice": err_slice,
                 },
             }
 
@@ -1467,8 +1474,10 @@ def main() -> int:
                 failing_input=fb_d.get("failing_input"),
                 expected=fb_d.get("expected"),
                 actual=fb_d.get("actual"),
+                failed_body=fb_d.get("failed_body") or fail_res["body"],
+                error_slice=fb_d.get("error_slice"),
             )
-            ctx2 = _make_problem_ctx(problems[pi], fail_res["body"], attempt=2, feedback=fb)
+            ctx2 = _make_problem_ctx(problems[pi], default_stub_for(problems[pi].ret), attempt=2, feedback=fb)
             ctxs_2.append(ctx2)
             prompts_2.append(
                 tokenizer.apply_chat_template(

@@ -22,7 +22,7 @@ from rigai.tasks import build_milestone1_suite  # noqa: E402
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite  # noqa: E402
 from rigai.tasks_v3_dev import build_dev_v3_suite  # noqa: E402
 from rigai.tasks_v3_holdout import build_holdout_v3_suite  # noqa: E402
-from rigai.workers import CascadedWorker, OpenAICompatWorker  # noqa: E402
+from rigai.workers import CascadedWorker, OpenAICompatWorker, make_cascade_pre_router  # noqa: E402
 
 
 def _query_pulse() -> str:
@@ -119,6 +119,7 @@ def main() -> int:
     ap.add_argument("--strong-lookup-cache", default="")
     ap.add_argument("--fast-no-think", action="store_true")
     ap.add_argument("--strong-no-think", action="store_true")
+    ap.add_argument("--pre-route", choices=("none", "kernel", "heavy"), default="none")
     ap.add_argument("--draft-max", type=int, default=16)
     ap.add_argument("--fast-port", type=int, default=8081)
     ap.add_argument("--strong-port", type=int, default=8082)
@@ -179,8 +180,20 @@ def main() -> int:
             max_tokens=512,
             prompt_version=args.strong_prompt,
         )
-        worker = CascadedWorker(fast=w_fast, strong=w_strong)
+        worker = CascadedWorker(
+            fast=w_fast,
+            strong=w_strong,
+            pre_route_strong=make_cascade_pre_router(args.pre_route),
+        )
         report = run_benchmark_suite(tasks, worker, config=HarnessConfig(rigc_bin=rigc_bin), label=args.label)
+        skip_rate = worker.pre_routed_orders / max(1, worker.total_orders)
+        report["cascade_routing"] = {
+            "pre_route": args.pre_route,
+            "total_orders": worker.total_orders,
+            "pre_routed_orders": worker.pre_routed_orders,
+            "tier1_skip_rate": round(skip_rate, 4),
+            "escalated_orders": worker.escalated_orders,
+        }
         out_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
         s = report["summary"]
@@ -191,7 +204,8 @@ def main() -> int:
             f"clarify={s['clarify_accuracy']} (FP={s['false_clarify_on_clear_tasks']}) | "
             f"verified/s={s['verified_code_orders_per_sec']} | "
             f"tok/s={s['mean_decode_tok_s']} | ttft={s['median_ttft_ms']}ms | "
-            f"med={s['median_task_ms']}ms | VRAM={vram}",
+            f"med={s['median_task_ms']}ms | pre_route={args.pre_route} "
+            f"(skip={worker.pre_routed_orders}/{worker.total_orders}={100*skip_rate:.1f}%, esc={worker.escalated_orders}) | VRAM={vram}",
             flush=True,
         )
         if s.get("stratum_pass_rates"):
@@ -210,6 +224,7 @@ def main() -> int:
                     "strong_model": args.strong_model,
                     "fast_prompt": args.fast_prompt,
                     "strong_prompt": args.strong_prompt,
+                    "pre_route": args.pre_route,
                     "spec_type": args.spec_type,
                     "fast_ctx": args.fast_ctx,
                     "strong_ctx": args.strong_ctx,
@@ -230,6 +245,8 @@ def main() -> int:
                 median_task_ms=s["median_task_ms"],
                 verdict="measured",
                 analysis=(
+                    f"pre_route={args.pre_route} skip={worker.pre_routed_orders}/{worker.total_orders} "
+                    f"esc={worker.escalated_orders}; "
                     f"compile_errs={s['compile_error_attempts']}, "
                     f"oracle_errs={s['oracle_mismatch_attempts']}, "
                     f"scope_errs={s['scope_error_attempts']}, "

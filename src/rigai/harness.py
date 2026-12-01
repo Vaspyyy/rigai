@@ -27,6 +27,7 @@ from rigai.protocol import (
     WorkResult,
     WorkerContext,
 )
+from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line
 from rigai.rig_source import (
     RigSourceError,
     make_unified_diff,
@@ -211,8 +212,11 @@ def run_work_order(
         pass
 
     # 5. Iterative worker + compile + oracle repair loop within caller budget.
+    # Keep `current_function_source` strictly immutable (Attempt 1's original source) so
+    # `--cache-reuse 64` KV prefix caching stays 100% byte-identical across Attempt 2+,
+    # while moving Attempt k-1's failed body + compact SSA backward slice to the prompt tail.
     feedback: RepairFeedback | None = None
-    active_fn_source = target_fn.full_text
+    immutable_fn_source = target_fn.full_text
     max_attempts = max(1, order.budget.max_attempts)
 
     for attempt_idx in range(1, max_attempts + 1):
@@ -233,7 +237,7 @@ def run_work_order(
         ctx = WorkerContext(
             work_order=order,
             target_header=target_fn.header,
-            current_function_source=active_fn_source,
+            current_function_source=immutable_fn_source,
             neighbor_sources=neighbor_sources,
             helper_signatures=helper_sigs,
             attempt=attempt_idx,
@@ -275,9 +279,12 @@ def run_work_order(
             patched_source, norm_body = replace_function_body(
                 original_source, fn_name, candidate.body or ""
             )
-            active_fn_source = f"{target_fn.header}\n{norm_body}\n}}"
         except RigSourceError as exc:
-            feedback = RepairFeedback(kind="scope_error", summary=str(exc))
+            feedback = RepairFeedback(
+                kind="scope_error",
+                summary=str(exc),
+                failed_body=(candidate.body or "").strip("\n") or None,
+            )
             attempts.append(
                 AttemptRecord(
                     attempt=attempt_idx,
@@ -310,11 +317,17 @@ def run_work_order(
                         if diag
                         else f"rigc failed: {comp.stderr_raw.strip()}"
                     )
+                    err_slice: str | None = None
+                    if diag and isinstance(diag.get("line"), int):
+                        body_line = file_line_to_body_line(patched_source, fn_name, diag["line"])
+                        err_slice = extract_ssa_backward_slice(norm_body, body_line, hops=2)
                     feedback = RepairFeedback(
                         kind="compile_error",
                         summary=summary,
                         diagnostic=diag,
                         source_excerpt=comp.source_excerpt,
+                        failed_body=norm_body,
+                        error_slice=err_slice,
                     )
                     attempts.append(
                         AttemptRecord(
@@ -335,7 +348,11 @@ def run_work_order(
                 patched_map = inspect_map(rigc_bin, entry_path)
                 scope_err = verify_map_scope(patched_map, order.scope, baseline_fn_names)
                 if scope_err is not None:
-                    feedback = RepairFeedback(kind="scope_error", summary=scope_err)
+                    feedback = RepairFeedback(
+                        kind="scope_error",
+                        summary=scope_err,
+                        failed_body=norm_body,
+                    )
                     attempts.append(
                         AttemptRecord(
                             attempt=attempt_idx,
@@ -386,6 +403,7 @@ def run_work_order(
                 failing_input=oracle_res.failing_input,
                 expected=oracle_res.expected,
                 actual=oracle_res.actual,
+                failed_body=norm_body,
             )
             attempts.append(
                 AttemptRecord(
