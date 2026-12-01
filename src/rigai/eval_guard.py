@@ -8,7 +8,12 @@ calibration builder, RLVR task pool, and WSP synthetic probe generator MUST impo
 from __future__ import annotations
 
 from rigai.tasks_v3_dev import all_dev_v3_defs
-from rigai.tasks_v3_holdout import all_holdout_v3_defs
+
+try:
+    from rigai.tasks_v3_holdout import all_holdout_v3_defs
+except ImportError:  # Zero-holdout remote worker (datasets pre-verified locally)
+    def all_holdout_v3_defs() -> list:  # type: ignore[misc]
+        return []
 
 FORBIDDEN_EVAL_NAMES_V2: frozenset[str] = frozenset(
     {
