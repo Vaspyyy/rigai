@@ -419,7 +419,7 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 #### Rai Nano 3.2 — `Rig-Wire` Neural-Native Binary/Token IR
 * **Core idea:** Co-design a compact canonical token stream for `rigc` where humans never touch raw wire syntax—every SSA instruction takes **~3 tokens** (`[OP.TYPE] [%slot_a] [%slot_b]`) with implicit sequential SSA result IDs, implicit result types from `OP.TYPE`, and deterministic block/branch markers.
 * **Tooling:** Add `rigc --from-wire` / `rigc --to-wire` (0.05 ms deterministic bijective translator to/from `.rig` source) and initialize wire op/slot tokens via `ZeTT` + `ALM` (§1.7) so a pretrained coder model adapts rapidly.
-* **Deciding experiment:** Compare tokens/function, wall-clock ms, `verified_code_orders_per_sec`, and sealed holdout pass@1 of ASCII `.rig` vs. `Rig-Wire` at identical model size (`1.5B` / `3B`) on RTX 3070.
+* **Deciding experiment:** Compare tokens/function, wall-clock ms, `verified_code_orders_per_sec`, **`verified Rig SSA instructions/sec`** (representation-independent throughput metric across ASCII `.rig` and `Rig-Wire`), and sealed holdout pass@1 of ASCII `.rig` vs. `Rig-Wire` at identical model size (`1.5B` / `3B`) on RTX 3070.
 
 #### Rai Nano 3.3 — Automated Local "Brain-Surgeon CI" (Continuous `WSP`)
 * **Core idea:** Productionize Track 7 (`scripts/wsp_probe_and_edit.py`) into an autonomous local hot-patcher triggered whenever the Orchestrator logs a recurring failure pattern:
@@ -457,6 +457,15 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 ## Ecosystem Architecture: Rai Puny, `RigInfer`, and Measurable RSI
 
 > **Core insight (Amdahl's Law of local delegation):** Even if Rai Nano reaches 95%+ function-level correctness at `2+ verified/s`, delegating saves little if a Frontier LLM must burn hundreds of tokens hand-writing individual function work orders. **Nano determines how cheaply you can execute a work order; Puny determines how much of a real engineering workload can be executed that cheaply.**
+
+### Generational Focus Across the Rai Stack
+
+| Generation | Primary Achievement | Core Lever | Primary Metric |
+| :--- | :--- | :--- | :--- |
+| **Rai Nano 1** | Make inference dramatically faster | `COMPACT-32k`, `IQ4_XS`, `ngram-cache`, KV prefix reuse | Raw decode `tok/s` & `verified/s` (note: `Exp 017` showed naive `C>1` concurrency regresses alongside speculative decoding) |
+| **Rai Nano 2** | Make each inference substantially more useful | `Corpus v5/v5.2`, `v5_hard`, Student RLEF, `AZR Dr. GRPO + EGCA + OG-OPSD`, `14B-IQ3_XS`, Upgrade-1/2 | Verified coding accuracy (`53% → 85–90%+`), Attempt-2 rescues, `100%` clarify / GPU kernels |
+| **Rai Nano 3** | Reduce *how much* inference is necessary & break the GDDR6 floor | `Rig-Wire` (3 tok/op), `rigc` Co-Evolution, GA104 PTX/`QSpec`/`Mirage` megakernels, L2/L3 drafters | **`verified Rig SSA instructions/sec`** & `verified_code_orders_per_sec` |
+| **Rai Puny** | Reduce *how much* Frontier intelligence is necessary | Local neural task compiler + `rigc --map` static graphs + Frontier outer oracles | **Frontier tokens consumed per verified feature / verified RigAI improvement** |
 
 ### 1. The Five-Pillar RigAI Ecosystem
 
