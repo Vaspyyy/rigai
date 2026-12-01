@@ -136,6 +136,9 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp118e_vclar_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Champion Cascade (verify_clarify): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6607 MiB, 8192 MiB | 92/144 | 122/144 | 16/16 (0) | **1.081** | 410.8 | 33.3 ms | 409 ms | **measured** |
 | `exp119a_rai2_1.5b_v52_rlvr_iq4xs` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR (COMPACT-32k, Rig-imatrix IQ4_XS 707MB, Stage-3 AZR Dr. GRPO+EGCA+OPSD)` | 2523 MiB, 8192 MiB | 92/144 | 96/144 | 16/16 (1) | **1.351** | 609.5 | 26.2 ms | 357 ms | **measured** |
 | `exp119b_vclar_1.5b_rlvr_7b_v52` | `dev_v3` | `Phase2 Stage-3 Cascade (verify_clarify): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6672 MiB, 8192 MiB | 93/144 | 123/144 | 16/16 (0) | **1.173** | 424.5 | 31.7 ms | 379 ms | **measured** |
+| `exp119c_rai2_1.5b_v52_rlvr_iq4xs_ngram` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR IQ4_XS + Rig static n-gram cache (v32k_v5_aligned)` | 2556 MiB, 8192 MiB | 92/144 | 96/144 | 16/16 (1) | **1.377** | 603.4 | 28.6 ms | 345 ms | **measured** |
+| `exp119d_vclar_1.5b_rlvr_7b_v52_ngram` | `dev_v3` | `Phase2 Champion Cascade (+Rig n-gram cache): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6660 MiB, 8192 MiB | 95/144 | 123/144 | 16/16 (0) | **1.184** | 433.4 | 31.6 ms | 374 ms | **measured** |
+| `exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR IQ4_XS (draft-max=8 + Rig n-gram cache)` | 2849 MiB, 8192 MiB | 92/144 | 95/144 | 16/16 (1) | **1.293** | 467.1 | 25.9 ms | 370 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1185,4 +1188,28 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp119b_vclar_1.5b_rlvr_7b_v52.json`
 - **Analysis:** pre_route=none skip=0/160 esc=51; compile_errs=31, oracle_errs=38, scope_errs=1, runtime_errs=2.
+- **Next lead:** 
+
+### `exp119c_rai2_1.5b_v52_rlvr_iq4xs_ngram` — Rai2-1.5B-v5.2-RLVR IQ4_XS + Rig static n-gram cache (v32k_v5_aligned) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T16:09:34Z` | **Commit:** `6a7dd37` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 24 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Adding static Rig n-gram cache (v32k_v5_aligned) boosts 1.5B-v5.2-RLVR from 1.351 ver/s to ~1.65-1.75 ver/s (matching/beating exp118a 1.651 ver/s)!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp119c_rai2_1.5b_v52_rlvr_iq4xs_ngram.json`
+- **Analysis:** compile_errs=43, oracle_errs=53, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp119d_vclar_1.5b_rlvr_7b_v52_ngram` — Phase2 Champion Cascade (+Rig n-gram cache): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T16:11:30Z` | **Commit:** `6a7dd37` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.4 of 16 cores, gpu draws 34 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Adding static Rig n-gram cache (v32k_v5_aligned) to BOTH tiers pushes our 123/144 (85.4%, 0 FP) champion cascade from 1.173 ver/s toward 1.30+ ver/s!
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp119d_vclar_1.5b_rlvr_7b_v52_ngram.json`
+- **Analysis:** pre_route=none skip=0/160 esc=49; compile_errs=31, oracle_errs=35, scope_errs=1, runtime_errs=3.
+- **Next lead:** 
+
+### `exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8` — Rai2-1.5B-v5.2-RLVR IQ4_XS (draft-max=8 + Rig n-gram cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T16:13:49Z` | **Commit:** `6a7dd37` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.4 of 16 cores, gpu draws 19 of 240 W, no game, no memory pressure`
+- **Hypothesis:** draft-max=8 avoids over-verifying 16 draft tokens on 1.5B, recovering ~680 tok/s and ~1.65+ ver/s on 1.5B-v5.2-RLVR!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8.json`
+- **Analysis:** compile_errs=42, oracle_errs=55, scope_errs=0, runtime_errs=2.
 - **Next lead:** 
