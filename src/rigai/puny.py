@@ -9,8 +9,11 @@ outer acceptance oracle, and logs structured Puny DAG trajectories for future Pu
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
+import os
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -22,11 +25,14 @@ from rigai.harness import HarnessConfig, run_work_order
 from rigai.protocol import (
     AcceptanceSpec,
     BudgetSpec,
+    RepairFeedback,
     ScopeSpec,
     SourceIdentity,
     Status,
     WorkOrder,
     WorkResult,
+    WorkerCandidate,
+    WorkerContext,
 )
 from rigai.rig_build import (
     RigBuildCache,
@@ -37,8 +43,30 @@ from rigai.rig_build import (
     extract_static_call_graph,
     topological_layers,
 )
+from rigai.rig_mutant import audit_oracle_with_rigmutant
 from rigai.rig_source import parse_functions, replace_function_body, sha256_text
 from rigai.workers import WorkerBackend
+
+
+class _PrecomputedAttemptWorker:
+    """Zero-latency worker returning an already-decoded GPU candidate for async CPU verification."""
+
+    def __init__(self, candidate: WorkerCandidate) -> None:
+        self._cand = candidate
+
+    def propose(self, context: WorkerContext) -> WorkerCandidate:
+        return self._cand
+
+
+def _pin_current_thread_cpus(cpus: tuple[int, ...] | None) -> None:
+    """Pin ONLY the calling Linux worker thread (and its spawned child processes) to `cpus`."""
+    if not cpus or not hasattr(os, "sched_setaffinity"):
+        return
+    try:
+        tid = threading.get_native_id() if hasattr(threading, "get_native_id") else 0
+        os.sched_setaffinity(tid, set(cpus))
+    except OSError:
+        pass
 
 
 @dataclass(frozen=True)
@@ -99,6 +127,13 @@ class PunyBuildReport:
     node_outcomes: tuple[PunyNodeOutcome, ...]
     outer_oracle: dict[str, Any] | None = None
     hardware_profile: dict[str, Any] | None = None
+    pipeline_enabled: bool = False
+    gpu_decode_ms: float = 0.0
+    cpu_verify_total_ms: float = 0.0
+    cpu_overlapped_ms: float = 0.0
+    mean_gpu_decode_tok_s: float | None = None
+    mutant_audits_passed: int = 0
+    mutant_audits_total: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -109,7 +144,7 @@ def _utc_now() -> str:
 
 
 class PunyOrchestrator:
-    """Puny v0 deterministic task compiler + incremental DAG build engine."""
+    """Puny v0/Puny-Pipe deterministic task compiler + incremental DAG build engine."""
 
     def __init__(
         self,
@@ -122,6 +157,11 @@ class PunyOrchestrator:
         max_attempts: int = 2,
         wall_clock_s: float = 30.0,
         trajectory_log_path: Path | None = None,
+        enable_pipeline: bool = False,
+        cpu_verify_cores: tuple[int, ...] | None = None,
+        pipeline_verify_workers: int = 2,
+        enable_rig_mutant: bool = False,
+        rig_mutant_max_mutants: int = 32,
     ) -> None:
         self.rigc_bin = rigc_bin or default_rigc_bin()
         self.harness_config = harness_config or HarnessConfig(rigc_bin=self.rigc_bin)
@@ -131,6 +171,11 @@ class PunyOrchestrator:
         self.max_attempts = max_attempts
         self.wall_clock_s = wall_clock_s
         self.trajectory_log_path = trajectory_log_path
+        self.enable_pipeline = enable_pipeline
+        self.cpu_verify_cores = cpu_verify_cores
+        self.pipeline_verify_workers = max(1, int(pipeline_verify_workers))
+        self.enable_rig_mutant = enable_rig_mutant
+        self.rig_mutant_max_mutants = max(8, int(rig_mutant_max_mutants))
 
     def compile_contract_for_node(
         self,
@@ -188,6 +233,12 @@ class PunyOrchestrator:
         frontier_escalated = 0
         tot_local_prompt = 0
         tot_local_comp = 0
+        tot_gpu_decode_ms = 0.0
+        tot_cpu_verify_ms = 0.0
+        tot_nodes_wall_ms = 0.0
+        decode_tok_s_samples: list[float] = []
+        mutant_audits_passed = 0
+        mutant_audits_total = 0
 
         with tempfile.TemporaryDirectory(prefix=f"puny_{spec.feature_id}_") as tmp:
             work_dir = Path(tmp)
@@ -195,6 +246,537 @@ class PunyOrchestrator:
             work_file.write_text(current_source, encoding="utf-8")
 
             for layer_idx, layer_fns in enumerate(layers):
+                # ------------------------------------------------------------------
+                # §8.4 Puny-Pipe: Asymmetric C=1 GPU Producer + Core-Pinned CPU Consumer
+                # ------------------------------------------------------------------
+                if self.enable_pipeline and len(layer_fns) >= 2:
+                    layer_t0 = time.perf_counter()
+                    pending: list[dict[str, Any]] = []
+                    # Step P1: Resolve instant cache/vault hits synchronously first
+                    for fn_name in layer_fns:
+                        n_t0 = time.perf_counter()
+                        node = briefs_by_name[fn_name]
+                        cur_fns = parse_functions(current_source)
+                        fn_item = cur_fns[fn_name]
+                        deps_sorted = tuple(sorted(static_graph.get(fn_name, ())))
+                        dep_sigs = tuple(cur_fns[d].signature_summary for d in deps_sorted if d in cur_fns)
+                        all_helper_sigs = tuple(f.signature_summary for k, f in cur_fns.items() if k != fn_name)
+                        neighbors = tuple(d for d in deps_sorted if d in body_digests)[:2]
+                        contract_text = (
+                            contract_overrides[fn_name]
+                            if (contract_overrides and fn_name in contract_overrides)
+                            else self.compile_contract_for_node(spec, node, fn_item.header, dep_sigs)
+                        )
+                        scope = ScopeSpec(
+                            function_name=fn_name,
+                            expected_params=fn_item.params,
+                            expected_ret=fn_item.ret,
+                            expected_effects=fn_item.effects,
+                            replace_body_only=True,
+                            is_kernel=fn_item.is_kernel,
+                        )
+                        dep_digs = {
+                            d: merkle_hashes.get(d, sha256_text(cur_fns[d].body))
+                            for d in deps_sorted
+                        }
+                        content_key = compute_node_content_key(
+                            compiler_revision=compiler_rev,
+                            fn_header=fn_item.header,
+                            scope=scope,
+                            contract=contract_text,
+                            check_name=node.check_name,
+                            dep_digests=dep_digs,
+                        )
+                        if self.build_cache is not None:
+                            cached = self.build_cache.lookup(fn_name, content_key)
+                            if cached is not None:
+                                current_source, _ = replace_function_body(
+                                    current_source, fn_name, cached.verified_body
+                                )
+                                work_file.write_text(current_source, encoding="utf-8")
+                                body_digests[fn_name] = cached.body_digest
+                                merkle_hashes[fn_name] = sha256_text(content_key + ":" + cached.body_digest)
+                                cache_hits += 1
+                                outcomes.append(
+                                    PunyNodeOutcome(
+                                        fn_name=fn_name,
+                                        layer=layer_idx,
+                                        deps=deps_sorted,
+                                        resolution="cache_hit",
+                                        passed=True,
+                                        elapsed_ms=round((time.perf_counter() - n_t0) * 1000.0, 2),
+                                        attempts=0,
+                                        local_prompt_tokens=0,
+                                        local_completion_tokens=0,
+                                        rig_solver_ms=0.0,
+                                        rig_solver_ops=(),
+                                        content_key=content_key,
+                                        body_digest=cached.body_digest,
+                                    )
+                                )
+                                continue
+
+                        # Create isolated module copy for lock-free concurrent CPU verification
+                        pdir = work_dir / f"pipe_L{layer_idx}_{fn_name}"
+                        pdir.mkdir(exist_ok=True)
+                        pfile = pdir / spec.module_path.name
+                        pfile.write_text(current_source, encoding="utf-8")
+                        order = WorkOrder(
+                            order_id=f"{spec.feature_id}:{fn_name}",
+                            source=SourceIdentity(
+                                repo_revision=spec.feature_id,
+                                compiler_revision=compiler_rev,
+                                target_file=str(pfile),
+                                function_name=fn_name,
+                                source_digest=sha256_text(current_source),
+                            ),
+                            scope=scope,
+                            contract=contract_text,
+                            acceptance=AcceptanceSpec(
+                                check_name=node.check_name,
+                                description=node.acceptance_desc,
+                                timeout_s=node.timeout_s,
+                            ),
+                            budget=BudgetSpec(max_attempts=1, wall_clock_s=self.wall_clock_s),
+                            neighbor_functions=neighbors,
+                            helper_signatures=dep_sigs or all_helper_sigs,
+                        )
+                        if self.vault is not None and self.vault.enabled:
+                            base_names = set(cur_fns.keys()) | {"main"}
+                            vhit = self.vault.query_and_verify(
+                                rigc_bin=self.rigc_bin,
+                                order=order,
+                                original_source=current_source,
+                                target_filename=pfile.name,
+                                baseline_fn_names=base_names,
+                            )
+                            if vhit is not None:
+                                current_source = vhit.patched_source
+                                work_file.write_text(current_source, encoding="utf-8")
+                                b_dig = sha256_text(vhit.verified_body)
+                                body_digests[fn_name] = b_dig
+                                merkle_hashes[fn_name] = sha256_text(content_key + ":" + b_dig)
+                                vault_hits += 1
+                                if self.build_cache is not None:
+                                    self.build_cache.put(
+                                        RigBuildRecord(
+                                            node_id=fn_name,
+                                            content_key=content_key,
+                                            compiler_revision=compiler_rev,
+                                            check_name=node.check_name,
+                                            body_digest=b_dig,
+                                            verified_body=vhit.verified_body,
+                                            dep_digests=dep_digs,
+                                            source_tag="vault",
+                                            elapsed_ms=vhit.elapsed_ms,
+                                            timestamp_utc=_utc_now(),
+                                        )
+                                    )
+                                outcomes.append(
+                                    PunyNodeOutcome(
+                                        fn_name=fn_name,
+                                        layer=layer_idx,
+                                        deps=deps_sorted,
+                                        resolution="vault_hit",
+                                        passed=True,
+                                        elapsed_ms=round((time.perf_counter() - n_t0) * 1000.0, 2),
+                                        attempts=0,
+                                        local_prompt_tokens=0,
+                                        local_completion_tokens=0,
+                                        rig_solver_ms=0.0,
+                                        rig_solver_ops=(),
+                                        content_key=content_key,
+                                        body_digest=b_dig,
+                                    )
+                                )
+                                continue
+
+                        neighbor_srcs = tuple(cur_fns[n].full_text for n in neighbors if n in cur_fns)
+                        pending.append({
+                            "fn_name": fn_name,
+                            "node": node,
+                            "fn_item": fn_item,
+                            "deps_sorted": deps_sorted,
+                            "dep_digs": dep_digs,
+                            "scope": scope,
+                            "contract_text": contract_text,
+                            "content_key": content_key,
+                            "order": order,
+                            "pfile": pfile,
+                            "neighbor_srcs": neighbor_srcs,
+                            "helper_sigs": dep_sigs or all_helper_sigs,
+                            "passed": False,
+                            "patched_body": None,
+                            "rs_att": None,
+                            "attempts": 0,
+                            "p_toks": 0,
+                            "c_toks": 0,
+                            "rs_ms": 0.0,
+                            "elapsed_ms": 0.0,
+                            "feedback": None,
+                            "error_detail": None,
+                        })
+
+                    # Step P2: Producer-Consumer overlap across attempts (GPU C=1 main thread + pinned CPU verifier pool)
+                    if pending:
+                        # Refresh every pending pfile with post-cache/vault layer snapshot
+                        for st in pending:
+                            st["pfile"].write_text(current_source, encoding="utf-8")
+                            st["order"] = WorkOrder(
+                                order_id=st["order"].order_id,
+                                source=SourceIdentity(
+                                    repo_revision=st["order"].source.repo_revision,
+                                    compiler_revision=compiler_rev,
+                                    target_file=str(st["pfile"]),
+                                    function_name=st["fn_name"],
+                                    source_digest=sha256_text(current_source),
+                                ),
+                                scope=st["scope"],
+                                contract=st["contract_text"],
+                                acceptance=st["order"].acceptance,
+                                budget=BudgetSpec(max_attempts=1, wall_clock_s=self.wall_clock_s),
+                                neighbor_functions=st["order"].neighbor_functions,
+                                helper_signatures=st["helper_sigs"],
+                            )
+
+                        def _verify_on_pinned_cpu(order_1: WorkOrder, cand_1: WorkerCandidate) -> tuple[WorkResult, float]:
+                            tc0 = time.perf_counter()
+                            wres = run_work_order(
+                                order_1,
+                                _PrecomputedAttemptWorker(cand_1),
+                                config=self.harness_config,
+                            )
+                            return wres, (time.perf_counter() - tc0) * 1000.0
+
+                        def _audit_mutant_on_pinned_cpu(
+                            src_text: str, fn_n: str, body_ok: str, chk_n: str, tgt_name: str
+                        ) -> tuple[bool, float]:
+                            tm0 = time.perf_counter()
+                            rep_m = audit_oracle_with_rigmutant(
+                                original_source=src_text,
+                                fn_name=fn_n,
+                                verified_body=body_ok,
+                                check_name=chk_n,
+                                target_filename=tgt_name,
+                                rigc_bin=self.rigc_bin,
+                                max_mutants=self.rig_mutant_max_mutants,
+                                max_workers=6 if self.cpu_verify_cores else 8,
+                            )
+                            return rep_m.passed_gate, (time.perf_counter() - tm0) * 1000.0
+
+                        mutant_futs: list[concurrent.futures.Future[tuple[bool, float]]] = []
+                        with concurrent.futures.ThreadPoolExecutor(
+                            max_workers=self.pipeline_verify_workers,
+                            initializer=_pin_current_thread_cpus,
+                            initargs=(self.cpu_verify_cores,),
+                        ) as cpu_pool:
+                            # Wave 1 (Fast-Tier Attempt 1): full C=1 GPU sweep overlapped with async CPU verify!
+                            wave1_futs: list[tuple[dict[str, Any], concurrent.futures.Future[tuple[WorkResult, float]]]] = []
+                            for st in pending:
+                                ctx = WorkerContext(
+                                    work_order=st["order"],
+                                    target_header=st["fn_item"].header,
+                                    current_function_source=st["fn_item"].full_text,
+                                    neighbor_sources=st["neighbor_srcs"],
+                                    helper_signatures=st["helper_sigs"],
+                                    attempt=1,
+                                    feedback=None,
+                                )
+                                tg0 = time.perf_counter()
+                                cand = worker.propose(ctx)
+                                tg_ms = (time.perf_counter() - tg0) * 1000.0
+                                tot_gpu_decode_ms += tg_ms
+                                st["elapsed_ms"] += tg_ms
+                                st["attempts"] += 1
+                                st["p_toks"] += cand.usage.prompt_tokens
+                                st["c_toks"] += cand.usage.completion_tokens
+                                tot_local_prompt += cand.usage.prompt_tokens
+                                tot_local_comp += cand.usage.completion_tokens
+                                if cand.usage.decode_tok_s is not None and cand.usage.decode_tok_s > 0:
+                                    decode_tok_s_samples.append(cand.usage.decode_tok_s)
+                                fut = cpu_pool.submit(_verify_on_pinned_cpu, st["order"], cand)
+                                wave1_futs.append((st, fut))
+
+                            for st, fut in wave1_futs:
+                                wres, cv_ms = fut.result()
+                                tot_cpu_verify_ms += cv_ms
+                                st["elapsed_ms"] += cv_ms
+                                if wres.attempts:
+                                    att0 = wres.attempts[0]
+                                    st["rs_ms"] += att0.rig_solver_ms
+                                    st["feedback"] = att0.feedback
+                                    if att0.rig_solver_rescued:
+                                        st["rs_att"] = att0
+                                if wres.status == Status.PASSED and wres.patched_body:
+                                    st["passed"] = True
+                                    st["patched_body"] = wres.patched_body
+                                    if self.enable_rig_mutant:
+                                        mutant_futs.append(
+                                            cpu_pool.submit(
+                                                _audit_mutant_on_pinned_cpu,
+                                                current_source,
+                                                st["fn_name"],
+                                                wres.patched_body,
+                                                st["node"].check_name,
+                                                st["pfile"].name,
+                                            )
+                                        )
+                                else:
+                                    st["error_detail"] = wres.error_detail
+
+                            # Wave 2+ (Strong-Tier Escalations): run Attempts 2..max_attempts NODE-BY-NODE
+                            # so Server 2's single KV cache slot stays 100% HOT across Attempt 2 -> Attempt 3,
+                            # while overlapping async RigMutant audits & last-attempt verify behind Node j+1!
+                            if self.max_attempts >= 2:
+                                failed_nodes = [st for st in pending if not st["passed"]]
+                                tail_verify_futs: list[tuple[dict[str, Any], concurrent.futures.Future[tuple[WorkResult, float]]]] = []
+                                for st in failed_nodes:
+                                    for att_idx in range(2, self.max_attempts + 1):
+                                        ctx = WorkerContext(
+                                            work_order=st["order"],
+                                            target_header=st["fn_item"].header,
+                                            current_function_source=st["fn_item"].full_text,
+                                            neighbor_sources=st["neighbor_srcs"],
+                                            helper_signatures=st["helper_sigs"],
+                                            attempt=att_idx,
+                                            feedback=st["feedback"],
+                                        )
+                                        tg0 = time.perf_counter()
+                                        cand = worker.propose(ctx)
+                                        tg_ms = (time.perf_counter() - tg0) * 1000.0
+                                        tot_gpu_decode_ms += tg_ms
+                                        st["elapsed_ms"] += tg_ms
+                                        st["attempts"] += 1
+                                        st["p_toks"] += cand.usage.prompt_tokens
+                                        st["c_toks"] += cand.usage.completion_tokens
+                                        tot_local_prompt += cand.usage.prompt_tokens
+                                        tot_local_comp += cand.usage.completion_tokens
+                                        if cand.usage.decode_tok_s is not None and cand.usage.decode_tok_s > 0:
+                                            decode_tok_s_samples.append(cand.usage.decode_tok_s)
+
+                                        fut = cpu_pool.submit(_verify_on_pinned_cpu, st["order"], cand)
+                                        if att_idx == self.max_attempts:
+                                            # Final attempt for this node: overlap verify behind NEXT node's GPU decode!
+                                            tail_verify_futs.append((st, fut))
+                                        else:
+                                            wres, cv_ms = fut.result()
+                                            tot_cpu_verify_ms += cv_ms
+                                            st["elapsed_ms"] += cv_ms
+                                            if wres.attempts:
+                                                att0 = wres.attempts[0]
+                                                st["rs_ms"] += att0.rig_solver_ms
+                                                st["feedback"] = att0.feedback
+                                                if att0.rig_solver_rescued:
+                                                    st["rs_att"] = att0
+                                            if wres.status == Status.PASSED and wres.patched_body:
+                                                st["passed"] = True
+                                                st["patched_body"] = wres.patched_body
+                                                if self.enable_rig_mutant:
+                                                    mutant_futs.append(
+                                                        cpu_pool.submit(
+                                                            _audit_mutant_on_pinned_cpu,
+                                                            current_source,
+                                                            st["fn_name"],
+                                                            wres.patched_body,
+                                                            st["node"].check_name,
+                                                            st["pfile"].name,
+                                                        )
+                                                    )
+                                                break
+                                            st["error_detail"] = wres.error_detail
+
+                                for st, fut in tail_verify_futs:
+                                    wres, cv_ms = fut.result()
+                                    tot_cpu_verify_ms += cv_ms
+                                    st["elapsed_ms"] += cv_ms
+                                    if wres.attempts:
+                                        att0 = wres.attempts[0]
+                                        st["rs_ms"] += att0.rig_solver_ms
+                                        st["feedback"] = att0.feedback
+                                        if att0.rig_solver_rescued:
+                                            st["rs_att"] = att0
+                                    if wres.status == Status.PASSED and wres.patched_body:
+                                        st["passed"] = True
+                                        st["patched_body"] = wres.patched_body
+                                        if self.enable_rig_mutant:
+                                            mutant_futs.append(
+                                                cpu_pool.submit(
+                                                    _audit_mutant_on_pinned_cpu,
+                                                    current_source,
+                                                    st["fn_name"],
+                                                    wres.patched_body,
+                                                    st["node"].check_name,
+                                                    st["pfile"].name,
+                                                )
+                                            )
+                                    else:
+                                        st["error_detail"] = wres.error_detail
+
+                            # Drain all overlapped async RigMutant oracle audits!
+                            for mf in mutant_futs:
+                                m_ok, m_ms = mf.result()
+                                tot_cpu_verify_ms += m_ms
+                                mutant_audits_total += 1
+                                if m_ok:
+                                    mutant_audits_passed += 1
+
+                        # Step P3: Deterministically merge verified bodies in canonical `layer_fns` order
+                        for st in pending:
+                            fn_name = st["fn_name"]
+                            node = st["node"]
+                            if st["passed"] and st["patched_body"] is not None:
+                                current_source, norm_b = replace_function_body(
+                                    current_source, fn_name, st["patched_body"]
+                                )
+                                work_file.write_text(current_source, encoding="utf-8")
+                                b_dig = sha256_text(norm_b)
+                                body_digests[fn_name] = b_dig
+                                merkle_hashes[fn_name] = sha256_text(st["content_key"] + ":" + b_dig)
+                                if st["rs_att"] is not None:
+                                    resolution = "rigsolver_rescued"
+                                    rigsolver_rescued += 1
+                                else:
+                                    resolution = "nano_verified"
+                                    nano_verified += 1
+                                if self.build_cache is not None:
+                                    self.build_cache.put(
+                                        RigBuildRecord(
+                                            node_id=fn_name,
+                                            content_key=st["content_key"],
+                                            compiler_revision=compiler_rev,
+                                            check_name=node.check_name,
+                                            body_digest=b_dig,
+                                            verified_body=norm_b,
+                                            dep_digests=st["dep_digs"],
+                                            source_tag="rig_solver" if st["rs_att"] else "neural",
+                                            elapsed_ms=st["elapsed_ms"],
+                                            timestamp_utc=_utc_now(),
+                                        )
+                                    )
+                                if self.vault is not None and self.vault.enabled:
+                                    self.vault.store(
+                                        fn_name=fn_name,
+                                        scope=st["scope"],
+                                        contract=st["contract_text"],
+                                        verified_body=norm_b,
+                                        compiler_revision=compiler_rev,
+                                    )
+                                outcomes.append(
+                                    PunyNodeOutcome(
+                                        fn_name=fn_name,
+                                        layer=layer_idx,
+                                        deps=st["deps_sorted"],
+                                        resolution=resolution,
+                                        passed=True,
+                                        elapsed_ms=round(st["elapsed_ms"], 2),
+                                        attempts=st["attempts"],
+                                        local_prompt_tokens=st["p_toks"],
+                                        local_completion_tokens=st["c_toks"],
+                                        rig_solver_ms=round(st["rs_ms"], 2),
+                                        rig_solver_ops=st["rs_att"].rig_solver_ops if st["rs_att"] else (),
+                                        content_key=st["content_key"],
+                                        body_digest=b_dig,
+                                    )
+                                )
+                                continue
+
+                            # Escalate ONLY genuinely failed nodes to Frontier fallback
+                            if frontier_fallback is not None:
+                                work_file.write_text(current_source, encoding="utf-8")
+                                esc_order = WorkOrder(
+                                    order_id=st["order"].order_id,
+                                    source=SourceIdentity(
+                                        repo_revision=spec.feature_id,
+                                        compiler_revision=compiler_rev,
+                                        target_file=str(work_file),
+                                        function_name=fn_name,
+                                        source_digest=sha256_text(current_source),
+                                    ),
+                                    scope=st["scope"],
+                                    contract=st["contract_text"],
+                                    acceptance=st["order"].acceptance,
+                                    budget=BudgetSpec(max_attempts=1, wall_clock_s=self.wall_clock_s),
+                                    neighbor_functions=st["order"].neighbor_functions,
+                                    helper_signatures=st["helper_sigs"],
+                                )
+                                esc_res = run_work_order(
+                                    esc_order,
+                                    frontier_fallback,
+                                    config=HarnessConfig(rigc_bin=self.rigc_bin),
+                                )
+                                if esc_res.status == Status.PASSED and esc_res.patched_source and esc_res.patched_body:
+                                    current_source = esc_res.patched_source
+                                    work_file.write_text(current_source, encoding="utf-8")
+                                    b_dig = sha256_text(esc_res.patched_body)
+                                    body_digests[fn_name] = b_dig
+                                    merkle_hashes[fn_name] = sha256_text(st["content_key"] + ":" + b_dig)
+                                    frontier_escalated += 1
+                                    if self.build_cache is not None:
+                                        self.build_cache.put(
+                                            RigBuildRecord(
+                                                node_id=fn_name,
+                                                content_key=st["content_key"],
+                                                compiler_revision=compiler_rev,
+                                                check_name=node.check_name,
+                                                body_digest=b_dig,
+                                                verified_body=esc_res.patched_body,
+                                                dep_digests=st["dep_digs"],
+                                                source_tag="frontier",
+                                                elapsed_ms=esc_res.elapsed_ms,
+                                                timestamp_utc=_utc_now(),
+                                            )
+                                        )
+                                    if self.vault is not None and self.vault.enabled:
+                                        self.vault.store(
+                                            fn_name=fn_name,
+                                            scope=st["scope"],
+                                            contract=st["contract_text"],
+                                            verified_body=esc_res.patched_body,
+                                            compiler_revision=compiler_rev,
+                                        )
+                                    outcomes.append(
+                                        PunyNodeOutcome(
+                                            fn_name=fn_name,
+                                            layer=layer_idx,
+                                            deps=st["deps_sorted"],
+                                            resolution="frontier_escalated",
+                                            passed=True,
+                                            elapsed_ms=round(st["elapsed_ms"] + esc_res.elapsed_ms, 2),
+                                            attempts=st["attempts"] + len(esc_res.attempts),
+                                            local_prompt_tokens=st["p_toks"],
+                                            local_completion_tokens=st["c_toks"],
+                                            rig_solver_ms=round(st["rs_ms"], 2),
+                                            rig_solver_ops=(),
+                                            content_key=st["content_key"],
+                                            body_digest=b_dig,
+                                            error_detail=st["error_detail"],
+                                        )
+                                    )
+                                    continue
+
+                            outcomes.append(
+                                PunyNodeOutcome(
+                                    fn_name=fn_name,
+                                    layer=layer_idx,
+                                    deps=st["deps_sorted"],
+                                    resolution="failed",
+                                    passed=False,
+                                    elapsed_ms=round(st["elapsed_ms"], 2),
+                                    attempts=st["attempts"],
+                                    local_prompt_tokens=st["p_toks"],
+                                    local_completion_tokens=st["c_toks"],
+                                    rig_solver_ms=round(st["rs_ms"], 2),
+                                    rig_solver_ops=(),
+                                    content_key=st["content_key"],
+                                    body_digest="",
+                                    error_detail=st["error_detail"],
+                                )
+                            )
+                    tot_nodes_wall_ms += (time.perf_counter() - layer_t0) * 1000.0
+                    continue
+
+                # Sequential execution path (single-node layers or pipeline disabled)
+                layer_t0 = time.perf_counter()
                 for fn_name in layer_fns:
                     n_t0 = time.perf_counter()
                     node = briefs_by_name[fn_name]
@@ -352,6 +934,11 @@ class PunyOrchestrator:
                     tot_local_prompt += p_toks
                     tot_local_comp += c_toks
                     rs_ms = sum(a.rig_solver_ms for a in res.attempts)
+                    for a in res.attempts:
+                        tot_gpu_decode_ms += a.worker_ms
+                        tot_cpu_verify_ms += max(0.0, a.elapsed_ms - a.worker_ms)
+                        if a.tokens.decode_tok_s is not None and a.tokens.decode_tok_s > 0:
+                            decode_tok_s_samples.append(a.tokens.decode_tok_s)
                     rs_att = next((a for a in res.attempts if a.rig_solver_rescued), None)
 
                     if res.status == Status.PASSED and res.patched_source and res.patched_body:
@@ -381,6 +968,22 @@ class PunyOrchestrator:
                                     timestamp_utc=_utc_now(),
                                 )
                             )
+                        if self.enable_rig_mutant:
+                            tm0 = time.perf_counter()
+                            rep_m = audit_oracle_with_rigmutant(
+                                original_source=current_source,
+                                fn_name=fn_name,
+                                verified_body=res.patched_body,
+                                check_name=node.check_name,
+                                target_filename=work_file.name,
+                                rigc_bin=self.rigc_bin,
+                                max_mutants=self.rig_mutant_max_mutants,
+                                max_workers=8,
+                            )
+                            tot_cpu_verify_ms += (time.perf_counter() - tm0) * 1000.0
+                            mutant_audits_total += 1
+                            if rep_m.passed_gate:
+                                mutant_audits_passed += 1
                         if self.vault is not None and self.vault.enabled:
                             self.vault.store(
                                 fn_name=fn_name,
@@ -483,6 +1086,7 @@ class PunyOrchestrator:
                             error_detail=res.error_detail,
                         )
                     )
+                tot_nodes_wall_ms += (time.perf_counter() - layer_t0) * 1000.0
 
             # 5. Final module verification via Toolforge `crux rigc`, Outer Oracle, & HW Profile
             work_file.write_text(current_source, encoding="utf-8")
@@ -497,6 +1101,16 @@ class PunyOrchestrator:
                 else None
             )
 
+        overlapped_ms = (
+            max(0.0, (tot_gpu_decode_ms + tot_cpu_verify_ms) - tot_nodes_wall_ms)
+            if self.enable_pipeline
+            else 0.0
+        )
+        mean_dec = (
+            round(sum(decode_tok_s_samples) / len(decode_tok_s_samples), 2)
+            if decode_tok_s_samples
+            else None
+        )
         report = PunyBuildReport(
             feature_id=spec.feature_id,
             compiler_revision=compiler_rev,
@@ -518,6 +1132,13 @@ class PunyOrchestrator:
             node_outcomes=tuple(outcomes),
             outer_oracle=outer_res,
             hardware_profile=hw_prof,
+            pipeline_enabled=self.enable_pipeline,
+            gpu_decode_ms=round(tot_gpu_decode_ms, 2),
+            cpu_verify_total_ms=round(tot_cpu_verify_ms, 2),
+            cpu_overlapped_ms=round(overlapped_ms, 2),
+            mean_gpu_decode_tok_s=mean_dec,
+            mutant_audits_passed=mutant_audits_passed,
+            mutant_audits_total=mutant_audits_total,
         )
 
         if self.trajectory_log_path is not None:

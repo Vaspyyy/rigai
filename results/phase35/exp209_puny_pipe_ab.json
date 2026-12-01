@@ -1,0 +1,349 @@
+{
+  "pulse_load": "quiet: cpu 0.4 of 16 cores, gpu draws 15 of 240 W, no game, no memory pressure",
+  "comparison": {
+    "wall_delta_b_vs_a_ms": 5.2,
+    "wall_speedup_b_vs_a": 1.0,
+    "wall_delta_c_vs_a_ms": -95.9,
+    "wall_speedup_c_vs_a": 1.005,
+    "gpu_tok_s_change_b_vs_a_pct": -1.3,
+    "gpu_tok_s_change_c_vs_a_pct": -1.28,
+    "gpu_tok_s_drop_lt_2pct": true,
+    "cpu_overlapped_b_ms": 554.52,
+    "cpu_overlapped_c_ms": 737.95,
+    "auto_solved_a_b_c": [
+      5,
+      5,
+      5
+    ]
+  },
+  "arm_a": {
+    "arm": "A_seq_unpinned_50ms+mut",
+    "pin_servers": false,
+    "server_cores": "unpinned",
+    "cpu_verify_cores": "unpinned",
+    "pipeline_enabled": false,
+    "solver_budget_ms": 50.0,
+    "use_rig_sketch": false,
+    "enable_rig_mutant": true,
+    "mutant_audits": "5/5",
+    "nodes_passed": 9,
+    "autonomous_local_solved": 5,
+    "nano_verified": 4,
+    "rigsolver_rescued": 1,
+    "frontier_escalated": 4,
+    "total_elapsed_ms": 19688.81,
+    "gpu_decode_ms": 18862.81,
+    "cpu_verify_total_ms": 705.72,
+    "cpu_overlapped_ms": 0.0,
+    "mean_gpu_decode_tok_s": 407.24,
+    "outer_oracle_passed": true,
+    "outer_max_abs_err": 4.87e-06,
+    "hw_us_per_step": 1.197,
+    "hw_ipc": 2.978,
+    "per_node": [
+      {
+        "fn": "riginfer_dequant_q8_vec",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3565.89,
+        "rs_ms": 2.11,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_vec_dot_f32",
+        "layer": 0,
+        "res": "rigsolver_rescued",
+        "att": 1,
+        "ms": 702.47,
+        "rs_ms": 15.54,
+        "ops": [
+          "cmp_flip:lt->le@L12"
+        ]
+      },
+      {
+        "fn": "riginfer_rms_inv_scale",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 2643.24,
+        "rs_ms": 2.06,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rope_apply_pair",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3984.61,
+        "rs_ms": 5.04,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_relu2_gate_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 2246.2,
+        "rs_ms": 0.92,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_k_residual_add_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 1,
+        "ms": 474.54,
+        "rs_ms": 0.0,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rmsnorm_f32",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1798.47,
+        "rs_ms": 63.65,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_row",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1057.31,
+        "rs_ms": 1.02,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_mat",
+        "layer": 2,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3153.27,
+        "rs_ms": 10.41,
+        "ops": []
+      }
+    ]
+  },
+  "arm_b": {
+    "arm": "B_pipe_2c6c_50ms+mut",
+    "pin_servers": true,
+    "server_cores": "0,1,8,9",
+    "cpu_verify_cores": "2-7,10-15",
+    "pipeline_enabled": true,
+    "solver_budget_ms": 50.0,
+    "use_rig_sketch": false,
+    "enable_rig_mutant": true,
+    "mutant_audits": "5/5",
+    "nodes_passed": 9,
+    "autonomous_local_solved": 5,
+    "nano_verified": 4,
+    "rigsolver_rescued": 1,
+    "frontier_escalated": 4,
+    "total_elapsed_ms": 19694.04,
+    "gpu_decode_ms": 19296.96,
+    "cpu_verify_total_ms": 899.47,
+    "cpu_overlapped_ms": 554.52,
+    "mean_gpu_decode_tok_s": 401.95,
+    "outer_oracle_passed": true,
+    "outer_max_abs_err": 4.87e-06,
+    "hw_us_per_step": 1.171,
+    "hw_ipc": 2.969,
+    "per_node": [
+      {
+        "fn": "riginfer_dequant_q8_vec",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3559.28,
+        "rs_ms": 1.72,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_vec_dot_f32",
+        "layer": 0,
+        "res": "rigsolver_rescued",
+        "att": 1,
+        "ms": 579.01,
+        "rs_ms": 12.12,
+        "ops": [
+          "cmp_flip:lt->le@L12"
+        ]
+      },
+      {
+        "fn": "riginfer_rms_inv_scale",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 2578.51,
+        "rs_ms": 1.51,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rope_apply_pair",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 4179.78,
+        "rs_ms": 3.56,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_relu2_gate_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 2173.89,
+        "rs_ms": 0.51,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_k_residual_add_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 1,
+        "ms": 388.82,
+        "rs_ms": 0.0,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rmsnorm_f32",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1697.81,
+        "rs_ms": 60.25,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_row",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1070.85,
+        "rs_ms": 0.95,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_mat",
+        "layer": 2,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3326.46,
+        "rs_ms": 10.4,
+        "ops": []
+      }
+    ]
+  },
+  "arm_c": {
+    "arm": "C_pipe_2c6c_deep150+mut",
+    "pin_servers": true,
+    "server_cores": "0,1,8,9",
+    "cpu_verify_cores": "2-7,10-15",
+    "pipeline_enabled": true,
+    "solver_budget_ms": 150.0,
+    "use_rig_sketch": true,
+    "enable_rig_mutant": true,
+    "mutant_audits": "5/5",
+    "nodes_passed": 9,
+    "autonomous_local_solved": 5,
+    "nano_verified": 4,
+    "rigsolver_rescued": 1,
+    "frontier_escalated": 4,
+    "total_elapsed_ms": 19592.94,
+    "gpu_decode_ms": 19206.86,
+    "cpu_verify_total_ms": 1070.28,
+    "cpu_overlapped_ms": 737.95,
+    "mean_gpu_decode_tok_s": 402.04,
+    "outer_oracle_passed": true,
+    "outer_max_abs_err": 4.87e-06,
+    "hw_us_per_step": 1.171,
+    "hw_ipc": 2.979,
+    "per_node": [
+      {
+        "fn": "riginfer_dequant_q8_vec",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3565.34,
+        "rs_ms": 1.75,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_vec_dot_f32",
+        "layer": 0,
+        "res": "rigsolver_rescued",
+        "att": 1,
+        "ms": 575.38,
+        "rs_ms": 11.94,
+        "ops": [
+          "cmp_flip:lt->le@L12"
+        ]
+      },
+      {
+        "fn": "riginfer_rms_inv_scale",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 2579.04,
+        "rs_ms": 1.49,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rope_apply_pair",
+        "layer": 0,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 4171.83,
+        "rs_ms": 3.64,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_relu2_gate_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 2104.11,
+        "rs_ms": 0.53,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_k_residual_add_f32",
+        "layer": 0,
+        "res": "nano_verified",
+        "att": 1,
+        "ms": 385.68,
+        "rs_ms": 0.0,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_rmsnorm_f32",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1848.36,
+        "rs_ms": 243.56,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_row",
+        "layer": 1,
+        "res": "nano_verified",
+        "att": 2,
+        "ms": 1011.89,
+        "rs_ms": 0.92,
+        "ops": []
+      },
+      {
+        "fn": "riginfer_q8_gemv_mat",
+        "layer": 2,
+        "res": "frontier_escalated",
+        "att": 4,
+        "ms": 3403.6,
+        "rs_ms": 10.25,
+        "ops": []
+      }
+    ]
+  }
+}

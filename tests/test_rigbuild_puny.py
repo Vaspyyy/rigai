@@ -234,3 +234,40 @@ def test_puny_with_rigsolver_rescues_1op_bug_and_passes_outer_oracle(tmp_path: P
     recs = [json.loads(ln) for ln in harvest.read_text(encoding="utf-8").splitlines()]
     assert len(recs) == 1
     assert recs[0]["function_name"] == "riginfer_vec_dot_f32"
+
+
+def test_puny_pipe_matches_sequential_and_overlaps_cpu_verify_and_rigmutant(tmp_path: Path) -> None:
+    """§8.4 Puny-Pipe must produce identical verified DAG output while overlapping CPU verify + RigMutant."""
+    import time
+
+    rb = default_rigc_bin()
+    spec = _make_riginfer_feature_spec()
+
+    def _delayed_gpu_worker(ctx: WorkerContext) -> WorkerCandidate:
+        # Simulate ~25 ms C=1 GPU decode per node so async CPU verify + RigMutant clearly overlaps
+        time.sleep(0.025)
+        fn = ctx.work_order.scope.function_name
+        return WorkerCandidate(kind="patch", body=RIGINFER_REFERENCE_BODIES[fn])
+
+    puny_pipe = PunyOrchestrator(
+        rigc_bin=rb,
+        harness_config=HarnessConfig(rigc_bin=rb),
+        enable_pipeline=True,
+        pipeline_verify_workers=2,
+        enable_rig_mutant=True,
+        rig_mutant_max_mutants=16,
+    )
+    rep = puny_pipe.build(
+        spec,
+        ScriptedWorker(_delayed_gpu_worker),
+        outer_oracle_fn=run_riginfer_outer_oracle,
+    )
+    assert rep.pipeline_enabled
+    assert rep.nodes_passed == 9
+    assert rep.nano_verified == 9
+    assert rep.crux_ok
+    assert rep.outer_oracle is not None and rep.outer_oracle["passed"]
+    assert rep.mutant_audits_total >= 8
+    assert rep.mutant_audits_passed == rep.mutant_audits_total
+    assert rep.cpu_overlapped_ms > 10.0
+
