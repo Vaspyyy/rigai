@@ -1,0 +1,69 @@
+{
+  "pulse_load": "quiet: cpu 0.7 of 16 cores, gpu draws 22 of 240 W, no game, no memory pressure",
+  "vec_dot_f32_avx2": {
+    "kernel_name": "riginfer_vec_dot_f32_avx2",
+    "fuzz_passed": true,
+    "fuzz_inputs": 10000,
+    "fuzz_compile_ms": 0.78,
+    "fuzz_native_ms": 0.304,
+    "fuzz_exit_code": 0,
+    "bench_vec_len": 2048,
+    "bench_iters": 20000,
+    "ref_wall_ns": 34228068,
+    "twin_wall_ns": 2538897,
+    "ref_us_per_call": 1.7114,
+    "twin_us_per_call": 0.1269,
+    "speedup_x": 13.48,
+    "ref_cycles": 162343061,
+    "twin_cycles": 9941046,
+    "ref_ipc": 1.265,
+    "twin_ipc": 2.55,
+    "twin_gflops": 32.27,
+    "passed_3x_gate": true,
+    "passed_10ms_fuzz_gate": true,
+    "error": null
+  },
+  "relu2_gate_f32_avx2": {
+    "kernel_name": "riginfer_relu2_gate_f32_avx2",
+    "fuzz_passed": true,
+    "fuzz_inputs": 10000,
+    "fuzz_compile_ms": 0.65,
+    "fuzz_native_ms": 0.587,
+    "fuzz_exit_code": 0,
+    "bench_vec_len": 2048,
+    "bench_iters": 20000,
+    "ref_wall_ns": 13757189,
+    "twin_wall_ns": 2063246,
+    "ref_us_per_call": 0.6879,
+    "twin_us_per_call": 0.1032,
+    "speedup_x": 6.67,
+    "ref_cycles": 63163853,
+    "twin_cycles": 4355141,
+    "ref_ipc": 5.184,
+    "twin_ipc": 9.091,
+    "twin_gflops": 59.56,
+    "passed_3x_gate": true,
+    "passed_10ms_fuzz_gate": true,
+    "error": null
+  },
+  "negative_control_dot_tail_bug_caught": {
+    "caught": true,
+    "fuzz_native_ms": 0.136,
+    "exit_code": 42
+  },
+  "negative_control_relu2_tail_bug_caught": {
+    "caught": true,
+    "fuzz_native_ms": 0.136,
+    "exit_code": 42
+  },
+  "kernel_cpu_dispatch_twin": {
+    "kernel_name": "riginfer_k_residual_add_f32_cpu_dispatch",
+    "passed": true,
+    "cases_verified": 128,
+    "compile_ms": 0.89,
+    "native_fuzz_ms": 0.417,
+    "exit_code": 0,
+    "error": null
+  },
+  "gate_passed": true
+}
