@@ -1,0 +1,19 @@
+fn h4_rc_block_arg_count(%n: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %le0: bool = le.i64 %n, 0:i64
+  br %le0, ret0, loop(1:i64, 0:i64)
+ret0:
+  ret 0:i64
+loop(%i: i64, %acc: i64):
+  %go: bool = le.i64 %i, %n
+  br %go, step, done
+step:
+  %t: i64 = mul.i64 %i, 3:i64
+  %acc2: i64 = add.i64 %acc, %t
+  %i2: i64 = add.i64 %i, 1:i64
+  br loop(%i2)
+done:
+  ret %acc
+}

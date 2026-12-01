@@ -1,0 +1,19 @@
+fn h4_rs_wrong_ptr_stride_f32(%a: ptr, %n: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %le0: bool = le.i64 %n, 0:i64
+  br %le0, done, loop(0:i64)
+loop(%i: i64):
+  %go: bool = lt.i64 %i, %n
+  br %go, step, done
+step:
+  %p: ptr = ptradd.ptr %a, %i
+  %v: f32 = load.f32 %p
+  %nv: f32 = sub.f32 0.0:f32, %v
+  store.f32 %p, %nv
+  %i2: i64 = add.i64 %i, 1:i64
+  br loop(%i2)
+done:
+  ret
+}

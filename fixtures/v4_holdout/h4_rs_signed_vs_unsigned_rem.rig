@@ -1,0 +1,12 @@
+fn h4_rs_signed_vs_unsigned_rem(%u: i64, %m: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %z: bool = eq.i64 %m, 0:i64
+  br %z, ret0, calc
+ret0:
+  ret 0:i64
+calc:
+  %r: i64 = rem.i64 %u, %m
+  ret %r
+}

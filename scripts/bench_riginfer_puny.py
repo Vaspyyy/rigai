@@ -132,11 +132,16 @@ def main() -> int:
     ap.add_argument("--fast-model", default="checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf")
     ap.add_argument("--strong-model", default="checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf")
     ap.add_argument("--lookup-cache", default="data/rig_ngram_v32k_v5_aligned.bin")
+    ap.add_argument("--fast-lookup-cache", default="", help="Optional fast-tier override lookup cache")
+    ap.add_argument("--strong-lookup-cache", default="", help="Optional strong-tier override lookup cache")
+    ap.add_argument("--prompt-version", default="v3_compact", choices=("v1", "v2_compact", "v3_compact", "v4_wire"))
+    ap.add_argument("--enable-rig-trace", action="store_true")
+    ap.add_argument("--use-rig-sketch", action="store_true")
     ap.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
     ap.add_argument("--fast-port", type=int, default=18091)
     ap.add_argument("--strong-port", type=int, default=18092)
     ap.add_argument("--profile-iters", type=int, default=20000)
-    ap.add_argument("--rigc-bin", default="", help="Optional override path to rigc binary (e.g. Wave 1 562dc91)")
+    ap.add_argument("--rigc-bin", default="", help="Optional override path to rigc binary (e.g. Wave 2 7af3215)")
     args = ap.parse_args()
 
     load_str = _query_pulse()
@@ -230,12 +235,14 @@ def main() -> int:
     # ------------------------------------------------------------------
     # Boot Resident 8 GB Hybrid Cascade on RTX 3070
     # ------------------------------------------------------------------
-    p_fast, fh_fast = _spawn_server(args.fast_model, args.fast_port, 3072, args.lookup_cache, fast_log)
+    fast_cache = args.fast_lookup_cache or args.lookup_cache
+    strong_cache = args.strong_lookup_cache or args.lookup_cache
+    p_fast, fh_fast = _spawn_server(args.fast_model, args.fast_port, 3072, fast_cache, fast_log)
     p_strong = None
     fh_strong = None
     try:
         _wait_health(args.fast_port, p_fast, fast_log)
-        p_strong, fh_strong = _spawn_server(args.strong_model, args.strong_port, 3072, args.lookup_cache, strong_log)
+        p_strong, fh_strong = _spawn_server(args.strong_model, args.strong_port, 3072, strong_cache, strong_log)
         _wait_health(args.strong_port, p_strong, strong_log)
         vram = _query_vram()
         print(f"[{args.exp_id}] Cascade servers ready | Combined VRAM: {vram}", flush=True)
@@ -243,17 +250,17 @@ def main() -> int:
         def _make_worker() -> CascadedWorker:
             w_fast = OpenAICompatWorker(
                 base_url=f"http://127.0.0.1:{args.fast_port}",
-                model="1.5B-v5.2-RLVR:fast",
+                model=f"{Path(args.fast_model).stem}:fast",
                 temperature=0.0,
                 max_tokens=512,
-                prompt_version="v3_compact",
+                prompt_version=args.prompt_version,
             )
             w_strong = OpenAICompatWorker(
                 base_url=f"http://127.0.0.1:{args.strong_port}",
-                model="7B-v5.2:strong",
+                model=f"{Path(args.strong_model).stem}:strong",
                 temperature=0.0,
                 max_tokens=512,
-                prompt_version="v3_compact",
+                prompt_version=args.prompt_version,
             )
             return CascadedWorker(fast=w_fast, strong=w_strong)
 
@@ -290,7 +297,13 @@ def main() -> int:
             rigc_bin=rigc_bin,
             harness_config=HarnessConfig(
                 rigc_bin=rigc_bin,
-                rig_solver=RigSolverConfig(enabled=True, budget_ms=args.rig_solver_budget_ms, max_workers=8),
+                rig_solver=RigSolverConfig(
+                    enabled=True,
+                    budget_ms=args.rig_solver_budget_ms,
+                    max_workers=8,
+                    use_rig_sketch=args.use_rig_sketch,
+                ),
+                enable_rig_trace=args.enable_rig_trace,
             ),
             build_cache=None,
             max_attempts=3,
@@ -327,8 +340,10 @@ def main() -> int:
                         enabled=True,
                         budget_ms=args.rig_solver_budget_ms,
                         max_workers=8,
+                        use_rig_sketch=args.use_rig_sketch,
                         harvest_path=str(harvest_path),
                     ),
+                    enable_rig_trace=args.enable_rig_trace,
                 ),
                 build_cache=build_cache,
                 toolforge=tf_bridge,

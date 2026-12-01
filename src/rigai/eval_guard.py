@@ -1,8 +1,9 @@
-"""Central anti-leakage guard across all Phase 1 (v2) and Phase 2 (dev_v3 + SEALED holdout_v3) benchmarks.
+"""Central anti-leakage guard across all Phase 1 (v2), Phase 2 (dev_v3 + SEALED holdout_v3),
+and Phase 4 (SEALED holdout_v4) benchmarks.
 
 Every training corpus builder, teacher RFT/RLEF distiller, n-gram cache builder, llama-imatrix
-calibration builder, RLVR task pool, and WSP synthetic probe generator MUST import and assert
-`FORBIDDEN_EVAL_NAMES_V3` (and `assert_no_eval_leakage`).
+calibration builder, RLVR task pool, Rig-Pointer probe, and WSP synthetic probe generator MUST
+import and assert `FORBIDDEN_EVAL_NAMES_V4` (and `assert_no_eval_leakage`).
 """
 
 from __future__ import annotations
@@ -13,6 +14,12 @@ try:
     from rigai.tasks_v3_holdout import all_holdout_v3_defs
 except ImportError:  # Zero-holdout remote worker (datasets pre-verified locally)
     def all_holdout_v3_defs() -> list:  # type: ignore[misc]
+        return []
+
+try:
+    from rigai.tasks_v4_holdout import all_holdout_v4_defs
+except ImportError:  # Zero-holdout remote worker (datasets pre-verified locally)
+    def all_holdout_v4_defs() -> list:  # type: ignore[misc]
         return []
 
 FORBIDDEN_EVAL_NAMES_V2: frozenset[str] = frozenset(
@@ -54,14 +61,20 @@ FORBIDDEN_EVAL_NAMES_V2: frozenset[str] = frozenset(
     }
 )
 
+_V3_STRIP_PREFIXES = (
+    "d3_", "h3_", "d3_k_", "h3_k_", "d3_rc_", "h3_rc_", "d3_rs_", "h3_rs_", "d3_clar_", "h3_clar_",
+)
+_V4_STRIP_PREFIXES = (
+    "h4_", "h4_k_", "h4_rc_", "h4_rs_", "h4_nq_", "h4_clar_", "h4_std_", "h4_multi_", "h4_nbr_",
+)
+
 
 def _collect_v3_names() -> frozenset[str]:
     names: set[str] = set(FORBIDDEN_EVAL_NAMES_V2)
     for td in all_dev_v3_defs() + all_holdout_v3_defs():
         names.add(td.task_id)
         names.add(td.fn_name)
-        # Also forbid stripped-prefix base names (e.g. `align_up_pow2`, `rotr64`, `icbrt_i64`)
-        for pfx in ("d3_", "h3_", "d3_k_", "h3_k_", "d3_rc_", "h3_rc_", "d3_rs_", "h3_rs_", "d3_clar_", "h3_clar_"):
+        for pfx in _V3_STRIP_PREFIXES:
             if td.fn_name.startswith(pfx):
                 names.add(td.fn_name[len(pfx):])
         for n in td.neighbor_names:
@@ -69,15 +82,32 @@ def _collect_v3_names() -> frozenset[str]:
     return frozenset(names)
 
 
+def _collect_v4_names() -> frozenset[str]:
+    names: set[str] = set(FORBIDDEN_EVAL_NAMES_V3)
+    for td in all_holdout_v4_defs():
+        names.add(td.task_id)
+        names.add(td.fn_name)
+        for pfx in _V4_STRIP_PREFIXES:
+            if td.fn_name.startswith(pfx):
+                names.add(td.fn_name[len(pfx):])
+        for n in td.neighbor_names:
+            names.add(n)
+            for pfx in _V4_STRIP_PREFIXES:
+                if n.startswith(pfx):
+                    names.add(n[len(pfx):])
+    return frozenset(names)
+
+
 FORBIDDEN_EVAL_NAMES_V3: frozenset[str] = _collect_v3_names()
+FORBIDDEN_EVAL_NAMES_V4: frozenset[str] = _collect_v4_names()
 
 
 def assert_no_eval_leakage(fn_name: str, *, allow_substring: bool = False) -> None:
-    """Raise ValueError if `fn_name` collides with any v2, dev_v3, or SEALED holdout_v3 task."""
+    """Raise ValueError if `fn_name` collides with any v2, dev_v3, SEALED holdout_v3, or SEALED holdout_v4 task."""
     low = fn_name.strip().lower()
-    if low in FORBIDDEN_EVAL_NAMES_V3:
-        raise ValueError(f"Eval leakage blocked: '{fn_name}' is in FORBIDDEN_EVAL_NAMES_V3")
+    if low in FORBIDDEN_EVAL_NAMES_V4:
+        raise ValueError(f"Eval leakage blocked: '{fn_name}' is in FORBIDDEN_EVAL_NAMES_V4")
     if not allow_substring:
-        for pfx in ("d3_", "h3_", "dev_", "holdout_"):
+        for pfx in ("d3_", "h3_", "h4_", "dev_", "holdout_"):
             if low.startswith(pfx):
                 raise ValueError(f"Eval prefix blocked in training: '{fn_name}'")

@@ -1,0 +1,18 @@
+fn h4_rs_stale_loop_acc(%n: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %le1: bool = le.i64 %n, 1:i64
+  br %le1, ret1, loop(2:i64, 1:i64)
+ret1:
+  ret 1:i64
+loop(%i: i64, %acc: i64):
+  %go: bool = le.i64 %i, %n
+  br %go, step, done
+step:
+  %acc2: i64 = mul.i64 %acc, %i
+  %i2: i64 = add.i64 %i, 1:i64
+  br loop(%i2, %acc)
+done:
+  ret %acc
+}

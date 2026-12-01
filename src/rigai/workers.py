@@ -9,13 +9,16 @@ import urllib.error
 import urllib.request
 from typing import Callable, Literal, Protocol
 
-PromptVersion = Literal["v1", "v2", "nano", "v3_compact"]
+PromptVersion = Literal["v1", "v2", "nano", "v3_compact", "v4_wire"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
 from rigai.repair_slice import format_compact_repair_tail
+from rigai.rig_source import RigSourceError
+from rigai.rig_wire import wire_to_rig
 
-_FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)```", re.DOTALL)
+_FENCE_RE = re.compile(r"```(?:rigwire|wire|rig)?\s*\n(.*?)```", re.DOTALL)
+_WIRE_FENCE_RE = re.compile(r"```(?:rigwire|wire)\s*\n(.*?)```", re.DOTALL)
 _CLARIFY_RE = re.compile(r"^\s*CLARIFY:\s*([^\r\n]+)", re.MULTILINE)
 
 
@@ -166,6 +169,13 @@ OUTPUT:
 - ONLY if a required semantic choice is genuinely unspecified (missing empty sentinel, rounding, layout/order, overflow/tie/boundary rule), output ONE line: CLARIFY: <concise question>"""
 
 
+_SYSTEM_PROMPT_V4_WIRE = """You are Rai Nano 3, a specialized Rig-Wire typed-SSA worker (`rigc` Wave 2).
+Format: implicit entry `@0`; extra blocks `@k [types...]`; sequential SSA slots `v0..v{p-1}` (params) then `v{p}..` (each block param & value op); no `%`, `=`, `,`, or result types.
+Wave 2 ops: `elem_ptr.{i32,f32,i64,f64,ptr,f32x4,f32x8}`, `min/max/umin/umax.{i64,i32}`, `clamp.{i64,i32,f32,f64}`, `uclamp.{i64,i32}`, `abs.{i64,i32}`.
+If all required semantics are specified (including preconditions/`require`), output ONLY the replacement body in a ```rigwire block (no `fn` header or `{}`).
+ONLY if a required semantic choice is genuinely unspecified (missing empty sentinel, rounding, layout/order, overflow/tie/boundary rule), output ONE line: CLARIFY: <concise question>"""
+
+
 def build_worker_messages(
     context: WorkerContext,
     *,
@@ -193,8 +203,14 @@ def build_worker_messages(
 
     if context.feedback is not None:
         fb = context.feedback
-        if prompt_version == "v3_compact" or fb.failed_body is not None or fb.error_slice is not None:
-            parts.append(format_compact_repair_tail(fb))
+        if prompt_version in ("v3_compact", "v4_wire") or fb.failed_body is not None or fb.error_slice is not None:
+            parts.append(
+                format_compact_repair_tail(
+                    fb,
+                    wire_mode=(prompt_version == "v4_wire"),
+                    target_header=context.target_header,
+                )
+            )
         else:
             fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
             if fb.diagnostic:
@@ -211,6 +227,8 @@ def build_worker_messages(
 
     if raw_output:
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
+    elif prompt_version == "v4_wire":
+        sys_prompt = _SYSTEM_PROMPT_V4_WIRE
     elif prompt_version == "v3_compact":
         sys_prompt = _SYSTEM_PROMPT_V3_COMPACT
     elif prompt_version == "nano":
@@ -233,6 +251,9 @@ def parse_worker_text(
     text: str,
     usage: TokenUsage,
     token_logprobs: tuple[dict[str, object], ...] = (),
+    *,
+    target_header: str = "",
+    wire_mode: bool = False,
 ) -> WorkerCandidate:
     cleaned = _THINK_RE.sub("", text).strip()
     clarify_m = _CLARIFY_RE.match(cleaned)
@@ -245,8 +266,17 @@ def parse_worker_text(
             token_logprobs=token_logprobs,
         )
 
+    is_wire = wire_mode or (_WIRE_FENCE_RE.search(cleaned) is not None)
     fence_m = _FENCE_RE.search(cleaned)
     body = fence_m.group(1) if fence_m else cleaned
+    if is_wire and target_header:
+        # Only decode if it looks like Rig-Wire (not already canonical ASCII `.rig`)
+        stripped = body.strip()
+        if stripped and not stripped.startswith("entry:"):
+            try:
+                body = wire_to_rig(stripped, target_header)
+            except (RigSourceError, ValueError, IndexError):
+                pass
     return WorkerCandidate(
         kind="patch",
         body=body,
@@ -391,7 +421,13 @@ class OpenAICompatWorker:
             prompt_tok_s=prompt_tok_s,
             decode_tok_s=decode_tok_s,
         )
-        return parse_worker_text(text, usage, tuple(parsed_lps))
+        return parse_worker_text(
+            text,
+            usage,
+            tuple(parsed_lps),
+            target_header=context.target_header,
+            wire_mode=(pv == "v4_wire"),
+        )
 
 
 PreRouteMode = Literal["none", "kernel", "heavy"]

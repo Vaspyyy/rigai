@@ -55,7 +55,7 @@ def main() -> int:
     ap.add_argument("--exp-id", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--hypothesis", required=True)
-    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3"), default="dev")
+    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3", "holdout_v4"), default="dev")
     ap.add_argument("--hf", default=None, help="HF GGUF repo:quant for llama-server -hf")
     ap.add_argument("--model-path", default=None, help="Local GGUF path for llama-server -m")
     ap.add_argument("--draft-model", default=None, help="Draft GGUF path for --model-draft")
@@ -68,8 +68,8 @@ def main() -> int:
     ap.add_argument("--ctk", default="f16")
     ap.add_argument("--ctv", default="f16")
     ap.add_argument("--cache-reuse", type=int, default=64)
-    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact"), default="v2")
-    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact"), default="")
+    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v2")
+    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
     ap.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--max-tokens", type=int, default=448)
@@ -92,6 +92,7 @@ def main() -> int:
     ap.add_argument("--rig-solver-no-semantic", action="store_true")
     ap.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
     ap.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
+    ap.add_argument("--rig-trace", action="store_true", help="Enable §8.6a RigTrace concrete value traces on Attempt-2 repair")
     args = ap.parse_args()
 
     if not args.hf and not args.model_path:
@@ -189,6 +190,8 @@ def main() -> int:
                 bench_cmd.append("--rig-solver-no-semantic")
         if args.rig_sketch:
             bench_cmd.extend(["--rig-sketch", "--rig-sketch-budget-ms", str(args.rig_sketch_budget_ms)])
+        if args.rig_trace:
+            bench_cmd.append("--rig-trace")
         p = subprocess.run(
             bench_cmd,
             cwd=str(ROOT),

@@ -1,0 +1,21 @@
+fn h4_rs_wrong_stride_i64_4(%a: ptr, %n: i64) -> i64
+  effects [pure, no_alloc, leaf]
+{
+entry:
+  %le0: bool = le.i64 %n, 0:i64
+  br %le0, ret0, loop(0:i64, 0:i64)
+ret0:
+  ret 0:i64
+loop(%i: i64, %acc: i64):
+  %go: bool = lt.i64 %i, %n
+  br %go, step, done
+step:
+  %off: i64 = mul.i64 %i, 4:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: i64 = load.i64 %p
+  %acc2: i64 = add.i64 %acc, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  br loop(%i2, %acc2)
+done:
+  ret %acc
+}

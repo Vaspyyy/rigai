@@ -1,0 +1,372 @@
+{
+  "exp_id": "exp300b_rig_pointer_probe",
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "adapters": [
+    "checkpoints/rai2_1.5b_v5/adapter",
+    "checkpoints/rai2_1.5b_v52/adapter"
+  ],
+  "rank": 128,
+  "pointer_params": 393216,
+  "static_params": 98368,
+  "total_funcs": 830,
+  "total_template_groups": 415,
+  "causal_boundary_asserted": true,
+  "split1_family_disjoint": {
+    "n_train_fns": 624,
+    "n_eval_fns": 206,
+    "n_eval_queries": 3285,
+    "n_eval_nt": 2869,
+    "random_legal_nt": 0.2617,
+    "zeroshot_lm_head_nt": 0.3573,
+    "probes": {
+      "static_unmasked": {
+        "name": "Static W_static (unmasked)",
+        "all": {
+          "hits": 2271,
+          "total": 3285,
+          "acc": 0.6913
+        },
+        "nt": {
+          "hits": 1902,
+          "total": 2869,
+          "acc": 0.6629
+        },
+        "nt_v0_7": {
+          "hits": 1122,
+          "total": 1691,
+          "acc": 0.6635
+        },
+        "nt_v8_14": {
+          "hits": 764,
+          "total": 1084,
+          "acc": 0.7048
+        },
+        "nt_v15_plus": {
+          "hits": 16,
+          "total": 94,
+          "acc": 0.1702
+        }
+      },
+      "static_eval_masked": {
+        "name": "Static W_static (eval dom+type masked)",
+        "all": {
+          "hits": 2648,
+          "total": 3285,
+          "acc": 0.8061
+        },
+        "nt": {
+          "hits": 2232,
+          "total": 2869,
+          "acc": 0.778
+        },
+        "nt_v0_7": {
+          "hits": 1322,
+          "total": 1691,
+          "acc": 0.7818
+        },
+        "nt_v8_14": {
+          "hits": 876,
+          "total": 1084,
+          "acc": 0.8081
+        },
+        "nt_v15_plus": {
+          "hits": 34,
+          "total": 94,
+          "acc": 0.3617
+        }
+      },
+      "static_train_eval_masked": {
+        "name": "Static W_static (train+eval dom+type masked)",
+        "all": {
+          "hits": 2840,
+          "total": 3285,
+          "acc": 0.8645
+        },
+        "nt": {
+          "hits": 2424,
+          "total": 2869,
+          "acc": 0.8449
+        },
+        "nt_v0_7": {
+          "hits": 1395,
+          "total": 1691,
+          "acc": 0.825
+        },
+        "nt_v8_14": {
+          "hits": 961,
+          "total": 1084,
+          "acc": 0.8865
+        },
+        "nt_v15_plus": {
+          "hits": 68,
+          "total": 94,
+          "acc": 0.7234
+        }
+      },
+      "pointer_dom_all": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 (dom-only)",
+        "all": {
+          "hits": 2937,
+          "total": 3285,
+          "acc": 0.8941
+        },
+        "nt": {
+          "hits": 2530,
+          "total": 2869,
+          "acc": 0.8818
+        },
+        "nt_v0_7": {
+          "hits": 1490,
+          "total": 1691,
+          "acc": 0.8811
+        },
+        "nt_v8_14": {
+          "hits": 974,
+          "total": 1084,
+          "acc": 0.8985
+        },
+        "nt_v15_plus": {
+          "hits": 66,
+          "total": 94,
+          "acc": 0.7021
+        }
+      },
+      "pointer_dom_typed": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 (dom+type)",
+        "all": {
+          "hits": 2960,
+          "total": 3285,
+          "acc": 0.9011
+        },
+        "nt": {
+          "hits": 2544,
+          "total": 2869,
+          "acc": 0.8867
+        },
+        "nt_v0_7": {
+          "hits": 1487,
+          "total": 1691,
+          "acc": 0.8794
+        },
+        "nt_v8_14": {
+          "hits": 983,
+          "total": 1084,
+          "acc": 0.9068
+        },
+        "nt_v15_plus": {
+          "hits": 74,
+          "total": 94,
+          "acc": 0.7872
+        }
+      },
+      "pointer_dom_typed_dist": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 + rel-age (dom+type)",
+        "all": {
+          "hits": 2962,
+          "total": 3285,
+          "acc": 0.9017
+        },
+        "nt": {
+          "hits": 2546,
+          "total": 2869,
+          "acc": 0.8874
+        },
+        "nt_v0_7": {
+          "hits": 1492,
+          "total": 1691,
+          "acc": 0.8823
+        },
+        "nt_v8_14": {
+          "hits": 987,
+          "total": 1084,
+          "acc": 0.9105
+        },
+        "nt_v15_plus": {
+          "hits": 67,
+          "total": 94,
+          "acc": 0.7128
+        }
+      }
+    }
+  },
+  "split2_ood_slot_extrapolation": {
+    "n_train_fns": 738,
+    "n_eval_fns": 24,
+    "n_eval_queries": 626,
+    "n_eval_nt": 560,
+    "random_legal_nt": 0.209,
+    "zeroshot_lm_head_nt": 0.2679,
+    "probes": {
+      "static_unmasked": {
+        "name": "Static W_static (unmasked)",
+        "all": {
+          "hits": 126,
+          "total": 626,
+          "acc": 0.2013
+        },
+        "nt": {
+          "hits": 76,
+          "total": 560,
+          "acc": 0.1357
+        },
+        "nt_v0_7": {
+          "hits": 71,
+          "total": 222,
+          "acc": 0.3198
+        },
+        "nt_v8_14": {
+          "hits": 5,
+          "total": 244,
+          "acc": 0.0205
+        },
+        "nt_v15_plus": {
+          "hits": 0,
+          "total": 94,
+          "acc": 0.0
+        }
+      },
+      "static_eval_masked": {
+        "name": "Static W_static (eval dom+type masked)",
+        "all": {
+          "hits": 219,
+          "total": 626,
+          "acc": 0.3498
+        },
+        "nt": {
+          "hits": 153,
+          "total": 560,
+          "acc": 0.2732
+        },
+        "nt_v0_7": {
+          "hits": 102,
+          "total": 222,
+          "acc": 0.4595
+        },
+        "nt_v8_14": {
+          "hits": 51,
+          "total": 244,
+          "acc": 0.209
+        },
+        "nt_v15_plus": {
+          "hits": 0,
+          "total": 94,
+          "acc": 0.0
+        }
+      },
+      "static_train_eval_masked": {
+        "name": "Static W_static (train+eval dom+type masked)",
+        "all": {
+          "hits": 311,
+          "total": 626,
+          "acc": 0.4968
+        },
+        "nt": {
+          "hits": 245,
+          "total": 560,
+          "acc": 0.4375
+        },
+        "nt_v0_7": {
+          "hits": 93,
+          "total": 222,
+          "acc": 0.4189
+        },
+        "nt_v8_14": {
+          "hits": 128,
+          "total": 244,
+          "acc": 0.5246
+        },
+        "nt_v15_plus": {
+          "hits": 24,
+          "total": 94,
+          "acc": 0.2553
+        }
+      },
+      "pointer_dom_all": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 (dom-only)",
+        "all": {
+          "hits": 433,
+          "total": 626,
+          "acc": 0.6917
+        },
+        "nt": {
+          "hits": 369,
+          "total": 560,
+          "acc": 0.6589
+        },
+        "nt_v0_7": {
+          "hits": 170,
+          "total": 222,
+          "acc": 0.7658
+        },
+        "nt_v8_14": {
+          "hits": 139,
+          "total": 244,
+          "acc": 0.5697
+        },
+        "nt_v15_plus": {
+          "hits": 60,
+          "total": 94,
+          "acc": 0.6383
+        }
+      },
+      "pointer_dom_typed": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 (dom+type)",
+        "all": {
+          "hits": 451,
+          "total": 626,
+          "acc": 0.7204
+        },
+        "nt": {
+          "hits": 385,
+          "total": 560,
+          "acc": 0.6875
+        },
+        "nt_v0_7": {
+          "hits": 177,
+          "total": 222,
+          "acc": 0.7973
+        },
+        "nt_v8_14": {
+          "hits": 140,
+          "total": 244,
+          "acc": 0.5738
+        },
+        "nt_v15_plus": {
+          "hits": 68,
+          "total": 94,
+          "acc": 0.7234
+        }
+      },
+      "pointer_dom_typed_dist": {
+        "name": "Rig-Pointer (W_q, W_k) r=128 + rel-age (dom+type)",
+        "all": {
+          "hits": 468,
+          "total": 626,
+          "acc": 0.7476
+        },
+        "nt": {
+          "hits": 402,
+          "total": 560,
+          "acc": 0.7179
+        },
+        "nt_v0_7": {
+          "hits": 176,
+          "total": 222,
+          "acc": 0.7928
+        },
+        "nt_v8_14": {
+          "hits": 156,
+          "total": 244,
+          "acc": 0.6393
+        },
+        "nt_v15_plus": {
+          "hits": 70,
+          "total": 94,
+          "acc": 0.7447
+        }
+      }
+    }
+  },
+  "verdict": "GO (for Nano 3.2+)",
+  "elapsed_s": 325.43
+}

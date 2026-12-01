@@ -167,7 +167,12 @@ def _compact_val(val: Any, max_len: int = 120) -> str:
     return s if len(s) <= max_len else s[: max_len - 3] + "..."
 
 
-def format_compact_repair_tail(fb: RepairFeedback) -> str:
+def format_compact_repair_tail(
+    fb: RepairFeedback,
+    *,
+    wire_mode: bool = False,
+    target_header: str = "",
+) -> str:
     """Format a compact, high-signal repair tail strictly appended AFTER Attempt-1's prompt prefix."""
     lines: list[str] = []
     if fb.kind == "compile_error" and fb.diagnostic:
@@ -216,7 +221,19 @@ def format_compact_repair_tail(fb: RepairFeedback) -> str:
         lines.append(fb.runtime_trace)
 
     if fb.failed_body:
-        lines.append("Previous attempt body:\n```rig\n" + fb.failed_body.strip("\n") + "\n```")
+        if wire_mode:
+            import textwrap
+            wire_body = fb.failed_body.strip("\n")
+            if target_header and ("entry:" in wire_body or " = " in wire_body):
+                try:
+                    from rigai.rig_wire import rig_to_wire
+                    wire_body = rig_to_wire(textwrap.dedent(wire_body), target_header)
+                except Exception:
+                    pass
+            lines.append("Previous attempt body:\n```rigwire\n" + wire_body + "\n```")
+        else:
+            lines.append("Previous attempt body:\n```rig\n" + fb.failed_body.strip("\n") + "\n```")
 
-    lines.append("Fix the error above and return ONLY the corrected replacement body in a ```rig block.")
+    fence_tag = "rigwire" if wire_mode else "rig"
+    lines.append(f"Fix the error above and return ONLY the corrected replacement body in a ```{fence_tag} block.")
     return "\n" + "\n".join(lines)

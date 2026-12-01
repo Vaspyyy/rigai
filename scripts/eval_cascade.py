@@ -23,6 +23,7 @@ from rigai.tasks import build_milestone1_suite  # noqa: E402
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite  # noqa: E402
 from rigai.tasks_v3_dev import build_dev_v3_suite  # noqa: E402
 from rigai.tasks_v3_holdout import build_holdout_v3_suite  # noqa: E402
+from rigai.tasks_v4_holdout import build_holdout_v4_suite  # noqa: E402
 from rigai.workers import CascadedWorker, OpenAICompatWorker, make_cascade_pre_router  # noqa: E402
 
 
@@ -110,11 +111,11 @@ def main() -> int:
     ap.add_argument("--exp-id", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--hypothesis", required=True)
-    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3"), default="dev")
+    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3", "holdout_v4"), default="dev")
     ap.add_argument("--fast-model", required=True)
     ap.add_argument("--strong-model", required=True)
-    ap.add_argument("--fast-prompt", choices=("v1", "v2", "nano", "v3_compact"), default="nano")
-    ap.add_argument("--strong-prompt", choices=("v1", "v2", "nano", "v3_compact"), default="v2")
+    ap.add_argument("--fast-prompt", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="nano")
+    ap.add_argument("--strong-prompt", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v2")
     ap.add_argument("--fast-ctx", type=int, default=2048)
     ap.add_argument("--strong-ctx", type=int, default=3072)
     ap.add_argument("--kv-type", default="q8_0")
@@ -141,6 +142,7 @@ def main() -> int:
     ap.add_argument("--rig-solver-no-semantic", action="store_true")
     ap.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
     ap.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
+    ap.add_argument("--rig-trace", action="store_true", help="Enable §8.6a RigTrace concrete value traces on Attempt-2 repair")
     args = ap.parse_args()
 
     load_str = _query_pulse()
@@ -181,6 +183,8 @@ def main() -> int:
             tasks = build_holdout_v2_suite(rev, max_attempts=2, wall_clock_s=30.0)
         elif args.suite == "dev_v3":
             tasks = build_dev_v3_suite(rev, max_attempts=2, wall_clock_s=30.0)
+        elif args.suite == "holdout_v4":
+            tasks = build_holdout_v4_suite(rev, max_attempts=2, wall_clock_s=30.0)
         else:
             tasks = build_holdout_v3_suite(rev, max_attempts=2, wall_clock_s=30.0)
 
@@ -225,7 +229,7 @@ def main() -> int:
         report = run_benchmark_suite(
             tasks,
             worker,
-            config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg),
+            config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg, enable_rig_trace=bool(args.rig_trace)),
             label=args.label,
         )
         skip_rate = worker.pre_routed_orders / max(1, worker.total_orders)

@@ -183,6 +183,8 @@ def _eval_rhs(rhs: str, dest_ty: str, env: dict[str, Any]) -> tuple[str, Any]:
                 return "ok", wrap_s(_popcnt(x, bits))
             if op == "bswap":
                 return "ok", _bswap(x, bits)
+            if op == "abs":
+                return "ok", wrap_s(-wrap_s(x) if wrap_s(x) < 0 else wrap_s(x))
             if op == "zext":
                 u = (1 if vals[0] else 0) if isinstance(vals[0], bool) else _u32(x)
                 return "ok", wrap_s(u)
@@ -255,10 +257,25 @@ def _eval_rhs(rhs: str, dest_ty: str, env: dict[str, Any]) -> tuple[str, Any]:
                 return "ok", ua > ub
             if op == "uge":
                 return "ok", ua >= ub
+            if op == "min":
+                return "ok", wrap_s(a if a < b else b)
+            if op == "max":
+                return "ok", wrap_s(a if a > b else b)
+            if op == "umin":
+                return "ok", wrap_s(ua if ua < ub else ub)
+            if op == "umax":
+                return "ok", wrap_s(ua if ua > ub else ub)
             return "unsupported", None
 
-        if len(vals) == 3 and op == "select":
-            return "ok", wrap_s(int(vals[1] if bool(vals[0]) else vals[2]))
+        if len(vals) == 3:
+            if op == "select":
+                return "ok", wrap_s(int(vals[1] if bool(vals[0]) else vals[2]))
+            if op == "clamp":
+                x, lo, hi = wrap_s(int(vals[0])), wrap_s(int(vals[1])), wrap_s(int(vals[2]))
+                return "ok", wrap_s(lo if x < lo else (hi if x > hi else x))
+            if op == "uclamp":
+                ux, ulo, uhi = wrap_u(int(vals[0])), wrap_u(int(vals[1])), wrap_u(int(vals[2]))
+                return "ok", wrap_s(ulo if ux < ulo else (uhi if ux > uhi else ux))
         return "unsupported", None
 
     # Bool ops
@@ -324,6 +341,9 @@ def _eval_rhs(rhs: str, dest_ty: str, env: dict[str, Any]) -> tuple[str, Any]:
                 return "ok", float(vals[0]) * float(vals[1]) + float(vals[2])
             if op == "select":
                 return "ok", float(vals[1] if bool(vals[0]) else vals[2])
+            if op == "clamp":
+                x, lo, hi = float(vals[0]), float(vals[1]), float(vals[2])
+                return "ok", min(max(x, lo), hi)
         return "unsupported", None
 
     return "unsupported", None

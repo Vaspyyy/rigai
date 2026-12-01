@@ -96,6 +96,7 @@ def materialize_v3_suite(
     compiler_rev: str,
     max_attempts: int = 2,
     wall_clock_s: float = 30.0,
+    check_prefix: str = "v3",
 ) -> list[BenchmarkTask]:
     """Ensure deterministic `.rig` fixtures exist on disk, register oracles, and build BenchmarkTasks."""
     base_dir = fixtures_root() / subdir
@@ -108,7 +109,7 @@ def materialize_v3_suite(
         if not fixture_path.is_file() or fixture_path.read_text(encoding="utf-8") != src:
             fixture_path.write_text(src, encoding="utf-8")
 
-        check_name = f"v3-{td.task_id.replace('_', '-')}"
+        check_name = f"{check_prefix}-{td.task_id.replace('_', '-')}"
         if td.oracle_factory is not None:
             register_oracle_v3(check_name, td.oracle_factory(check_name, td.fn_name))
         else:

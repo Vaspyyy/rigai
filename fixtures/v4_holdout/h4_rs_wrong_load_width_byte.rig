@@ -1,0 +1,20 @@
+fn h4_rs_wrong_load_width_byte(%p: ptr, %n: i64) -> i64
+  effects [pure, no_alloc, leaf]
+{
+entry:
+  %le0: bool = le.i64 %n, 0:i64
+  br %le0, ret0, loop(0:i64, 0:i64)
+ret0:
+  ret 0:i64
+loop(%i: i64, %acc: i64):
+  %go: bool = lt.i64 %i, %n
+  br %go, step, done
+step:
+  %bp: ptr = ptradd.ptr %p, %i
+  %b: i64 = load.i64 %bp
+  %acc2: i64 = add.i64 %acc, %b
+  %i2: i64 = add.i64 %i, 1:i64
+  br loop(%i2, %acc2)
+done:
+  ret %acc
+}

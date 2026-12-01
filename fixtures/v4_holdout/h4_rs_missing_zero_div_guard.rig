@@ -1,0 +1,9 @@
+fn h4_rs_missing_zero_div_guard(%a: i64, %b: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %q: i64 = div.i64 %a, %b
+  %z: bool = eq.i64 %b, 0:i64
+  %r: i64 = select.i64 %z, 0:i64, %q
+  ret %r
+}

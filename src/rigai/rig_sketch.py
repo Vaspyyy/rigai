@@ -206,7 +206,7 @@ _BR_COND_RE = re.compile(
     r"^(\s*)br\s+(%[A-Za-z_][A-Za-z0-9_]*)\s*,\s*([A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?)\s*,\s*([A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?)\s*$"
 )
 _CMP_OPS = ("lt", "le", "gt", "ge", "eq", "ne", "ult", "ule", "ugt", "uge")
-_INT_BIN_OPS = ("add", "sub", "mul", "and", "or", "xor", "shl", "shr", "sar")
+_INT_BIN_OPS = ("add", "sub", "mul", "and", "or", "xor", "shl", "shr", "sar", "min", "max", "umin", "umax")
 _FLT_BIN_OPS = ("add", "sub", "mul", "div", "min", "max")
 
 
@@ -379,6 +379,10 @@ def extract_sketch_holes(
                 "and": ("or", "xor"),
                 "or": ("and", "xor"),
                 "xor": ("or", "and"),
+                "min": ("max", "umin"),
+                "max": ("min", "umax"),
+                "umin": ("umax", "min"),
+                "umax": ("umin", "max"),
             }
             for tok in lp_alts:
                 if tok in _INT_BIN_OPS and tok != op:

@@ -839,3 +839,34 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
 
 
 
+
+---
+
+## Phase 4 — Rai Nano 3 (`Rig-Wire`, `rigc` Wave 2 Core, `Solver-Bridged RLVR`, `RigTrace` RLEF & `Rig-Pointer` Probe)
+
+### Exp 300a — Milestone 0A: Strictly Sealed `eval_holdout_v4` (`176` Tasks) + `§8.1 RigMutant` Hardening (`2026-12-01`)
+* **Artifacts:** `src/rigai/tasks_v4_holdout{,_a,_b,_c}.py`, `fixtures/v4_holdout/` (`176` `.rig` fixtures), `src/rigai/eval_guard.py` (`FORBIDDEN_EVAL_NAMES_V4` + `h4_` prefix guard), `tests/test_eval_v4.py`, `results/phase4/exp300a_holdout_v4_rigmutant.json`.
+* **Composition (`176` unseen tasks = `160` code + `16` clarify, 10 strata):**
+  * `int_bit` (`24`), `cfg_loop` (`24`), `mem_ptr` (`24`), `float_simd` (`20`), `multi_std` (`16`), **NEW `num_quant` (`16`: FP32/quantized affine & nibble unpack, 2-pass norms, softmax/dot kernels — 100% disjoint from `riginfer_block.rig`)**, `repair_compile` (`12`), `repair_semantic` (`12`), `gpu_kernel` (`12`), `clarify` (`16`).
+* **Anti-leakage & Verification Gate:**
+  * `tests/test_eval_v4.py`: **100% disjoint** from `v2`, `eval_dev_v3`, `eval_holdout_v3`, `riginfer_block.rig`, and all `v5`/`v6` training corpora; **`160/160` reference passes + `16/16` clarify + `0 FP` + `160/160` unmodified stubs fail** on BOTH pinned `rigc @ f51bb95` and unified Wave 2 `rigc @ 7af3215` (`RIGC_VERSION=6`); **`160/160` lossless `Rig-Wire` round-trip**.
+* **`§8.1 RigMutant` Oracle Strength Audit (Post-Hardening of 11 Caught Gaps):**
+  * **`4,980` compiled mutants** tested in `12.58 s` → **`4,339` killed**, `559` equivalent, `58` non-equivalent, `24` unclassified → **`98.15%` true kill rate** (`155/160` pass `>=90%` gate; all 5 remaining flags have `neq=0`, purely commutative/guard symmetries such as `dot3(a,b)` / `lt` vs `le` at `0` for `abs`).
+* **Sealing Protocol:** Sealed immediately upon verification; zero model or prompt tuning against `eval_holdout_v4` prior to the Milestone 3 one-shot final evaluation.
+
+### Exp 300b — Milestone 0B: `§8.7 Rig-Pointer` Linear Falsification Probe (`2026-12-01`)
+* **Artifacts:** `scripts/probe_rig_pointer.py`, `results/phase4/exp300b_rig_pointer_probe.json`.
+* **Setup:** Frozen `Rai2-1.5B-v5.2` BF16 hidden states (`Qwen2.5-Coder-1.5B-Instruct` + chained `v5` & `v5.2` adapters, never trained on `Rig-Wire`), `830` non-eval `Rig-Wire` functions across `415` distinct template groups, strict causal token-boundary assertion (`offs[prev_idx][1] <= q.query_char_start`), comparing a tiny linear bilinear pointer head `(W_q, W_k)` (`r=128`, `393K` params, dominator- and type-masked) against a static `W_static` linear classifier over `v0..v63` (`98K` params) under **Split 1 (Strict Family-Disjoint Unseen Templates)** and **Split 2 (OOD Slot Extrapolation: train `max_slot <= 14` → eval `v15+`)**.
+
+| Probe (`Rai2-1.5B-v5.2` frozen hidden states) | Split 1 All (`3,285`) | **Split 1 Non-Triv (`2,869`)** | Split 1 `v15+` (`94`) | Split 2 All (`626`) | **Split 2 Non-Triv (`560`)** | **Split 2 OOD `v15+` (`94`)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Random legal slot (dom+type) | — | 26.2% | — | — | 20.9% | — |
+| Zero-shot `lm_head` (masked) | — | 35.7% | — | — | 26.8% | — |
+| Static `W_static` (unmasked) | 69.1% | 66.3% | 17.0% | 20.1% | 13.6% | **0.0%** |
+| Static `W_static` (eval dom+type masked) | 80.6% | 77.8% | 36.2% | 35.0% | 27.3% | **0.0%** |
+| Static `W_static` (train+eval dom+type masked) | 86.5% | 84.5% | 72.3% | 49.7% | 43.8% | **25.5%** |
+| `Rig-Pointer (W_q, W_k)` `r=128` (dom-only) | 89.4% | 88.2% | 70.2% | 69.2% | 65.9% | **63.8%** |
+| **`Rig-Pointer (W_q, W_k)` `r=128` (dom+type)** | **90.1%** | **88.7% (+4.2 pp)** | **78.7%** | 72.0% | 68.8% | **72.3% (+46.8 pp!)** |
+| **`Rig-Pointer (W_q, W_k)` `r=128` + rel-age (dom+type)** | **90.2%** | **88.7% (+4.2 pp)** | 71.3% | **74.8%** | **71.8% (+28.0 pp!)** | **74.5% (+49.0 pp!)** |
+
+* **Honest Verdict — GO (for Nano 3.2+):** Even on a *frozen* backbone never trained on `Rig-Wire`, a tiny `393K`-param bilinear pointer head beats the strongest train+eval dom+type-masked static head by **`+4.2 pp`** on strictly unseen template families and **`+49.0 pp`** on unseen OOD `v15+` SSA slots (`74.5%` vs `25.5%` chance; `0.0%` for eval-masked static). Because `Rig-Pointer` requires a custom pointer-head GGUF/runtime op outside stock `llama.cpp`, Rai Nano 3.0 ships on standard `llama.cpp` GGUF and unlocks `Rig-Pointer` as the headline architectural upgrade for **Nano 3.2+**.

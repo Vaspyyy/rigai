@@ -28,6 +28,7 @@ from rigai.tasks import build_milestone1_suite
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite
 from rigai.tasks_v3_dev import build_dev_v3_suite
 from rigai.tasks_v3_holdout import build_holdout_v3_suite
+from rigai.tasks_v4_holdout import build_holdout_v4_suite
 from rigai.workers import OpenAICompatWorker, ScriptedWorker
 
 
@@ -232,6 +233,10 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         tasks = build_holdout_v3_suite(
             rev, max_attempts=args.max_attempts, wall_clock_s=args.wall_clock_s
         )
+    elif args.suite == "holdout_v4":
+        tasks = build_holdout_v4_suite(
+            rev, max_attempts=args.max_attempts, wall_clock_s=args.wall_clock_s
+        )
     else:
         raise ValueError(f"Unknown suite: {args.suite}")
     if args.only:
@@ -282,7 +287,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     report = run_benchmark_suite(
         tasks,
         worker,
-        config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg),
+        config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg, enable_rig_trace=bool(args.rig_trace)),
         label=label,
     )
     rendered = json.dumps(report, indent=2)
@@ -337,15 +342,15 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--temperature", type=float, default=0.0)
     p_run.add_argument("--max-tokens", type=int, default=512)
     p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
-    p_run.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact"), default="v1")
-    p_run.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact"), default="")
+    p_run.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v1")
+    p_run.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
     p_run.add_argument("--parallel-k", type=int, default=1)
     p_run.add_argument("--adaptive-k", action="store_true")
     p_run.add_argument("--sample-temp", type=float, default=0.4)
     p_run.set_defaults(func=_cmd_run_chunk)
 
-    p_bench = sub.add_parser("bench", help="Run a Rig benchmark suite (milestone1 | dev | holdout | dev_v3 | holdout_v3)")
-    p_bench.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3"), default="dev")
+    p_bench = sub.add_parser("bench", help="Run a Rig benchmark suite (milestone1 | dev | holdout | dev_v3 | holdout_v3 | holdout_v4)")
+    p_bench.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3", "holdout_v4"), default="dev")
     p_bench.add_argument("--base-url", default="http://127.0.0.1:8080")
     p_bench.add_argument("--model", required=True)
     p_bench.add_argument("--api-key", default="local")
@@ -356,8 +361,8 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--temperature", type=float, default=0.0)
     p_bench.add_argument("--max-tokens", type=int, default=512)
     p_bench.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
-    p_bench.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact"), default="v1")
-    p_bench.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact"), default="")
+    p_bench.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v1")
+    p_bench.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
     p_bench.add_argument("--parallel-k", type=int, default=1)
     p_bench.add_argument("--adaptive-k", action="store_true")
     p_bench.add_argument("--sample-temp", type=float, default=0.4)
@@ -372,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--rig-solver-no-semantic", action="store_true")
     p_bench.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
     p_bench.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
+    p_bench.add_argument("--rig-trace", action="store_true", help="Enable §8.6a RigTrace concrete SSA value traces on Attempt-2 repair")
     p_bench.set_defaults(func=_cmd_bench)
 
     p_cap = sub.add_parser("capacity", help="Report live VRAM/RAM fleet plan and concurrent slot limits for orchestrators")

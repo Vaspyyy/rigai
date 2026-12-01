@@ -265,6 +265,8 @@ def main() -> int:
     ap.add_argument("--mode", choices=("full-muon", "full-adamw", "lora-bf16", "qlora-4bit"), default="full-muon")
     ap.add_argument("--lora-r", type=int, default=32)
     ap.add_argument("--lora-alpha", type=int, default=64)
+    ap.add_argument("--modules-to-save", default="", help="Comma-separated modules_to_save for LoRA (e.g. embed_tokens,lm_head for Track B wire-vocab)")
+    ap.add_argument("--embed-lr", type=float, default=0.0, help="Optional separate LR for modules_to_save (embed_tokens/lm_head); 0 uses --lr")
     ap.add_argument("--init-adapter", default="", help="Optional existing LoRA adapter dir to merge into base before training")
     ap.add_argument("--epochs", type=float, default=1.5)
     ap.add_argument("--max-steps", type=int, default=0)
@@ -282,6 +284,7 @@ def main() -> int:
     ap.add_argument("--quants", default="Q4_K_M")
     ap.add_argument("--quantize-bin", default="llama-quantize")
     ap.add_argument("--prune-vocab", type=int, default=0, help="If >0, also prune vocab via COMPACT and export pruned GGUF")
+    ap.add_argument("--force-pre-tokenizer", default="", help="Optional --force-pre-tokenizer passed to convert_to_gguf.py (e.g. qwen2 for pre-pruned wire-vocab bases)")
     ap.add_argument("--skip-export", action="store_true")
     ap.add_argument("--keep-f16", action="store_true", help="Keep f16 gguf after quantizing")
     args = ap.parse_args()
@@ -366,6 +369,13 @@ def main() -> int:
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
         if args.mode == "lora-bf16":
+            mts = [m.strip() for m in args.modules_to_save.split(",") if m.strip()]
+            tied = bool(getattr(model.config, "tie_word_embeddings", False))
+            if tied and "embed_tokens" in mts and "lm_head" in mts:
+                # On tied-embedding models (e.g. Qwen2.5-1.5B), keep lm_head tied cleanly to embed_tokens
+                # by saving embed_tokens and re-tying lm_head after merge_and_unload!
+                mts = [m for m in mts if m != "lm_head"]
+                print("[lora-bf16] Model has tie_word_embeddings=True: using modules_to_save=['embed_tokens'] and re-tying lm_head after merge", flush=True)
             lora_cfg = LoraConfig(
                 r=args.lora_r,
                 lora_alpha=args.lora_alpha,
@@ -373,15 +383,40 @@ def main() -> int:
                 bias="none",
                 task_type="CAUSAL_LM",
                 target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+                modules_to_save=mts or None,
             )
             model = get_peft_model(model, lora_cfg)
+            if tied and "embed_tokens" in mts:
+                # Tie lm_head weight directly to the trainable modules_to_save embed_tokens weight during forward/backward!
+                emb_w = model.base_model.model.model.embed_tokens.modules_to_save["default"].weight
+                model.base_model.model.lm_head.weight = emb_w
             model.print_trainable_parameters()
-            opt = torch.optim.AdamW(
-                [p for p in model.parameters() if p.requires_grad],
-                lr=args.lr,
-                weight_decay=args.weight_decay,
-                fused=True,
-            )
+            if mts and args.embed_lr > 0:
+                emb_params = []
+                lora_params = []
+                for n, p in model.named_parameters():
+                    if not p.requires_grad:
+                        continue
+                    if "modules_to_save" in n or "embed_tokens" in n or "lm_head" in n:
+                        emb_params.append(p)
+                    else:
+                        lora_params.append(p)
+                print(f"[lora-bf16] Param groups: lora={len(lora_params)} (lr={args.lr}) | embed={len(emb_params)} (lr={args.embed_lr})", flush=True)
+                opt = torch.optim.AdamW(
+                    [
+                        {"params": lora_params, "lr": args.lr, "base_lr": args.lr},
+                        {"params": emb_params, "lr": args.embed_lr, "base_lr": args.embed_lr},
+                    ],
+                    weight_decay=args.weight_decay,
+                    fused=True,
+                )
+            else:
+                opt = torch.optim.AdamW(
+                    [p for p in model.parameters() if p.requires_grad],
+                    lr=args.lr,
+                    weight_decay=args.weight_decay,
+                    fused=True,
+                )
         elif args.mode == "full-muon":
             muon_p, adam_p = [], []
             for name, p in model.named_parameters():
@@ -514,7 +549,11 @@ def main() -> int:
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
+        tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
         merged = model.merge_and_unload()
+        if tied_merge:
+            merged.lm_head.weight = merged.model.embed_tokens.weight
+            merged.tie_weights()
         merged.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
         del merged
@@ -553,7 +592,14 @@ def main() -> int:
                 force_pre_tokenizer="qwen2",
             )
         else:
-            ggufs = export_gguf(merged_dir, out_dir / "gguf", args.slug, quants, quantize_bin=args.quantize_bin)
+            ggufs = export_gguf(
+                merged_dir,
+                out_dir / "gguf",
+                args.slug,
+                quants,
+                quantize_bin=args.quantize_bin,
+                force_pre_tokenizer=(args.force_pre_tokenizer or None),
+            )
         if not args.keep_f16 and "f16" in ggufs and Path(ggufs["f16"]).is_file():
             Path(ggufs["f16"]).unlink()
             del ggufs["f16"]

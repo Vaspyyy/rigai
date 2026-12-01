@@ -1,0 +1,16 @@
+fn h4_nbr_inc5(%v: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %r: i64 = add.i64 %v, 5:i64
+  ret %r
+}
+
+fn h4_rc_effect_leaf_call(%x: i64) -> i64
+  effects [pure, no_alloc, leaf]
+{
+entry:
+  %t: i64 = call h4_nbr_inc5(%x)
+  %r: i64 = mul.i64 %t, 2:i64
+  ret %r
+}

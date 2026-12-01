@@ -1,0 +1,9 @@
+fn h4_rc_undef_var(%x: i64, %lo: i64, %hi: i64) -> bool
+  effects [pure, leaf]
+{
+entry:
+  %c1: bool = ge.i64 %x, %low
+  %c2: bool = le.i64 %x, %hi
+  %r: bool = and.bool %c1, %c2
+  ret %r
+}

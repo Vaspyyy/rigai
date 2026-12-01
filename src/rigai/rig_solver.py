@@ -1153,8 +1153,23 @@ _ARITH_BIT_FLIPS: dict[str, tuple[str, ...]] = {
     "and": ("or", "xor"),
     "or": ("and", "xor"),
     "xor": ("or", "and"),
-    "min": ("max",),
-    "max": ("min",),
+    "min": ("max", "umin"),
+    "max": ("min", "umax"),
+    "umin": ("umax", "min"),
+    "umax": ("umin", "max"),
+    "clamp": ("uclamp",),
+    "uclamp": ("clamp",),
+}
+
+_ELEM_PTR_SWAPS: dict[str, tuple[str, ...]] = {
+    "elem_ptr.i32": ("elem_ptr.i64", "elem_ptr.f32"),
+    "elem_ptr.i64": ("elem_ptr.i32", "elem_ptr.f64"),
+    "elem_ptr.f32": ("elem_ptr.f64", "elem_ptr.i32"),
+    "elem_ptr.f64": ("elem_ptr.f32", "elem_ptr.i64"),
+    "elem_ptr.f32x4": ("elem_ptr.f32x8", "elem_ptr.f32"),
+    "elem_ptr.f32x8": ("elem_ptr.f32x4", "elem_ptr.f32"),
+    "elem_ptr.i32x4": ("elem_ptr.i32x8", "elem_ptr.i32"),
+    "elem_ptr.i32x8": ("elem_ptr.i32x4", "elem_ptr.i32"),
 }
 
 _CAST_FLIPS: dict[str, str] = {
@@ -1468,11 +1483,14 @@ def generate_semantic_mutations(
             nl[idx] = f"{indent}{lhs}: {ty} = {alt} {args_str}"
             _emit(f"cast_flip:{op_full}->{alt}@L{idx+1}", nl, (idx + 1,), 12)
 
-        # D4. Arithmetic / shift / bitwise / float min-max flips
+        # D4. Arithmetic / shift / bitwise / Wave 2 min-max-clamp flips
         if base in _ARITH_BIT_FLIPS and sep:
             for k_alt, alt in enumerate(_ARITH_BIT_FLIPS[base]):
-                # `min`/`max` only exist on float/simd in f51bb95
-                if alt in ("min", "max") and suf not in ("f32", "f64", "f32x4", "f32x8"):
+                if alt in ("min", "max") and suf not in ("i64", "i32", "f32", "f64", "f32x4", "f32x8"):
+                    continue
+                if alt in ("umin", "umax", "uclamp") and suf not in ("i64", "i32"):
+                    continue
+                if alt == "clamp" and suf not in ("i64", "i32", "f32", "f64"):
                     continue
                 # `udiv`/`urem` only exist on i64/i32
                 if alt in ("udiv", "urem", "div", "rem", "shr", "sar", "shl") and suf not in ("i64", "i32"):
@@ -1485,6 +1503,17 @@ def generate_semantic_mutations(
                 nl = list(lines)
                 nl[idx] = f"{indent}{lhs}: {ty} = {alt}.{suf} {args_str}"
                 _emit(f"op_flip:{base}->{alt}@L{idx+1}", nl, (idx + 1,), prio)
+
+        # D4b. Wave 2 `elem_ptr.*` element-stride swaps & `clamp`/`uclamp` bound swaps
+        if op_full in _ELEM_PTR_SWAPS:
+            for k_alt, alt in enumerate(_ELEM_PTR_SWAPS[op_full]):
+                nl = list(lines)
+                nl[idx] = f"{indent}{lhs}: {ty} = {alt} {args_str}"
+                _emit(f"elem_ptr_flip:{op_full}->{alt}@L{idx+1}", nl, (idx + 1,), 14 + k_alt * 3)
+        if base in ("clamp", "uclamp") and len(args) == 3 and args[1] != args[2]:
+            nl = list(lines)
+            nl[idx] = f"{indent}{lhs}: {ty} = {op_full} {args[0]}, {args[2]}, {args[1]}"
+            _emit(f"clamp_swap_bounds:{op_full}@L{idx+1}", nl, (idx + 1,), 13)
 
         # D5. Non-commutative binary operand swaps (`sub`, `shl`, `shr`, `sar`, `div`, `rem`, compares)
         if base in _NON_COMMUTATIVE_BINOPS and len(args) == 2 and args[0] != args[1]:

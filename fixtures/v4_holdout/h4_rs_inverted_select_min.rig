@@ -1,0 +1,8 @@
+fn h4_rs_inverted_select_min(%a: i64, %b: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %lt: bool = lt.i64 %a, %b
+  %r: i64 = select.i64 %lt, %b, %a
+  ret %r
+}

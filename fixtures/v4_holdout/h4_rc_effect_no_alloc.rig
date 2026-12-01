@@ -1,0 +1,12 @@
+fn h4_rc_effect_no_alloc(%a: i64, %b: i64) -> i64
+  effects [pure, no_alloc, leaf]
+{
+entry:
+  %tmp: ptr = alloca 8:i64
+  %s: i64 = add.i64 %a, %b
+  store.i64 %tmp, %s
+  %s2: i64 = load.i64 %tmp
+  %d: i64 = sub.i64 %a, %b
+  %r: i64 = mul.i64 %s2, %d
+  ret %r
+}

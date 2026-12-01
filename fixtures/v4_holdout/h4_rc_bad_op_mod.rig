@@ -1,0 +1,12 @@
+fn h4_rc_bad_op_mod(%x: i64, %d: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %z: bool = eq.i64 %d, 0:i64
+  br %z, ret0, calc
+ret0:
+  ret 0:i64
+calc:
+  %r: i64 = mod.i64 %x, %d
+  ret %r
+}

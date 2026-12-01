@@ -1,0 +1,12 @@
+fn h4_rc_missing_ret(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %gt0: bool = gt.i64 %x, 0:i64
+  br %gt0, pos, neg
+pos:
+  %p: i64 = mul.i64 %x, 3:i64
+neg:
+  %n: i64 = sub.i64 0:i64, %x
+  ret %n
+}
