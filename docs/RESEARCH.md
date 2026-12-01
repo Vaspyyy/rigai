@@ -561,7 +561,7 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
    * **`19/36` (`53%`) failed compilation on pinned `rigc @ f51bb95`** — exact target of **Co-Evolution Wave 1 `rigc @ 562dc91` rich diagnostics (`got_type` + `Hint:`)** + **Phase 3C/D (`Rig-Wire` + `rigc` Wave 2 ISA primitives)**.
 4. **Approved Phase 3 Execution Order (Fresh Thread):**
    * **A.** `RigSolver` (2-stage counterexample-first deterministic SSA repair engine on 8 physical 5800X cores + empirical wall-clock budget + minimal-diff RLEF/EGCA teacher loop) — **DONE & VALIDATED (`exp200a`–`exp202b`, see below!)**
-   * **B.** `Puny v0 + RigBuild + Toolforge` (`prism v0.10.0`, `glint v0.12.1`, `seek v0.5.3`, `splice v0.2.1`, `recap v0.4.4`, `crux v0.8.0`, `pack v0.1.1`) driving our first real multi-function `RigInfer` module (`System A vs B` Frontier-token compression benchmark)
+   * **B.** `Puny v0 + RigBuild + Toolforge` (`prism v0.10.0`, `glint v0.12.1`, `seek v0.5.3`, `splice v0.2.1`, `recap v0.4.4`, `crux v0.8.0`, `pack v0.1.1`) driving our first real multi-function `RigInfer` module (`System A vs B` Frontier-token compression benchmark) — **DONE & VALIDATED (`exp203a`–`exp203e`, see below!)**
    * **C+D.** `Rig-Wire` (3-token/op neural IR) + `rigc` Co-Evolution Wave 2 (`min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64`)
 
 ---
@@ -600,6 +600,34 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
   1. **Simultaneous Accuracy AND Speed Win Across Every Tier:** `1.5B` jumped **`+13–14` tasks (`66.7% → 76.4%`)** AND `+5.7%` `verified/s`; `7B` jumped **`+7` tasks (`81.9% → 86.8%`, beating Phase 2 `14B` `122/144`!)** AND **`+35.0%` `verified/s`** (`0.700 → 0.945`, `-20%` median latency, spending only `1.01 s` total in `RigSolver` across 160 tasks!); and the **3-Stage Hybrid Cascade** hit a new all-time record of **`128/144 (88.9%, 0 FP)`** at **`1.3872 verified/s`** (`-24.5%` 7B escalations: `49 → 37`).
   2. **2-Stage Counterexample Filtering Works As Designed:** Stage 1 rejected **`88.2%–90.6%`** of invalid mutations cheaply on single counterexamples before Stage 2 full multi-case verification, with zero overfitting.
   3. **Minimal-Diff RLEF/EGCA Self-Teaching Harvester (`export_rlef_egca_records`):** Every rescued task emits exact `(original_body, counterexample/diagnostic, guilty_lines, minimal_patch_diff, verified_body)` with `eval_guard` automatically blocking any dev/holdout leakage when exporting training sets.
+
+### Exp 203 — Phase 3B: `Puny v0 + RigBuild + RigVault + Toolforge` on Real 9-Function `RigInfer` Module (`System A vs B vs C`, `2026-12-01`)
+* **Target Module (`fixtures/riginfer/riginfer_block.rig`, `src/rigai/riginfer_suite.py`):** First real 9-function quantized transformer micro-engine in pure Rig forming a **3-level static call-graph DAG** (`0%` overlap with `FORBIDDEN_EVAL_NAMES_V3`):
+  * **Layer 0 (6 leaf ops):** `riginfer_dequant_q8_vec` (Q8_0 signed int8→f32), `riginfer_vec_dot_f32` (FP32 FMA dot), `riginfer_rms_inv_scale`, `riginfer_rope_apply_pair` (in-place RoPE), `riginfer_relu2_gate_f32` (ReLU² gated FFN), `riginfer_k_residual_add_f32` (SPIR-V GPU `kernel fn`).
+  * **Layer 1 (2 composed ops):** `riginfer_rmsnorm_f32` → `riginfer_rms_inv_scale`; `riginfer_q8_gemv_row` → `riginfer_dequant_q8_vec` + `riginfer_vec_dot_f32`.
+  * **Layer 2 (1 matrix op):** `riginfer_q8_gemv_mat` → `riginfer_q8_gemv_row`.
+  * **Independent Verification:** 9 exact FP32 numerical unit oracles + **Frontier-owned End-to-End Composed Outer Acceptance Oracle** (`RMSNorm → RoPE → Q8_0 GEMV gate/up → ReLU² Gate → GPU Residual Add`, `max_abs_err = 4.29e-6`) + **5800X Hardware Timing Oracle (`rigc --profile-json`, 20,000 composed steps)**.
+* **Infrastructure Built (`src/rigai/rig_build.py`, `src/rigai/puny.py`, `68/68` tests green):**
+  * **`RigBuildCache`:** Merkle content-addressed incremental build manifest keyed on `(compiler_rev, fn_header, scope, contract, check_name, upstream_merkle_hashes)`.
+  * **`RigVault`:** Oracle-reverified canonical function registry strictly gated by `eval_guard`.
+  * **`ToolforgeBridge`:** Native `.rig` integration with `glint -A`, `seek -d`, `crux rigc`, `recap`.
+  * **`PunyOrchestrator` (`Puny v0`):** Compiles a concise `584`-token Frontier outer spec into topological `WorkOrder`s, routes through `RigBuild → RigVault → 1.5B-RLVR → RigSolver(50ms) → 7B-v5.2` (plus fixed `CascadedWorker` Attempt-3 strong self-repair!), and logs Puny DAG trajectories (`data/puny_trajectories_riginfer.jsonl`).
+
+#### Measured `System A vs System B vs System C` on RTX 3070 + 5800X (`exp203e`, exact BPE tokens via `llama-tokenize`, `pulse load == quiet`)
+
+| System | Pipeline | Local Verified | Frontier Out Tokens | **Compression vs A** | Local Wall Time | Outer E2E Oracle | 5800X `rigc --profile-json` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **System A (Control)** | `Frontier → Rig` directly *(0-retry lower bound)* | 0/9 | `2,442 tok` *(3,901 total)* | `1.00×` | — | **PASS (`4.29e-6`)** | `0.94–0.99 µs/step`, `IPC 2.59–2.63` |
+| **System B (Direct Nano)** | `Frontier writes 9 WorkOrders → Nano 2 + RigSolver` | `4/9` *(6/9 in 203b/c)* | `3,303–3,888 tok` | **`0.63×–0.74×`** *(loses to A!)* | `19.0–19.2 s` | **PASS** | — |
+| **System C-Cold (`Puny v0`)** | `584-tok Frontier spec → Puny v0 + RigBuild + Toolforge → Nano 2 + RigSolver` | **`5/9` autonomous** | **`1,855 tok`** (`584` spec + `1,271` esc) | **`1.32×` (`-24.0%`!)** | **`15.3 s`** | **PASS (`4.29e-6`)** | **`0.967 µs/step` (`1.03M steps/s`, `IPC = 2.661`)** |
+| **System C-Partial (1-leaf edit)** | `1-line Frontier edit → RigBuild Merkle DAG (6/9 cache, 3/9 rebuilt)` | `6/9` cache + `1/3` local | **`577 tok`** | **`4.23×` (`-76.4%`!)** | **`5.4 s`** | **PASS** | — |
+| **System C-Warm (no-op)** | `RigBuild manifest (9/9 cache hits, 0 GPU tokens)` | **`9/9` cached** | **`0 tok`** | **`∞` (`-100%`)** | **`31.1 ms`** | **PASS** | — |
+
+* **Key Empirical Findings:**
+  1. **Amdahl's Law of Local Delegation Confirmed Live:** System B (`Frontier → Nano` directly) lost to System A (`0.63×–0.74×`) because writing 9 verbose individual work orders cost `2,332` Frontier tokens up front. System C (`Puny v0`) compressed the Frontier spec to **`584` tokens (`4.18×` ceiling)** and beat System A immediately (**`1.32×` cold**, **`4.23×` on a 1-leaf edit**, **`31 ms` / `0` tokens warm**) even with `Rai Nano 2` completely zero-shot on unseen transformer kernels (`5/9` autonomous).
+  2. **Prompt Distribution Sensitivity (`exp203c` vs `exp203e`):** Removing non-training `"Module goal:"` boilerplate and unrelated Layer-0 sibling neighbors lifted System C's local verification from `4/9 → 5/9` (`2,121 → 1,855` Frontier tokens, `1.15× → 1.32×`).
+  3. **Real Hardware Throughput:** The locally assembled 9-function Rig transformer forward step ran natively on the 5800X at **`0.967 µs/step` (`1.034M steps/s`, `IPC = 2.661`)** with `max_abs_err = 4.29e-6` against Python FP32.
+
 
 
 

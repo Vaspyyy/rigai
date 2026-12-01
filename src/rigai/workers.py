@@ -443,10 +443,12 @@ class CascadedWorker:
                 return self.strong.propose(context)
             return cand
         # Attempt 2+:
-        # If Attempt 1 was pre-routed straight to `strong`, stay on `strong` WITH compacted feedback!
+        # If Attempt 1 was pre-routed straight to `strong`, or `strong` already ran on an earlier
+        # attempt, stay on `strong` WITH compacted diagnostic/oracle feedback for self-repair!
         if wo_key in self._pre_routed:
             return self.strong.propose(context)
-        # Otherwise Attempt 1 ran on `fast` and failed -> escalate to `strong`.
+        # First escalation from `fast` -> `strong`: mark as escalated so Attempt 3+ sends feedback!
+        self._pre_routed.add(wo_key)
         self.escalated_orders += 1
         if self.clean_escalate and wo_key in self._orig_contexts:
             return self.strong.propose(self._orig_contexts[wo_key])
