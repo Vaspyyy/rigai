@@ -212,6 +212,9 @@ def format_compact_repair_tail(fb: RepairFeedback) -> str:
             f"expected={_compact_val(fb.expected)} | actual={_compact_val(fb.actual)}"
         )
 
+    if fb.runtime_trace:
+        lines.append(fb.runtime_trace)
+
     if fb.failed_body:
         lines.append("Previous attempt body:\n```rig\n" + fb.failed_body.strip("\n") + "\n```")
 

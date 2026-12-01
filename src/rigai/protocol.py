@@ -74,6 +74,7 @@ class RepairFeedback:
     actual: Any = None
     failed_body: str | None = None
     error_slice: str | None = None
+    runtime_trace: str | None = None
 
 
 @dataclass(frozen=True)

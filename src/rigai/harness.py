@@ -29,6 +29,7 @@ from rigai.protocol import (
 )
 from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line
 from rigai.rig_sketch import run_rig_sketch
+from rigai.rig_trace import capture_concrete_trace
 from rigai.rig_solver import (
     RigSolverConfig,
     RigSolverOutcome,
@@ -53,6 +54,7 @@ class HarnessConfig:
     rigc_bin: Path | None = None
     verify_compiler_revision: bool = True
     rig_solver: RigSolverConfig | None = None
+    enable_rig_trace: bool = False
 
 
 def run_work_order(
@@ -600,6 +602,26 @@ def run_work_order(
                 if oracle_res.failure_kind == "runtime_error"
                 else "oracle_mismatch"
             )
+            rt_trace: str | None = None
+            if cfg.enable_rig_trace:
+                p_args = None
+                if isinstance(oracle_res.failing_input, dict) and isinstance(
+                    oracle_res.failing_input.get("args"), (list, tuple)
+                ):
+                    p_args = list(oracle_res.failing_input["args"])
+                elif fb_kind == "runtime_error" and all(
+                    t in ("i64", "i32", "f32", "f64", "bool") for t in target_fn.params
+                ):
+                    p_args = [
+                        6 if t in ("i64", "i32") else (1.5 if t in ("f32", "f64") else True)
+                        for t in target_fn.params
+                    ]
+                if p_args is not None:
+                    tr = capture_concrete_trace(
+                        target_fn.header, norm_body, p_args, expected=oracle_res.expected
+                    )
+                    if tr.ok and tr.trace_text:
+                        rt_trace = tr.trace_text
             feedback = RepairFeedback(
                 kind=fb_kind,
                 summary=oracle_res.summary,
@@ -607,6 +629,7 @@ def run_work_order(
                 expected=oracle_res.expected,
                 actual=oracle_res.actual,
                 failed_body=norm_body,
+                runtime_trace=rt_trace,
             )
             attempts.append(
                 AttemptRecord(

@@ -358,11 +358,15 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 * **Falsification test (<1 hr):** Pair scalar `riginfer_vec_dot_f32` and `riginfer_relu2_gate_f32` (`fixtures/riginfer/riginfer_block.rig`) with AVX2 `f32x8` twins in one Rig binary; confirm `<10 ms` 10,000-input differential verification + `>3×` measured `--profile-json` 5800X speedup.
 
 #### 8.6a `RigTrace`: Concrete Runtime Value-Trace Repair *(Fast-Tracked into Tier 1)*
-* **Status:** `approved (Tier 1 fast-track; lockstep §8.6b ObsEq-SMC queued in Tier 2)`
-* **Systems combined:** `rigc` / embedded concrete SSA evaluator × `src/rigai/repair_slice.py` × Attempt-2 repair & RLEF.
-* **Idea:** Small models fail disproportionately on `cfg_loop` (`11/24` on `7B` holdout) and `int_bit` (`15/24`) because transformers struggle to mentally simulate multi-step integer arithmetic and loop state. When Attempt 1 fails on counterexample $x^*$, append not just the static backward SSA slice (`repair_slice.py`), but a compact **concrete runtime value table** (`%reg` values + loop iter 0, 1, last on $x^*$, `~40–60` tokens) strictly at the prompt tail—preserving 100% of Attempt 1's KV prefix cache (`--cache-reuse 64`)—and include concrete traces in Stage-2 RLEF corpora.
-* **Hardware / physics math:** `<0.1 ms` trace capture on 5800X + `~50` tail prefill tokens at `>10,000 tok/s` = **`<5 ms` TTFT overhead**, `0` KV prefix invalidation.
-* **Falsification test (<1 hr):** Run a controlled A/B test adding concrete per-line runtime values on the failing counterexample to `format_compact_repair_tail` across `Rai2-7B-v5.2`'s `eval_dev_v3` Attempt-1 semantic misses; verify Attempt-2 rescue lift zero-shot before committing to RLEF corpus generation.
+* **Status:** `implemented & A/B evaluated (exp208; +1 zero-shot win on 7B with 0 regressions; opt-in via HarnessConfig.enable_rig_trace & ready for Nano 3 RLEF trace logging)`
+* **Implementation:** [src/rigai/rig_trace.py](src/rigai/rig_trace.py), tail formatting in [src/rigai/repair_slice.py](src/rigai/repair_slice.py), opt-in harness hook (`HarnessConfig.enable_rig_trace`) in [src/rigai/harness.py](src/rigai/harness.py), [scripts/eval_rigtrace_ab.py](scripts/eval_rigtrace_ab.py), [tests/test_rig_trace.py](tests/test_rig_trace.py).
+* **Controlled Zero-Shot A/B Results (`exp208_rigtrace_ab.json`, `eval_dev_v3` scalar Attempt-1 semantic/runtime misses across `int_bit`, `cfg_loop`, `float_simd`, `repair_semantic`, `RigSolver` OFF):**
+  * **`Rai2-7B-v5.2 Q4_K_M` (`11` traced Attempt-1 semantic misses):**
+    * Control A (standard tail): `0/11 (0.0%)` rescued.
+    * Treatment B (`+ RigTrace` concrete value table): **`1/11 (9.1%, +1 net win on `d3_rotr32`, `0` regressions)`**, mean trace capture **`0.328 ms`**, `+121.1` tail tokens, **100% KV prefix preserved** (`cache B >= cache A` on every task).
+  * **`Rai2-1.5B-v5.2 IQ4_XS` (`21` traced Attempt-1 semantic misses):**
+    * Control A: `1/21 (4.8%)` vs Treatment B: `1/21 (4.8%)` (`+0` net, `0` regressions, `0.232 ms` capture, `+95.2` tail tokens).
+* **Verdict:** Strictly non-negative zero-shot (`+1` on 7B, `0` regressions across 32 misses, sub-millisecond capture, zero KV prefix invalidation), while confirming that models **untrained** on concrete execution traces only partially exploit them zero-shot (`9.1%` vs `0.0%`). Kept opt-in (`enable_rig_trace=False` default) for zero-overhead baselines and ready as the concrete-trace logger for **Nano 3 Stage-2 RLEF training**, where trace-conditioned multi-turn repair will be trained in-distribution.
 
 ---
 
