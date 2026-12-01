@@ -28,6 +28,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-model", required=True)
     ap.add_argument("--adapter-dir", required=True)
+    ap.add_argument("--extra-adapters", nargs="*", default=[], help="Optional subsequent LoRA adapters to merge in order (e.g. Stage-2 RLEF, Stage-3 RLVR)")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--prune-vocab", type=int, default=32768)
@@ -48,6 +49,10 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=False)
     base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
     merged = PeftModel.from_pretrained(base, args.adapter_dir).merge_and_unload()
+    for extra_ad in args.extra_adapters:
+        if extra_ad:
+            print(f"[merge] Chaining adapter {extra_ad} ...", flush=True)
+            merged = PeftModel.from_pretrained(merged, extra_ad).merge_and_unload()
     merged.save_pretrained(merged_dir, safe_serialization=True)
     tok.save_pretrained(merged_dir)
     del merged, base
