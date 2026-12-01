@@ -139,6 +139,8 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp119c_rai2_1.5b_v52_rlvr_iq4xs_ngram` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR IQ4_XS + Rig static n-gram cache (v32k_v5_aligned)` | 2556 MiB, 8192 MiB | 92/144 | 96/144 | 16/16 (1) | **1.377** | 603.4 | 28.6 ms | 345 ms | **measured** |
 | `exp119d_vclar_1.5b_rlvr_7b_v52_ngram` | `dev_v3` | `Phase2 Champion Cascade (+Rig n-gram cache): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6660 MiB, 8192 MiB | 95/144 | 123/144 | 16/16 (0) | **1.184** | 433.4 | 31.6 ms | 374 ms | **measured** |
 | `exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR IQ4_XS (draft-max=8 + Rig n-gram cache)` | 2849 MiB, 8192 MiB | 92/144 | 95/144 | 16/16 (1) | **1.293** | 467.1 | 25.9 ms | 370 ms | **measured** |
+| `exp120_rai2_14b_v52_iq3_xs` | `dev_v3` | `Rai2-14B-v5.2 (COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, Stage-2 RLEF+v5_hard, q8_0 KV, ctx=2048, ngram-cache)` | 7758 MiB, 8192 MiB | 118/144 | 120/144 | 16/16 (3) | **0.452** | 133.0 | 166.7 ms | 1337 ms | **measured** |
+| `exp120b_rai2_14b_wise50_iq3_xs` | `dev_v3` | `Rai2-14B-WiSE50 (0.50*v5 + 0.50*v5.2, COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, q8_0 KV, ctx=3072, ngram-cache)` | 7632 MiB, 8192 MiB | 115/144 | 120/144 | 16/16 (1) | **0.478** | 140.3 | 165.0 ms | 1311 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1212,4 +1214,20 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/dev_v3/exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8.json`
 - **Analysis:** compile_errs=42, oracle_errs=55, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp120_rai2_14b_v52_iq3_xs` — Rai2-14B-v5.2 (COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, Stage-2 RLEF+v5_hard, q8_0 KV, ctx=2048, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T16:49:23Z` | **Commit:** `5ad6624` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.5 of 16 cores, gpu draws 12 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-2 Corpus v5.2 (val 0.1363 -> 0.0145) pushed 0.5B/1.5B/7B by +10 to +11 tasks each; resuming Rai2-14B-v5 (122/144) on v5.2 targets 130-136/144 (90-94%!) inside 8 GB VRAM!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_v52/gguf/rai2-14b-v52-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 2048, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp120_rai2_14b_v52_iq3_xs.json`
+- **Analysis:** compile_errs=13, oracle_errs=23, scope_errs=8, runtime_errs=0.
+- **Next lead:** 
+
+### `exp120b_rai2_14b_wise50_iq3_xs` — Rai2-14B-WiSE50 (0.50*v5 + 0.50*v5.2, COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, q8_0 KV, ctx=3072, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:05:34Z` | **Commit:** `5ad6624` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.4 of 16 cores, gpu draws 11 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Exact linear weight-space WiSE-FT (0.50*14B-v5 + 0.50*14B-v5.2, 131/144=91.0% union on same LoRA trajectory) restores 0 FP & 24/24 repair while keeping +9 hard loop/array gains -> targeting 128-131/144 (89-91%!) inside 8 GB VRAM!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_wise50/gguf/rai2-14b-wise50-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp120b_rai2_14b_wise50_iq3_xs.json`
+- **Analysis:** compile_errs=24, oracle_errs=23, scope_errs=4, runtime_errs=0.
 - **Next lead:** 

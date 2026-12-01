@@ -31,7 +31,9 @@ def main() -> int:
     ap.add_argument("--prune-vocab", type=int, default=32768)
     ap.add_argument("--prune-corpus", default="data/rig_sft_v4_complete.jsonl")
     ap.add_argument("--quants", default="Q4_K_M")
+    ap.add_argument("--imatrix", default="", help="Optional precomputed imatrix.dat for IQ3_XS/IQ4_XS quantization")
     ap.add_argument("--quantize-bin", default="llama-quantize")
+    ap.add_argument("--keep-hf", action="store_true", help="Keep intermediate merged_hf / pruned HF directories")
     args = ap.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -80,16 +82,36 @@ def main() -> int:
         slug = f"{args.slug}-v{args.prune_vocab // 1024}k"
         force_pre = "qwen2"
 
-    sys.path.insert(0, str(ROOT))
-    from scripts.train_sft_fast import export_gguf
     quants = [q.strip() for q in args.quants.split(",") if q.strip()]
-    ggufs = export_gguf(
-        src_for_gguf, out_dir / "gguf", slug, quants,
-        quantize_bin=args.quantize_bin, force_pre_tokenizer=force_pre,
-    )
-    if "f16" in ggufs and Path(ggufs["f16"]).is_file():
-        Path(ggufs["f16"]).unlink()
-        del ggufs["f16"]
+    gguf_dir = out_dir / "gguf"
+    gguf_dir.mkdir(parents=True, exist_ok=True)
+    f16_path = gguf_dir / f"{slug}-f16.gguf"
+    conv_cmd = [sys.executable, str(ROOT / "scripts" / "convert_to_gguf.py")]
+    if force_pre:
+        conv_cmd.extend(["--force-pre-tokenizer", force_pre])
+    conv_cmd.extend([str(src_for_gguf), "--outfile", str(f16_path), "--outtype", "f16"])
+    subprocess.run(conv_cmd, check=True)
+
+    if not args.keep_hf:
+        import shutil
+        if merged_dir.is_dir():
+            shutil.rmtree(merged_dir)
+        if args.prune_vocab > 0 and (out_dir / f"pruned_v{args.prune_vocab}_hf").is_dir():
+            shutil.rmtree(out_dir / f"pruned_v{args.prune_vocab}_hf")
+
+    ggufs: dict[str, str] = {}
+    for q in quants:
+        qp = gguf_dir / f"{slug}-{q.lower()}.gguf"
+        qcmd = [args.quantize_bin]
+        if args.imatrix and Path(args.imatrix).is_file():
+            qcmd.extend(["--imatrix", str(Path(args.imatrix).resolve())])
+        qcmd.extend([str(f16_path), str(qp), q])
+        print(f"[quant] {' '.join(qcmd)}", flush=True)
+        subprocess.run(qcmd, check=True)
+        ggufs[q] = str(qp)
+
+    if f16_path.is_file():
+        f16_path.unlink()
     print("MERGE DONE:", ggufs, flush=True)
     return 0
 
