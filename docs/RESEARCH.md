@@ -387,7 +387,7 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 
 | Sub-Release | Codename / Focus | Primary Lever | Expected Impact | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Rai Nano 3.1** | **`rigc` ↔ `RigAI` Language & Compiler Co-Evolution** | Telemetry-driven canonical ops (`min/max/abs/neg/clamp/not.bool/elem_ptr`) + compiler-synthesized structured repair hints in `rigc` JSON errors | Cuts boilerplate tokens **15–30%**, deletes top `bad_op_type`/`type_mismatch`/`undef_value` failure modes, boosts Attempt-2 repair recovery | **`IN PROGRESS`** *(isolated `rigc` worktree)* |
+| **Rai Nano 3.1** | **`rigc` ↔ `RigAI` Language & Compiler Co-Evolution** | Telemetry-driven canonical ops (`min/max/abs/neg/clamp/not.bool/elem_ptr`) + compiler-synthesized structured repair hints in `rigc` JSON errors | Cuts boilerplate tokens **15–30%**, deletes top `bad_op_type`/`type_mismatch`/`undef_value` failure modes, boosts Attempt-2 repair recovery | **`WAVE 1 DONE`** *(`rigc@562dc91`, 2,292 tests)* |
 | **Rai Nano 3.2** | **`Rig-Wire` Neural-Native Binary/Token IR** | Machine-only 3-token-per-instruction canonical wire format (`[OP] [%slot1] [%slot2]`, implicit SSA IDs + inferred result type) + 0.05 ms `rigc` round-trip pretty-printer | **4–5× shorter sequences**, structurally zero syntax/`redefined_value` errors, targeting **5–15+ verified functions/sec** on RTX 3070 | `planned` |
 | **Rai Nano 3.3** | **Local "Brain-Surgeon CI" (Continuous `WSP`)** | Automated local RTX 3070 `<2 min` surgical weight-patching pipeline (`<0.05%` `mlp.down_proj`/`o_proj` edits from orchestrator failure telemetry + zero-regression gate) | Hot-fixes recurring real-world model blind spots locally in minutes without cloud retraining | `planned` |
 | **Rai Nano 3.4** | **Hardware-Timed Self-Play (`AZR` + `RLPF` + E-Graph Superopt)** | Zero-human-data Proposer/Solver arena timed on real 5800X ELF cycles (`--profile-json`) & live RTX 3070 `rigvk` SPIR-V runtime + e-graph equivalence rewrites | Models evolve provably correct AVX2 SIMD & Vulkan compute kernels faster than hand-written code | `planned` |
@@ -451,6 +451,68 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
   2. **Ryzen 5800X Unified L3 (`32 MiB`, §3.5):** Run an overlapping ~20 MB AVX2 drafter (`PEARL` / `HeteroSpec`) strictly L3-resident (avoiding `exp007c`'s 267 MB DDR4 spill!).
   3. **GA104 GDDR6 (`350.8 GB/s`):** Run full `3B`/`7B`/`14B` parallel verification over the drafted blocks.
 * **Deciding experiment:** Compare novel-algorithm (non-copy) decode tok/s and `verified_code_orders_per_sec` against `ngram-cache`-only verification on `eval_dev_v3` and `eval_holdout_v3`.
+
+---
+
+## Ecosystem Architecture: Rai Puny, `RigInfer`, and Measurable RSI
+
+> **Core insight (Amdahl's Law of local delegation):** Even if Rai Nano reaches 95%+ function-level correctness at `2+ verified/s`, delegating saves little if a Frontier LLM must burn hundreds of tokens hand-writing individual function work orders. **Nano determines how cheaply you can execute a work order; Puny determines how much of a real engineering workload can be executed that cheaply.**
+
+### 1. The Five-Pillar RigAI Ecosystem
+
+| Pillar | Role | Owns |
+| :--- | :--- | :--- |
+| **Frontier LLM** | Creative, architectural & outer-oracle intelligence | User intent, aesthetics/UX/game feel, system architecture, novel algorithm design, top-level feature contracts & end-to-end acceptance oracles |
+| **Rai Puny** | Local delegation & coordination intelligence ("neural task compiler") | Turning a Frontier feature spec + static repo map into a typed DAG of verifiable Rig work orders, per-node Nano tier routing, retry/re-decomposition, and escalation back to Frontier |
+| **Rai Nano** | Specialized local implementation intelligence (`0.5B` / `1.5B` / `7B–14B`) | Implementing and repairing deterministic Rig functions, SIMD routines, parsers, physics, data structures, and Vulkan compute kernels |
+| **`rigc`** | Language, compiler & structural verifier | Fast compilation, `--map` symbol/effect/dependency extraction, scope checks, and co-evolving diagnostics/ISA |
+| **`RigInfer`** | Hardware-specialized neural execution engine *(written in Rig)* | RTX 3070 (GA104) & Ryzen 7 5800X quantized inference kernels, KV cache, and speculative execution — built *by* RigAI *for* RigAI |
+| **`RigAI`** | Training, verification & autonomous hillclimbing infrastructure | Corpora, on-policy RFT/RLEF/RLVR, WSP surgery, sealed holdout gates, hardware timing oracles, and automated rollback |
+
+### 2. Delegation Boundary & Guarding Against the "Weak Oracle Trap"
+
+* **Deterministic infrastructure vs. creative judgment:**
+  * **Human + Frontier:** UI/UX aesthetics, game feel and balancing, architecture, novel algorithm design, and **outer feature acceptance invariants**.
+  * **Puny + deterministic `rigc` tooling:** Dependency resolution and symbol slicing (`rigc --map` + static call graph — never ask a neural model to guess what a 1 ms compiler query knows exactly), feature-to-DAG decomposition, per-function contracts, Nano tier routing (`0.5B` / `1.5B` / `7B+`), and escalation policy.
+  * **Nano + mechanical oracles:** Serialization, data structures, numerical & physics kernels, parsers/file formats, AVX2 SIMD loops, Vulkan GPU compute kernels, and hardware-timed performance optimizations.
+* **Anti-circularity rule (Weak Oracle Trap):** Puny must **never** be the sole author of its own success criteria — otherwise RL/distillation can optimize a "ticket manager" that writes shallow tests rubber-stamping broken Nano code. Frontier owns the concise outer behavioral contract & end-to-end oracle; Puny's internal DAG and sub-contracts are graded against that outer oracle plus `rigc` structural verification.
+
+### 3. System-Level Delegation Benchmark (System A vs. B vs. C)
+
+To prove real-world engineering value beyond single-function benchmarks, evaluate three end-to-end configurations on identical repositories, multi-function feature requests, and independent acceptance tests:
+
+| System | Pipeline | What It Measures |
+| :--- | :--- | :--- |
+| **System A (Control)** | `Frontier → Code` | Baseline Frontier token consumption, elapsed time, and feature correctness |
+| **System B (Direct Delegation)** | `Frontier → Nano → Code` | Whether Frontier hand-writing individual work orders actually saves tokens/time |
+| **System C (Full Hierarchy)** | `Frontier → Puny (+ rigc tools) → Nano → Code` | Net Frontier token savings (compression ratio), wall-clock speedup, local resource usage, and Frontier intervention rate at matched feature quality |
+
+### 4. Development Sequence for **Rai Puny 1**
+
+1. **Reference Harness First (No Model Yet):** Build a deterministic Puny orchestrator backed by `rigc --map` static analysis, strict work-order schemas, DAG scheduling, and escalation policies, initially driven by a Frontier model.
+2. **Trajectory Harvesting:** Log every `(feature_spec, repo_map, DAG, routing_decision, Nano_outcomes, failed_delegations, unnecessary_escalations, recoveries)` trace on real multi-function Rig features.
+3. **Specialization (SFT + RLVR):** Distill and RLVR-train a small local **Rai Puny 1** model directly against **end-to-end feature pass rate per Frontier token spent**, learning the empirical capability profile of each Nano checkpoint.
+
+### 5. `RigInfer` as RigAI's Graduation Exam & Measurable RSI
+
+Rather than relying solely on synthetic benchmarks, RigAI's flagship real-world engineering target is **building `RigInfer` — a hardware-specialized inference engine written in Rig itself** (covering quantized GEMV/dequant, RMSNorm, RoPE, KV-cache attention, and speculative verification across RTX 3070 Vulkan/CUDA compute and 5800X AVX2):
+
+* **Why `RigInfer` is ideal:** Every kernel is 100% deterministic math + memory layout with an **exact numerical FP32 reference oracle** and a **physical hardware latency oracle** — producing a real product, a non-synthetic System A/B/C benchmark, and authentic training trajectories in one loop.
+* **Closed-loop flywheel:** `Frontier proposes kernel/compiler optimization` → `Puny compiles hypothesis into typed Rig DAG` → `Nano swarm implements & hillclimbs kernels` → `rigc + numerical + hardware oracles verify` → `faster RigInfer & sharper rigc make the next RLEF/RLVR/training cycle cheaper`.
+
+#### Recursive Self-Improvement (RSI) Capability Ladder
+
+| Level | Capability | RigAI Status |
+| :---: | :--- | :--- |
+| **0** | Frontier models improve RigAI manually | Complete (Phase 1 bootstrap) |
+| **1** | Autonomous experimentation & hillclimbing | Active (Phase 2 Nano 2) |
+| **2** | Models/telemetry improve their own training & compiler environment | Active (`rigc` Co-Evolution Wave 1 + on-policy RLEF) |
+| **3** | Rai (`Puny` + `Nano`) implements verified improvements to its own infrastructure (`rigc` / `RigInfer`) | Planned (`Rai Puny 1` + `RigInfer`) |
+| **4** | Improved Rai becomes measurably better at engineering further improvements | Target milestone |
+| **5** | Sustained recursive improvement with decreasing Frontier intervention | Long-term horizon |
+
+* **North-Star RSI Metric:** **`Frontier tokens consumed per verified improvement to RigAI itself`**, tracked across generations under mandatory guardrails (**sealed holdout suites, independent numerical/hardware oracles, sandboxed execution, and automatic rollback** to prevent proxy reward-hacking).
+
 
 
 
