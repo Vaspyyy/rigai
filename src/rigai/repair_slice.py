@@ -166,13 +166,28 @@ def format_compact_repair_tail(fb: RepairFeedback) -> str:
         line = d.get("line")
         col = d.get("col")
         msg = d.get("msg") or d.get("detail") or ""
+        exp = d.get("expected")
+        got = d.get("got")
+        got_type = d.get("got_type")
+        hint = d.get("hint")
         loc = f"line={line}" + (f" col={col}" if col is not None else "") if line is not None else ""
         hdr = f"Previous attempt failed (compile_error): err={err}"
         if loc:
             hdr += f" {loc}"
+        if exp is not None:
+            hdr += f" | expected={_compact_val(exp, 96)}"
+        if got is not None:
+            got_s = _compact_val(got, 96)
+            if got_type:
+                got_s += f" (got_type={got_type})"
+            hdr += f" | got={got_s}"
+        elif got_type:
+            hdr += f" | got_type={got_type}"
         if msg:
             hdr += f" | {msg}"
         lines.append(hdr)
+        if hint:
+            lines.append(f"Hint: {_compact_val(hint, 220)}")
     else:
         lines.append(f"Previous attempt failed ({fb.kind}): {fb.summary}")
 

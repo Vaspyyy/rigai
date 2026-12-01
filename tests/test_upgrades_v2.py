@@ -207,3 +207,40 @@ def test_cascaded_worker_pre_routing_and_smart_attempt2() -> None:
     assert r_heavy(_mk_ctx("v_dot", ("f32x4", "f32x4"), "f32")) is True
     assert r_heavy(_mk_ctx("m_std", ("ptr",), "i64", helpers=("fn a()->i64", "fn b()->i64"))) is True
     assert r_heavy(_mk_ctx("plain", ("i64",), "i64")) is False
+
+
+def test_format_compact_repair_tail_renders_expected_got_and_coevolution_hints() -> None:
+    # 1. Pinned rigc @ f51bb95 diagnostic (expected + got, no got_type/hint)
+    fb_base = RepairFeedback(
+        kind="compile_error",
+        summary="type_mismatch",
+        diagnostic={
+            "err": "type_mismatch",
+            "line": 7,
+            "expected": "i64",
+            "got": "%x",
+        },
+        failed_body="entry:\n  ret %x",
+    )
+    tail_base = format_compact_repair_tail(fb_base)
+    assert "err=type_mismatch line=7 | expected=i64 | got=%x" in tail_base
+    assert "got_type=" not in tail_base
+    assert "Hint:" not in tail_base
+
+    # 2. Co-Evolution Wave 1 rigc @ 562dc91 diagnostic (additive got_type + hint)
+    fb_coevo = RepairFeedback(
+        kind="compile_error",
+        summary="type_mismatch",
+        diagnostic={
+            "err": "type_mismatch",
+            "line": 7,
+            "expected": "i64",
+            "got": "%x",
+            "got_type": "i32",
+            "hint": "%x has type i32; convert with sext.i64 or zext.i64",
+        },
+        failed_body="entry:\n  ret %x",
+    )
+    tail_coevo = format_compact_repair_tail(fb_coevo)
+    assert "expected=i64 | got=%x (got_type=i32)" in tail_coevo
+    assert "Hint: %x has type i32; convert with sext.i64 or zext.i64" in tail_coevo

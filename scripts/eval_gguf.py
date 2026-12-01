@@ -83,6 +83,7 @@ def main() -> int:
     ap.add_argument("--analysis", default="")
     ap.add_argument("--next-lead", default="")
     ap.add_argument("--no-ledger", action="store_true")
+    ap.add_argument("--rigc-bin", default="", help="Optional override path to rigc binary (e.g. co-evolution A/B)")
     args = ap.parse_args()
 
     if not args.hf and not args.model_path:
@@ -164,6 +165,8 @@ def main() -> int:
         ]
         if args.adaptive_k:
             bench_cmd.append("--adaptive-k")
+        if args.rigc_bin:
+            bench_cmd.extend(["--rigc-bin", args.rigc_bin])
         p = subprocess.run(
             bench_cmd,
             cwd=str(ROOT),
