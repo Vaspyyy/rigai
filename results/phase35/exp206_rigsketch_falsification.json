@@ -1,0 +1,4491 @@
+{
+  "part1_single_elf_4096_benchmark": {
+    "ok": true,
+    "combos_per_sketch": 4096,
+    "total_candidate_evals": 8192,
+    "matches_found_rc": 11,
+    "sigsegv_count": 0,
+    "compile_ms": 0.82,
+    "native_sweep_ms": 1.823,
+    "host_sandbox_run_ms": 2.26,
+    "total_compile_plus_sweep_ms": 3.08,
+    "native_evals_per_sec": 4492972.1,
+    "end_to_end_evals_per_sec": 2663206.8,
+    "speedup_vs_subprocess_rigsolver": 1512.3,
+    "ipc": 2.8321
+  },
+  "part2_1_5b_audit": {
+    "model": "1.5B-v5.2",
+    "sem_ids_tested": 21,
+    "compiled_sem_misses": 19,
+    "local_hole_solvable_d1_3": 2,
+    "local_hole_solvable_d2_3": 1,
+    "within_4_line_edits_of_ref": 8,
+    "solvable_rate": 0.1053,
+    "near_ref_rate": 0.4211,
+    "logprob_localized_of_solvable": "1/2"
+  },
+  "part2_7b_audit": {
+    "model": "7B-v5.2",
+    "sem_ids_tested": 10,
+    "compiled_sem_misses": 9,
+    "local_hole_solvable_d1_3": 3,
+    "local_hole_solvable_d2_3": 2,
+    "within_4_line_edits_of_ref": 3,
+    "solvable_rate": 0.3333,
+    "near_ref_rate": 0.3333,
+    "logprob_localized_of_solvable": "3/3"
+  },
+  "combined_verdict": {
+    "compiled_sem_misses": 28,
+    "local_hole_solvable_d1_3": 5,
+    "solvable_rate": 0.1786,
+    "within_4_line_edits_of_ref": 11,
+    "near_ref_rate": 0.3929,
+    "gate_threshold": 0.2,
+    "gate_passed": true
+  },
+  "records_1_5b": [
+    {
+      "task_id": "d3_next_multiple_i64",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_next_multiple_i64(0, 7) returned 1, expected 0",
+      "n_gen_lines": 4,
+      "n_ref_lines": 7,
+      "struct_line_edits_vs_ref": 5,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 4,
+          "line_text": "ret %next",
+          "token": " ret",
+          "margin": 0.025,
+          "alts": [
+            [
+              " %",
+              -0.68
+            ],
+            [
+              " ret",
+              -0.71
+            ],
+            [
+              " mul",
+              -8.08
+            ],
+            [
+              " rep",
+              -9.4
+            ],
+            [
+              " if",
+              -9.84
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%base: i64 = div.i64 %x, %m",
+          "token": "base",
+          "margin": 0.037,
+          "alts": [
+            [
+              "base",
+              -1.64
+            ],
+            [
+              "init",
+              -1.68
+            ],
+            [
+              "start",
+              -2.82
+            ],
+            [
+              "initial",
+              -3.08
+            ],
+            [
+              "q",
+              -3.18
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%next: i64 = add.i64 %base, 1:i64",
+          "token": "next",
+          "margin": 0.413,
+          "alts": [
+            [
+              "next",
+              -0.68
+            ],
+            [
+              "hit",
+              -1.09
+            ],
+            [
+              "out",
+              -3.37
+            ],
+            [
+              "prod",
+              -3.97
+            ],
+            [
+              "m",
+              -4.22
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%next: i64 = add.i64 %base, 1:i64",
+          "token": " add",
+          "margin": 4.087,
+          "alts": [
+            [
+              " add",
+              -0.02
+            ],
+            [
+              " mul",
+              -4.1
+            ],
+            [
+              " multiply",
+              -11.0
+            ],
+            [
+              "add",
+              -11.62
+            ],
+            [
+              " inc",
+              -11.87
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%base: i64 = div.i64 %x, %m",
+          "token": " div",
+          "margin": 5.078,
+          "alts": [
+            [
+              " div",
+              -0.01
+            ],
+            [
+              " mul",
+              -5.09
+            ],
+            [
+              " floor",
+              -7.0
+            ],
+            [
+              " add",
+              -7.88
+            ],
+            [
+              " ceil",
+              -7.97
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %base: i64 = div.i64 %x, %m\n  %next: i64 = add.i64 %base, 1:i64\n  ret %next\n"
+    },
+    {
+      "task_id": "d3_median3_i64",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_median3_i64(1, 2, 3) returned 1, expected 2",
+      "n_gen_lines": 6,
+      "n_ref_lines": 9,
+      "struct_line_edits_vs_ref": 3,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 2,
+          "line_text": "%c1: bool = lt.i64 %a, %b",
+          "token": " lt",
+          "margin": 1.554,
+          "alts": [
+            [
+              " lt",
+              -0.27
+            ],
+            [
+              " gt",
+              -1.82
+            ],
+            [
+              " ge",
+              -2.96
+            ],
+            [
+              " le",
+              -3.82
+            ],
+            [
+              " les",
+              -8.41
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%m1: i64 = select.i64 %c1, %a, %b",
+          "token": "m",
+          "margin": 2.27,
+          "alts": [
+            [
+              "m",
+              -0.15
+            ],
+            [
+              "lo",
+              -2.42
+            ],
+            [
+              "l",
+              -4.38
+            ],
+            [
+              "k",
+              -4.4
+            ],
+            [
+              "ab",
+              -5.13
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "%c2: bool = lt.i64 %m1, %c",
+          "token": " lt",
+          "margin": 2.98,
+          "alts": [
+            [
+              " lt",
+              -0.05
+            ],
+            [
+              " gt",
+              -3.03
+            ],
+            [
+              " le",
+              -10.36
+            ],
+            [
+              " ge",
+              -10.54
+            ],
+            [
+              " l",
+              -10.87
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%c1: bool = lt.i64 %a, %b",
+          "token": " bool",
+          "margin": 3.045,
+          "alts": [
+            [
+              " bool",
+              -0.05
+            ],
+            [
+              " i",
+              -3.09
+            ],
+            [
+              "bool",
+              -7.55
+            ],
+            [
+              " [",
+              -9.96
+            ],
+            [
+              ".bool",
+              -11.0
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%m1: i64 = select.i64 %c1, %a, %b",
+          "token": "1",
+          "margin": 3.287,
+          "alts": [
+            [
+              "1",
+              -0.04
+            ],
+            [
+              "2",
+              -3.33
+            ],
+            [
+              ":",
+              -4.9
+            ],
+            [
+              "0",
+              -9.47
+            ],
+            [
+              "3",
+              -12.45
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %c1: bool = lt.i64 %a, %b\n  %m1: i64 = select.i64 %c1, %a, %b\n  %c2: bool = lt.i64 %m1, %c\n  %m2: i64 = select.i64 %c2, %m1, %c\n  ret %m2\n"
+    },
+    {
+      "task_id": "d3_sat_sub_i32",
+      "stratum": "int_bit",
+      "status": "compile_err"
+    },
+    {
+      "task_id": "d3_mask_n_bits",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_mask_n_bits(1,) returned 15, expected 1",
+      "n_gen_lines": 10,
+      "n_ref_lines": 14,
+      "struct_line_edits_vs_ref": 8,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 7,
+          "line_text": "%kn: i64 = add.i64 %n, 1:i64",
+          "token": " add",
+          "margin": 0.029,
+          "alts": [
+            [
+              " add",
+              -0.81
+            ],
+            [
+              " sub",
+              -0.84
+            ],
+            [
+              " mul",
+              -2.16
+            ],
+            [
+              " shl",
+              -5.29
+            ],
+            [
+              " and",
+              -5.56
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%kln: i64 = mul.i64 %kn, 8:i64",
+          "token": " mul",
+          "margin": 0.31,
+          "alts": [
+            [
+              " mul",
+              -0.66
+            ],
+            [
+              " shl",
+              -0.97
+            ],
+            [
+              " and",
+              -3.09
+            ],
+            [
+              " sub",
+              -3.17
+            ],
+            [
+              " xor",
+              -5.54
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %le0, zero, calc",
+          "token": " zero",
+          "margin": 0.488,
+          "alts": [
+            [
+              " zero",
+              -0.9
+            ],
+            [
+              " ret",
+              -1.39
+            ],
+            [
+              " done",
+              -1.61
+            ],
+            [
+              " exit",
+              -2.48
+            ],
+            [
+              " fin",
+              -2.92
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%kln: i64 = mul.i64 %kn, 8:i64",
+          "token": "ln",
+          "margin": 0.554,
+          "alts": [
+            [
+              "ln",
+              -1.55
+            ],
+            [
+              "_m",
+              -2.11
+            ],
+            [
+              "0",
+              -2.34
+            ],
+            [
+              "1",
+              -2.59
+            ],
+            [
+              "kn",
+              -2.6
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%kn: i64 = add.i64 %n, 1:i64",
+          "token": "kn",
+          "margin": 0.959,
+          "alts": [
+            [
+              "kn",
+              -1.15
+            ],
+            [
+              "exp",
+              -2.11
+            ],
+            [
+              "nz",
+              -2.39
+            ],
+            [
+              "ln",
+              -2.53
+            ],
+            [
+              "k",
+              -2.9
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le0: bool = le.i64 %n, 0:i64\n  br %le0, zero, calc\nzero:\n  ret 0:i64\ncalc:\n  %kn: i64 = add.i64 %n, 1:i64\n  %kln: i64 = mul.i64 %kn, 8:i64\n  %m: i64 = sub.i64 %kln, 1:i64\n  ret %m\n"
+    },
+    {
+      "task_id": "d3_log2_floor_u64",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_log2_floor_u64(1,) returned 62, expected 0",
+      "n_gen_lines": 9,
+      "n_ref_lines": 9,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 8,
+          "line_text": "%out: i64 = sub.i64 %lz, 1:i64",
+          "token": " %",
+          "margin": 0.535,
+          "alts": [
+            [
+              " %",
+              -0.47
+            ],
+            [
+              " ret",
+              -1.01
+            ],
+            [
+              " br",
+              -4.51
+            ],
+            [
+              " rem",
+              -7.41
+            ],
+            [
+              " mul",
+              -8.11
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%out: i64 = sub.i64 %lz, 1:i64",
+          "token": "out",
+          "margin": 0.641,
+          "alts": [
+            [
+              "out",
+              -0.54
+            ],
+            [
+              "r",
+              -1.18
+            ],
+            [
+              "log",
+              -2.84
+            ],
+            [
+              "ln",
+              -3.59
+            ],
+            [
+              "f",
+              -5.14
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %z, zero, nz",
+          "token": " zero",
+          "margin": 1.201,
+          "alts": [
+            [
+              " zero",
+              -0.44
+            ],
+            [
+              " done",
+              -1.64
+            ],
+            [
+              " ret",
+              -2.67
+            ],
+            [
+              " exit",
+              -2.86
+            ],
+            [
+              " fin",
+              -3.76
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%out: i64 = sub.i64 %lz, 1:i64",
+          "token": "1",
+          "margin": 1.589,
+          "alts": [
+            [
+              "1",
+              -0.35
+            ],
+            [
+              "6",
+              -1.94
+            ],
+            [
+              "2",
+              -2.73
+            ],
+            [
+              "3",
+              -2.85
+            ],
+            [
+              "5",
+              -4.59
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%out: i64 = sub.i64 %lz, 1:i64",
+          "token": " %",
+          "margin": 1.639,
+          "alts": [
+            [
+              " %",
+              -0.18
+            ],
+            [
+              " ",
+              -1.82
+            ],
+            [
+              " $",
+              -12.45
+            ],
+            [
+              " -",
+              -13.81
+            ],
+            [
+              " @",
+              -14.78
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %z: bool = eq.i64 %x, 0:i64\n  br %z, zero, nz\nzero:\n  ret -1:i64\nnz:\n  %lz: i64 = lzcnt.i64 %x\n  %out: i64 = sub.i64 %lz, 1:i64\n  ret %out\n"
+    },
+    {
+      "task_id": "d3_isqrt_i64",
+      "stratum": "cfg_loop",
+      "failure_kind": "runtime_error",
+      "oracle_summary": "Generated binary timed out after 0.30s (possible infinite loop)",
+      "n_gen_lines": 13,
+      "n_ref_lines": 18,
+      "struct_line_edits_vs_ref": 14,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "br %le0, ret_b(0:i64), top(0:i64, 0:i64)",
+          "token": "0",
+          "margin": 0.024,
+          "alts": [
+            [
+              "0",
+              -0.69
+            ],
+            [
+              "1",
+              -0.72
+            ],
+            [
+              "2",
+              -4.65
+            ],
+            [
+              "3",
+              -7.14
+            ],
+            [
+              "4",
+              -7.36
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %le0, ret_b(0:i64), top(0:i64, 0:i64)",
+          "token": " ret",
+          "margin": 0.053,
+          "alts": [
+            [
+              " ret",
+              -0.94
+            ],
+            [
+              " done",
+              -0.99
+            ],
+            [
+              " exit",
+              -2.0
+            ],
+            [
+              " fin",
+              -2.45
+            ],
+            [
+              " zero",
+              -4.74
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "%done: bool = ge.i64 %ni, 1000001:i64",
+          "token": "done",
+          "margin": 0.081,
+          "alts": [
+            [
+              "done",
+              -0.81
+            ],
+            [
+              "i",
+              -0.89
+            ],
+            [
+              "hit",
+              -2.78
+            ],
+            [
+              "c",
+              -3.26
+            ],
+            [
+              "m",
+              -4.12
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "br %over, ret_b(%acc), work(%i, %s)",
+          "token": "s",
+          "margin": 0.185,
+          "alts": [
+            [
+              "s",
+              -0.79
+            ],
+            [
+              "q",
+              -0.97
+            ],
+            [
+              "acc",
+              -1.78
+            ],
+            [
+              "a",
+              -8.06
+            ],
+            [
+              "n",
+              -10.07
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%s: i64 = add.i64 %acc, 1:i64",
+          "token": "s",
+          "margin": 0.195,
+          "alts": [
+            [
+              "s",
+              -1.1
+            ],
+            [
+              "d",
+              -1.29
+            ],
+            [
+              "done",
+              -1.77
+            ],
+            [
+              "sq",
+              -1.79
+            ],
+            [
+              "acc",
+              -4.1
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le0: bool = le.i64 %n, 0:i64\n  br %le0, ret_b(0:i64), top(0:i64, 0:i64)\ntop(%i: i64, %acc: i64):\n  %s: i64 = add.i64 %acc, 1:i64\n  %q: i64 = mul.i64 %s, %i\n  %over: bool = gt.i64 %q, %n\n  br %over, ret_b(%acc), work(%i, %s)\nwork(%ni: i64, %na: i64):\n  %done: bool = ge.i64 %ni, 1000001:i64\n  br %done, ret_b(%na), top(%ni, %na)\nret_b(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_is_prime_bool",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_is_prime_bool(2,) returned 0:bool, expected 1:bool",
+      "n_gen_lines": 14,
+      "n_ref_lines": 16,
+      "struct_line_edits_vs_ref": 9,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 7,
+          "line_text": "br %z, no, next(%d)",
+          "token": " next",
+          "margin": 0.234,
+          "alts": [
+            [
+              " next",
+              -0.7
+            ],
+            [
+              " step",
+              -0.94
+            ],
+            [
+              " chk",
+              -2.89
+            ],
+            [
+              " check",
+              -3.07
+            ],
+            [
+              " nxt",
+              -5.5
+            ]
+          ]
+        },
+        {
+          "line": 11,
+          "line_text": "no:",
+          "token": "no",
+          "margin": 0.501,
+          "alts": [
+            [
+              "no",
+              -0.48
+            ],
+            [
+              "yes",
+              -0.98
+            ],
+            [
+              "fin",
+              -7.09
+            ],
+            [
+              "loop",
+              -7.81
+            ],
+            [
+              "done",
+              -8.18
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %lt2, no, loop(2:i64)",
+          "token": " loop",
+          "margin": 1.707,
+          "alts": [
+            [
+              " loop",
+              -0.4
+            ],
+            [
+              " iter",
+              -2.11
+            ],
+            [
+              " hdr",
+              -2.51
+            ],
+            [
+              " header",
+              -2.98
+            ],
+            [
+              " scan",
+              -3.4
+            ]
+          ]
+        },
+        {
+          "line": 14,
+          "line_text": "ret 1:bool",
+          "token": " ret",
+          "margin": 2.119,
+          "alts": [
+            [
+              " ret",
+              -0.13
+            ],
+            [
+              " br",
+              -2.25
+            ],
+            [
+              " %",
+              -4.13
+            ],
+            [
+              " //",
+              -9.85
+            ],
+            [
+              " r",
+              -10.86
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "br loop(%d2)",
+          "token": " br",
+          "margin": 2.305,
+          "alts": [
+            [
+              " br",
+              -0.1
+            ],
+            [
+              " %",
+              -2.4
+            ],
+            [
+              "br",
+              -11.46
+            ],
+            [
+              " b",
+              -12.18
+            ],
+            [
+              " //",
+              -13.4
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %lt2: bool = lt.i64 %n, 2:i64\n  br %lt2, no, loop(2:i64)\nloop(%d: i64):\n  %r: i64 = rem.i64 %n, %d\n  %z: bool = eq.i64 %r, 0:i64\n  br %z, no, next(%d)\nnext(%nd: i64):\n  %d2: i64 = add.i64 %nd, 1:i64\n  br loop(%d2)\nno:\n  ret 0:bool\nyes:\n  ret 1:bool\n"
+    },
+    {
+      "task_id": "d3_tri_number_inv",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_tri_number_inv(3,) returned 1, expected 2",
+      "n_gen_lines": 11,
+      "n_ref_lines": 10,
+      "struct_line_edits_vs_ref": 4,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 6,
+          "line_text": "%k3: i64 = mul.i64 %k2, %k2",
+          "token": " mul",
+          "margin": 0.137,
+          "alts": [
+            [
+              " add",
+              -0.63
+            ],
+            [
+              " mul",
+              -0.77
+            ],
+            [
+              " multiply",
+              -7.41
+            ],
+            [
+              " m",
+              -9.12
+            ],
+            [
+              " f",
+              -9.44
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%k3: i64 = mul.i64 %k2, %k2",
+          "token": "3",
+          "margin": 0.282,
+          "alts": [
+            [
+              "3",
+              -0.64
+            ],
+            [
+              "1",
+              -0.92
+            ],
+            [
+              "2",
+              -3.97
+            ],
+            [
+              "tri",
+              -4.27
+            ],
+            [
+              "tr",
+              -5.19
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %le0, done(0:i64), loop(0:i64)",
+          "token": " done",
+          "margin": 0.316,
+          "alts": [
+            [
+              " done",
+              -0.93
+            ],
+            [
+              " ret",
+              -1.24
+            ],
+            [
+              " exit",
+              -1.45
+            ],
+            [
+              " fin",
+              -2.54
+            ],
+            [
+              " zero",
+              -6.32
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%t: i64 = add.i64 %k3, %k",
+          "token": ":",
+          "margin": 0.439,
+          "alts": [
+            [
+              ":",
+              -0.69
+            ],
+            [
+              "2",
+              -1.13
+            ],
+            [
+              "4",
+              -2.07
+            ],
+            [
+              "3",
+              -3.72
+            ],
+            [
+              "1",
+              -3.9
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%t: i64 = add.i64 %k3, %k",
+          "token": " %",
+          "margin": 0.867,
+          "alts": [
+            [
+              " %",
+              -0.35
+            ],
+            [
+              " ",
+              -1.22
+            ],
+            [
+              " -",
+              -7.13
+            ],
+            [
+              " k",
+              -8.99
+            ],
+            [
+              " (%",
+              -9.34
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le0: bool = le.i64 %n, 0:i64\n  br %le0, done(0:i64), loop(0:i64)\nloop(%k: i64):\n  %k2: i64 = add.i64 %k, 1:i64\n  %k3: i64 = mul.i64 %k2, %k2\n  %t: i64 = add.i64 %k3, %k\n  %c: bool = le.i64 %t, %n\n  br %c, loop(%k2), done(%k)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_bit_reverse_16",
+      "stratum": "cfg_loop",
+      "status": "compile_err"
+    },
+    {
+      "task_id": "d3_count_set_bits_range",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_count_set_bits_range(0, 3) returned 3, expected 4",
+      "n_gen_lines": 13,
+      "n_ref_lines": 11,
+      "struct_line_edits_vs_ref": 5,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 5,
+          "line_text": "%set: i64 = and.i64 %k, -1:i64",
+          "token": " and",
+          "margin": 0.381,
+          "alts": [
+            [
+              " and",
+              -0.68
+            ],
+            [
+              " add",
+              -1.07
+            ],
+            [
+              " pop",
+              -2.29
+            ],
+            [
+              " bit",
+              -3.45
+            ],
+            [
+              " xor",
+              -5.98
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%set: i64 = and.i64 %k, -1:i64",
+          "token": "set",
+          "margin": 0.622,
+          "alts": [
+            [
+              "set",
+              -0.9
+            ],
+            [
+              "one",
+              -1.52
+            ],
+            [
+              "bit",
+              -1.62
+            ],
+            [
+              "bits",
+              -2.77
+            ],
+            [
+              "ones",
+              -4.2
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%bit: bool = ne.i64 %set, 0:i64",
+          "token": "bit",
+          "margin": 0.641,
+          "alts": [
+            [
+              "bit",
+              -0.73
+            ],
+            [
+              "one",
+              -1.37
+            ],
+            [
+              "bits",
+              -2.06
+            ],
+            [
+              "cnt",
+              -3.16
+            ],
+            [
+              "count",
+              -3.35
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%bit: bool = ne.i64 %set, 0:i64",
+          "token": " bool",
+          "margin": 0.746,
+          "alts": [
+            [
+              " i",
+              -0.39
+            ],
+            [
+              " bool",
+              -1.13
+            ],
+            [
+              " int",
+              -8.86
+            ],
+            [
+              " b",
+              -9.43
+            ],
+            [
+              "bool",
+              -11.33
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%addv: i64 = zext.i64 %bit",
+          "token": "add",
+          "margin": 0.981,
+          "alts": [
+            [
+              "add",
+              -0.81
+            ],
+            [
+              "inc",
+              -1.79
+            ],
+            [
+              "count",
+              -2.0
+            ],
+            [
+              "cnt",
+              -2.1
+            ],
+            [
+              "one",
+              -3.43
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %empty: bool = gt.i64 %lo, %hi\n  br %empty, done(0:i64), loop(%lo, 0:i64)\nloop(%k: i64, %acc: i64):\n  %set: i64 = and.i64 %k, -1:i64\n  %bit: bool = ne.i64 %set, 0:i64\n  %addv: i64 = zext.i64 %bit\n  %acc2: i64 = add.i64 %acc, %addv\n  %k2: i64 = add.i64 %k, 1:i64\n  %more: bool = le.i64 %k2, %hi\n  br %more, loop(%k2, %acc2), done(%acc2)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_sum_multiples_3_5",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_sum_multiples_3_5(3,) returned 3, expected 0",
+      "n_gen_lines": 15,
+      "n_ref_lines": 16,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 12,
+          "line_text": "%more: bool = lt.i64 %k2, %n",
+          "token": "more",
+          "margin": 0.657,
+          "alts": [
+            [
+              "more",
+              -0.42
+            ],
+            [
+              "m",
+              -1.07
+            ],
+            [
+              "mn",
+              -11.93
+            ],
+            [
+              " more",
+              -12.07
+            ],
+            [
+              "has",
+              -12.88
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "%addv: i64 = add.i64 %acc, %k",
+          "token": "add",
+          "margin": 0.72,
+          "alts": [
+            [
+              "add",
+              -0.52
+            ],
+            [
+              "term",
+              -1.24
+            ],
+            [
+              "inc",
+              -2.51
+            ],
+            [
+              "val",
+              -3.89
+            ],
+            [
+              "s",
+              -6.46
+            ]
+          ]
+        },
+        {
+          "line": 14,
+          "line_text": "done(%r: i64):",
+          "token": "r",
+          "margin": 0.807,
+          "alts": [
+            [
+              "r",
+              -0.38
+            ],
+            [
+              "res",
+              -1.18
+            ],
+            [
+              "ans",
+              -5.78
+            ],
+            [
+              "result",
+              -6.17
+            ],
+            [
+              "final",
+              -7.73
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "%ok: bool = or.bool %ok1, %ok2",
+          "token": " or",
+          "margin": 1.277,
+          "alts": [
+            [
+              " or",
+              -0.25
+            ],
+            [
+              " and",
+              -1.52
+            ],
+            [
+              " Or",
+              -10.54
+            ],
+            [
+              " xor",
+              -10.74
+            ],
+            [
+              "and",
+              -11.13
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %le1, done(0:i64), loop(1:i64, 0:i64)",
+          "token": " done",
+          "margin": 1.848,
+          "alts": [
+            [
+              " done",
+              -0.35
+            ],
+            [
+              " ret",
+              -2.2
+            ],
+            [
+              " exit",
+              -2.23
+            ],
+            [
+              " fin",
+              -2.57
+            ],
+            [
+              " over",
+              -8.82
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le1: bool = le.i64 %n, 1:i64\n  br %le1, done(0:i64), loop(1:i64, 0:i64)\nloop(%k: i64, %acc: i64):\n  %r1: i64 = rem.i64 %k, 3:i64\n  %r2: i64 = rem.i64 %k, 5:i64\n  %ok1: bool = eq.i64 %r1, 0:i64\n  %ok2: bool = eq.i64 %r2, 0:i64\n  %ok: bool = or.bool %ok1, %ok2\n  %addv: i64 = add.i64 %acc, %k\n  %k2: i64 = add.i64 %k, 1:i64\n  %more: bool = lt.i64 %k2, %n\n  br %more, loop(%k2, %addv), done(%addv)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_digital_root",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_digital_root(10,) returned 0, expected 1",
+      "n_gen_lines": 10,
+      "n_ref_lines": 14,
+      "struct_line_edits_vs_ref": 9,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 5,
+          "line_text": "%d: i64 = rem.i64 %v, 10:i64",
+          "token": "d",
+          "margin": 0.024,
+          "alts": [
+            [
+              "d",
+              -1.08
+            ],
+            [
+              "done",
+              -1.1
+            ],
+            [
+              "z",
+              -1.78
+            ],
+            [
+              "more",
+              -2.66
+            ],
+            [
+              "has",
+              -4.08
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %bad, ret_b(0:i64), top(%n, 0:i64)",
+          "token": " ret",
+          "margin": 0.438,
+          "alts": [
+            [
+              " ret",
+              -1.04
+            ],
+            [
+              " fin",
+              -1.47
+            ],
+            [
+              " exit",
+              -1.48
+            ],
+            [
+              " done",
+              -1.75
+            ],
+            [
+              " stop",
+              -5.57
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "top(%v: i64, %acc: i64):",
+          "token": "acc",
+          "margin": 0.509,
+          "alts": [
+            [
+              "acc",
+              -0.49
+            ],
+            [
+              "s",
+              -1.0
+            ],
+            [
+              "d",
+              -4.79
+            ],
+            [
+              "a",
+              -6.5
+            ],
+            [
+              "cnt",
+              -6.56
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "br %m, top(%s, %s), ret_b(%s)",
+          "token": "s",
+          "margin": 1.012,
+          "alts": [
+            [
+              "s",
+              -0.32
+            ],
+            [
+              "acc",
+              -1.33
+            ],
+            [
+              "a",
+              -5.19
+            ],
+            [
+              "r",
+              -8.88
+            ],
+            [
+              "ac",
+              -9.09
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%m: bool = gt.i64 %s, 9:i64",
+          "token": "m",
+          "margin": 1.101,
+          "alts": [
+            [
+              "m",
+              -0.35
+            ],
+            [
+              "more",
+              -1.45
+            ],
+            [
+              "has",
+              -3.62
+            ],
+            [
+              "v",
+              -3.96
+            ],
+            [
+              "hit",
+              -6.0
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %bad: bool = le.i64 %n, 0:i64\n  br %bad, ret_b(0:i64), top(%n, 0:i64)\ntop(%v: i64, %acc: i64):\n  %d: i64 = rem.i64 %v, 10:i64\n  %s: i64 = add.i64 %acc, %d\n  %m: bool = gt.i64 %s, 9:i64\n  br %m, top(%s, %s), ret_b(%s)\nret_b(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_next_prime",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_next_prime(3,) returned 4, expected 3",
+      "n_gen_lines": 13,
+      "n_ref_lines": 18,
+      "struct_line_edits_vs_ref": 12,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 2,
+          "line_text": "%small: bool = le.i64 %n, 2:i64",
+          "token": "small",
+          "margin": 0.108,
+          "alts": [
+            [
+              "small",
+              -0.76
+            ],
+            [
+              "lt",
+              -0.86
+            ],
+            [
+              "c",
+              -3.19
+            ],
+            [
+              "b",
+              -3.9
+            ],
+            [
+              "s",
+              -4.58
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %small, ret_b(2:i64), iter(3:i64)",
+          "token": " ret",
+          "margin": 0.209,
+          "alts": [
+            [
+              " ret",
+              -1.02
+            ],
+            [
+              " done",
+              -1.23
+            ],
+            [
+              " fin",
+              -2.1
+            ],
+            [
+              " exit",
+              -2.15
+            ],
+            [
+              " br",
+              -3.52
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "step(%np: i64):",
+          "token": "np",
+          "margin": 0.209,
+          "alts": [
+            [
+              "n",
+              -1.61
+            ],
+            [
+              "np",
+              -1.82
+            ],
+            [
+              "pp",
+              -2.2
+            ],
+            [
+              "c",
+              -2.43
+            ],
+            [
+              "d",
+              -2.75
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "iter(%p: i64):",
+          "token": "p",
+          "margin": 0.236,
+          "alts": [
+            [
+              "p",
+              -1.13
+            ],
+            [
+              "i",
+              -1.37
+            ],
+            [
+              "x",
+              -1.99
+            ],
+            [
+              "k",
+              -2.02
+            ],
+            [
+              "v",
+              -2.85
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "%ok0: bool = eq.i64 %r0, 0:i64",
+          "token": " eq",
+          "margin": 0.608,
+          "alts": [
+            [
+              " eq",
+              -0.45
+            ],
+            [
+              " ne",
+              -1.05
+            ],
+            [
+              " le",
+              -4.96
+            ],
+            [
+              " z",
+              -6.82
+            ],
+            [
+              " lt",
+              -7.2
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %small: bool = le.i64 %n, 2:i64\n  br %small, ret_b(2:i64), iter(3:i64)\niter(%p: i64):\n  %done: bool = gt.i64 %p, %n\n  br %done, ret_b(%p), step(%p)\nstep(%np: i64):\n  %r0: i64 = rem.i64 %np, 2:i64\n  %ok0: bool = eq.i64 %r0, 0:i64\n  %os: i64 = add.i64 %np, 1:i64\n  br %ok0, ret_b(%np), iter(%os)\nret_b(%ans: i64):\n  ret %ans\n"
+    },
+    {
+      "task_id": "d3_pow2_div_count",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_pow2_div_count(1,) returned 64, expected 0",
+      "n_gen_lines": 12,
+      "n_ref_lines": 8,
+      "struct_line_edits_vs_ref": 8,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 8,
+          "line_text": "%odd_b: i64 = and.i64 %n, 1:i64",
+          "token": "_b",
+          "margin": 0.215,
+          "alts": [
+            [
+              "_b",
+              -0.91
+            ],
+            [
+              ":",
+              -1.12
+            ],
+            [
+              "_k",
+              -1.36
+            ],
+            [
+              "_bit",
+              -4.41
+            ],
+            [
+              "_ok",
+              -6.74
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%odd_b: i64 = and.i64 %n, 1:i64",
+          "token": "odd",
+          "margin": 0.259,
+          "alts": [
+            [
+              "odd",
+              -1.19
+            ],
+            [
+              "z",
+              -1.44
+            ],
+            [
+              "is",
+              -3.01
+            ],
+            [
+              "ln",
+              -3.26
+            ],
+            [
+              "div",
+              -3.44
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "%k2: i64 = add.i64 %new_k, 1:i64",
+          "token": "k",
+          "margin": 0.279,
+          "alts": [
+            [
+              "k",
+              -0.85
+            ],
+            [
+              "odd",
+              -1.13
+            ],
+            [
+              "n",
+              -3.13
+            ],
+            [
+              "hal",
+              -3.7
+            ],
+            [
+              "even",
+              -3.9
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "step(%new_k: i64):",
+          "token": "_k",
+          "margin": 0.293,
+          "alts": [
+            [
+              "_k",
+              -0.56
+            ],
+            [
+              "k",
+              -0.85
+            ],
+            [
+              ":",
+              -7.7
+            ],
+            [
+              "K",
+              -10.01
+            ],
+            [
+              "-k",
+              -10.99
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "br loop(%k2)",
+          "token": " loop",
+          "margin": 0.628,
+          "alts": [
+            [
+              " loop",
+              -0.43
+            ],
+            [
+              " %",
+              -1.06
+            ],
+            [
+              " (%",
+              -7.31
+            ],
+            [
+              " (",
+              -8.48
+            ],
+            [
+              " cond",
+              -9.16
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le0: bool = le.i64 %n, 0:i64\n  br %le0, done(0:i64), loop(0:i64)\nloop(%k: i64):\n  %done: bool = gt.i64 %k, 63:i64\n  br %done, done(%k), step(%k)\nstep(%new_k: i64):\n  %odd_b: i64 = and.i64 %n, 1:i64\n  %k2: i64 = add.i64 %new_k, 1:i64\n  br loop(%k2)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_arr_suffix_sum_inplace",
+      "stratum": "mem_ptr",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_arr_suffix_sum_inplace output slot 3 was 987654328, expected 987654321",
+      "n_gen_lines": 21,
+      "n_ref_lines": 15,
+      "struct_line_edits_vs_ref": 8,
+      "local_hole_solvable": true,
+      "local_hole_depth": 2,
+      "local_hole_ops": [
+        "const_pm1:0->1@L2",
+        "cmp_flip:gt->ge@L18"
+      ],
+      "local_hole_lines": [
+        2,
+        18
+      ],
+      "logprob_top6_localized_bug": true,
+      "top5_uncertain_tokens": [
+        {
+          "line": 18,
+          "line_text": "%more: bool = gt.i64 %i2, 0:i64",
+          "token": " gt",
+          "margin": 0.703,
+          "alts": [
+            [
+              " gt",
+              -0.4
+            ],
+            [
+              " ge",
+              -1.11
+            ],
+            [
+              "gt",
+              -9.87
+            ],
+            [
+              " lt",
+              -9.88
+            ],
+            [
+              " GT",
+              -10.52
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%empty: bool = le.i64 %n, 0:i64",
+          "token": "empty",
+          "margin": 0.812,
+          "alts": [
+            [
+              "empty",
+              -0.37
+            ],
+            [
+              "e",
+              -1.18
+            ],
+            [
+              "em",
+              -7.77
+            ],
+            [
+              "s",
+              -7.82
+            ],
+            [
+              "le",
+              -8.22
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%lo: i64 = mul.i64 %last, 8:i64",
+          "token": "lo",
+          "margin": 1.348,
+          "alts": [
+            [
+              "lo",
+              -0.64
+            ],
+            [
+              "init",
+              -1.99
+            ],
+            [
+              "s",
+              -2.43
+            ],
+            [
+              "save",
+              -3.4
+            ],
+            [
+              "ln",
+              -3.74
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "%i0: i64 = sub.i64 %last, 1:i64",
+          "token": "i",
+          "margin": 1.363,
+          "alts": [
+            [
+              "i",
+              -0.26
+            ],
+            [
+              "s",
+              -1.62
+            ],
+            [
+              "lo",
+              -5.14
+            ],
+            [
+              "r",
+              -5.65
+            ],
+            [
+              "init",
+              -5.76
+            ]
+          ]
+        },
+        {
+          "line": 11,
+          "line_text": "loop(%i: i64, %acc: i64):",
+          "token": "acc",
+          "margin": 1.374,
+          "alts": [
+            [
+              "acc",
+              -0.23
+            ],
+            [
+              "s",
+              -1.6
+            ],
+            [
+              "ac",
+              -6.9
+            ],
+            [
+              "running",
+              -7.78
+            ],
+            [
+              " acc",
+              -8.13
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, init\ninit:\n  %last: i64 = sub.i64 %n, 1:i64\n  %lo: i64 = mul.i64 %last, 8:i64\n  %pl: ptr = ptradd.ptr %a, %lo\n  %vl: i64 = load.i64 %pl\n  %i0: i64 = sub.i64 %last, 1:i64\n  br loop(%i0, %vl)\nloop(%i: i64, %acc: i64):\n  %off: i64 = mul.i64 %i, 8:i64\n  %p: ptr = ptradd.ptr %a, %off\n  %v: i64 = load.i64 %p\n  %acc2: i64 = add.i64 %acc, %v\n  store.i64 %p, %acc2\n  %i2: i64 = sub.i64 %i, 1:i64\n  %more: bool = gt.i64 %i2, 0:i64\n  br %more, loop(%i2, %acc2), done\ndone:\n  ret\n"
+    },
+    {
+      "task_id": "d3_arr_rotate_left1",
+      "stratum": "mem_ptr",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_arr_rotate_left1 output slot 5 was 2, expected 1",
+      "n_gen_lines": 24,
+      "n_ref_lines": 24,
+      "struct_line_edits_vs_ref": 7,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "br %s, done, init",
+          "token": " done",
+          "margin": 0.038,
+          "alts": [
+            [
+              " done",
+              -1.13
+            ],
+            [
+              " ret",
+              -1.16
+            ],
+            [
+              " exit",
+              -1.44
+            ],
+            [
+              " fin",
+              -2.09
+            ],
+            [
+              " ok",
+              -8.04
+            ]
+          ]
+        },
+        {
+          "line": 12,
+          "line_text": "%po: i64 = mul.i64 %pi, 8:i64",
+          "token": "po",
+          "margin": 0.165,
+          "alts": [
+            [
+              "pi",
+              -0.7
+            ],
+            [
+              "po",
+              -0.86
+            ],
+            [
+              "pn",
+              -3.76
+            ],
+            [
+              "p",
+              -3.95
+            ],
+            [
+              "r",
+              -4.51
+            ]
+          ]
+        },
+        {
+          "line": 21,
+          "line_text": "store.i64 %pl, %saved",
+          "token": "pl",
+          "margin": 0.401,
+          "alts": [
+            [
+              "pl",
+              -0.54
+            ],
+            [
+              "a",
+              -0.94
+            ],
+            [
+              "lo",
+              -4.61
+            ],
+            [
+              "pp",
+              -4.87
+            ],
+            [
+              "al",
+              -5.31
+            ]
+          ]
+        },
+        {
+          "line": 18,
+          "line_text": "%m: bool = lt.i64 %pi, %last_i",
+          "token": "m",
+          "margin": 0.601,
+          "alts": [
+            [
+              "m",
+              -0.47
+            ],
+            [
+              "i",
+              -1.07
+            ],
+            [
+              "in",
+              -4.95
+            ],
+            [
+              "it",
+              -5.14
+            ],
+            [
+              "ti",
+              -5.58
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "br loop(0:i64)",
+          "token": "0",
+          "margin": 0.768,
+          "alts": [
+            [
+              "0",
+              -0.38
+            ],
+            [
+              "1",
+              -1.15
+            ],
+            [
+              "2",
+              -7.68
+            ],
+            [
+              "3",
+              -10.36
+            ],
+            [
+              "4",
+              -10.78
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %s: bool = le.i64 %n, 1:i64\n  br %s, done, init\ninit:\n  %last_i: i64 = sub.i64 %n, 1:i64\n  %lo: i64 = mul.i64 %last_i, 8:i64\n  %pl: ptr = ptradd.ptr %a, %lo\n  %saved: i64 = load.i64 %pl\n  br loop(0:i64)\nloop(%i: i64):\n  %pi: i64 = add.i64 %i, 1:i64\n  %po: i64 = mul.i64 %pi, 8:i64\n  %co: i64 = mul.i64 %i, 8:i64\n  %pp: ptr = ptradd.ptr %a, %po\n  %pc: ptr = ptradd.ptr %a, %co\n  %v: i64 = load.i64 %pp\n  store.i64 %pc, %v\n  %m: bool = lt.i64 %pi, %last_i\n  br %m, loop(%pi), fin\nfin:\n  store.i64 %pl, %saved\n  br done\ndone:\n  ret\n"
+    },
+    {
+      "task_id": "d3_bytes_xor_inplace",
+      "stratum": "mem_ptr",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_bytes_xor_inplace byte 16: got 90, expected 255",
+      "n_gen_lines": 13,
+      "n_ref_lines": 13,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 7,
+          "line_text": "%nb: i64 = xor.i64 %b, 0x5A:i64",
+          "token": "A",
+          "margin": 0.087,
+          "alts": [
+            [
+              "A",
+              -0.65
+            ],
+            [
+              "a",
+              -0.74
+            ],
+            [
+              "Ah",
+              -11.16
+            ],
+            [
+              "AL",
+              -11.21
+            ],
+            [
+              "ai",
+              -11.67
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%nb: i64 = xor.i64 %b, 0x5A:i64",
+          "token": "0",
+          "margin": 2.778,
+          "alts": [
+            [
+              "0",
+              -0.12
+            ],
+            [
+              "5",
+              -2.9
+            ],
+            [
+              "1",
+              -3.07
+            ],
+            [
+              "8",
+              -5.46
+            ],
+            [
+              "2",
+              -5.96
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %empty, done, loop(0:i64)",
+          "token": " done",
+          "margin": 2.956,
+          "alts": [
+            [
+              " done",
+              -0.07
+            ],
+            [
+              " ret",
+              -3.02
+            ],
+            [
+              " exit",
+              -4.74
+            ],
+            [
+              " fin",
+              -4.84
+            ],
+            [
+              " finish",
+              -9.44
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%empty: bool = le.i64 %n, 0:i64",
+          "token": "empty",
+          "margin": 3.117,
+          "alts": [
+            [
+              "empty",
+              -0.05
+            ],
+            [
+              "e",
+              -3.16
+            ],
+            [
+              "k",
+              -6.63
+            ],
+            [
+              "is",
+              -7.71
+            ],
+            [
+              "blank",
+              -8.71
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%nb: i64 = xor.i64 %b, 0x5A:i64",
+          "token": "nb",
+          "margin": 3.571,
+          "alts": [
+            [
+              "nb",
+              -0.07
+            ],
+            [
+              "x",
+              -3.64
+            ],
+            [
+              "xb",
+              -4.35
+            ],
+            [
+              "n",
+              -5.22
+            ],
+            [
+              "out",
+              -5.3
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, loop(0:i64)\nloop(%i: i64):\n  %bp: ptr = ptradd.ptr %p, %i\n  %b: i64 = load8.i64 %bp\n  %nb: i64 = xor.i64 %b, 0x5A:i64\n  store8.i64 %bp, %nb\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, loop(%i2), done\ndone:\n  ret\n"
+    },
+    {
+      "task_id": "d3_f32_hypot2",
+      "stratum": "float_simd",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_f32_hypot2(3.0, 4.0) returned 3.60555, expected 5",
+      "n_gen_lines": 5,
+      "n_ref_lines": 5,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "%s: f32 = add.f32 %xx, %y",
+          "token": " add",
+          "margin": 1.045,
+          "alts": [
+            [
+              " f",
+              -0.3
+            ],
+            [
+              " add",
+              -1.35
+            ],
+            [
+              " sqrt",
+              -8.4
+            ],
+            [
+              " mul",
+              -8.59
+            ],
+            [
+              " fm",
+              -9.6
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%s: f32 = add.f32 %xx, %y",
+          "token": "y",
+          "margin": 3.198,
+          "alts": [
+            [
+              "y",
+              -0.07
+            ],
+            [
+              "yy",
+              -3.27
+            ],
+            [
+              "xx",
+              -3.53
+            ],
+            [
+              "x",
+              -6.43
+            ],
+            [
+              "xy",
+              -8.42
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "%r: f32 = sqrt.f32 %s",
+          "token": "r",
+          "margin": 5.18,
+          "alts": [
+            [
+              "r",
+              -0.02
+            ],
+            [
+              "out",
+              -5.2
+            ],
+            [
+              "h",
+              -5.56
+            ],
+            [
+              "res",
+              -6.04
+            ],
+            [
+              "y",
+              -6.77
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%s: f32 = add.f32 %xx, %y",
+          "token": "xx",
+          "margin": 5.691,
+          "alts": [
+            [
+              "xx",
+              -0.0
+            ],
+            [
+              "yy",
+              -5.7
+            ],
+            [
+              "y",
+              -6.74
+            ],
+            [
+              "x",
+              -9.13
+            ],
+            [
+              "s",
+              -9.41
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%xx: f32 = mul.f32 %x, %x",
+          "token": "xx",
+          "margin": 5.951,
+          "alts": [
+            [
+              "xx",
+              -0.01
+            ],
+            [
+              "dx",
+              -5.96
+            ],
+            [
+              "x",
+              -6.1
+            ],
+            [
+              "xa",
+              -9.52
+            ],
+            [
+              "xs",
+              -9.89
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %xx: f32 = mul.f32 %x, %x\n  %s: f32 = add.f32 %xx, %y\n  %r: f32 = sqrt.f32 %s\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_f64_fma_poly",
+      "stratum": "float_simd",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_f64_fma_poly(1.5, -2.25, 0.75, 3.5) returned 16.875, expected 11.25",
+      "n_gen_lines": 5,
+      "n_ref_lines": 4,
+      "struct_line_edits_vs_ref": 2,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 4,
+          "line_text": "%r: f64 = add.f64 %t, %c",
+          "token": " add",
+          "margin": 0.468,
+          "alts": [
+            [
+              " f",
+              -0.49
+            ],
+            [
+              " add",
+              -0.95
+            ],
+            [
+              " mul",
+              -10.74
+            ],
+            [
+              ".add",
+              -11.06
+            ],
+            [
+              " Add",
+              -11.27
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%t: f64 = fma.f64 %a, %xx, %b",
+          "token": "a",
+          "margin": 1.437,
+          "alts": [
+            [
+              "xx",
+              -0.22
+            ],
+            [
+              "a",
+              -1.66
+            ],
+            [
+              "x",
+              -5.07
+            ],
+            [
+              "aa",
+              -6.63
+            ],
+            [
+              "b",
+              -7.43
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%t: f64 = fma.f64 %a, %xx, %b",
+          "token": ":",
+          "margin": 1.53,
+          "alts": [
+            [
+              ":",
+              -0.21
+            ],
+            [
+              "1",
+              -1.74
+            ],
+            [
+              "0",
+              -4.51
+            ],
+            [
+              "2",
+              -6.49
+            ],
+            [
+              "3",
+              -6.62
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%xx: f64 = mul.f64 %x, %x",
+          "token": "xx",
+          "margin": 1.995,
+          "alts": [
+            [
+              "xx",
+              -0.15
+            ],
+            [
+              "x",
+              -2.15
+            ],
+            [
+              "c",
+              -4.44
+            ],
+            [
+              "term",
+              -6.23
+            ],
+            [
+              "t",
+              -6.48
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%t: f64 = fma.f64 %a, %xx, %b",
+          "token": "t",
+          "margin": 2.081,
+          "alts": [
+            [
+              "t",
+              -0.18
+            ],
+            [
+              "term",
+              -2.26
+            ],
+            [
+              "p",
+              -3.7
+            ],
+            [
+              "m",
+              -4.41
+            ],
+            [
+              "c",
+              -5.02
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %xx: f64 = mul.f64 %x, %x\n  %t: f64 = fma.f64 %a, %xx, %b\n  %r: f64 = add.f64 %t, %c\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_rs_missing_empty_guard",
+      "stratum": "repair_semantic",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_rs_missing_empty_guard case 2 (a=[9, 2], n=2, extra=()) returned 2, expected 9",
+      "n_gen_lines": 12,
+      "n_ref_lines": 8,
+      "struct_line_edits_vs_ref": 8,
+      "local_hole_solvable": true,
+      "local_hole_depth": 1,
+      "local_hole_ops": [
+        "cmp_dir:lt->gt@L9"
+      ],
+      "local_hole_lines": [
+        9
+      ],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "br %empty, done(0:i64), loop(0:i64)",
+          "token": " done",
+          "margin": 0.85,
+          "alts": [
+            [
+              " done",
+              -0.8
+            ],
+            [
+              " zero",
+              -1.65
+            ],
+            [
+              " exit",
+              -1.82
+            ],
+            [
+              " ret",
+              -1.84
+            ],
+            [
+              " fin",
+              -3.54
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %empty, done(0:i64), loop(0:i64)",
+          "token": ")\n",
+          "margin": 1.689,
+          "alts": [
+            [
+              ")\n",
+              -0.17
+            ],
+            [
+              ",",
+              -1.86
+            ],
+            [
+              ")",
+              -12.2
+            ],
+            [
+              "),",
+              -12.9
+            ],
+            [
+              ")\r\n",
+              -13.37
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %empty, done(0:i64), loop(0:i64)",
+          "token": " loop",
+          "margin": 2.076,
+          "alts": [
+            [
+              " loop",
+              -0.12
+            ],
+            [
+              " load",
+              -2.2
+            ],
+            [
+              " ok",
+              -6.26
+            ],
+            [
+              " iter",
+              -7.3
+            ],
+            [
+              " read",
+              -7.82
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %empty, done(0:i64), loop(0:i64)",
+          "token": " br",
+          "margin": 2.432,
+          "alts": [
+            [
+              " br",
+              -0.08
+            ],
+            [
+              " %",
+              -2.52
+            ],
+            [
+              "br",
+              -11.95
+            ],
+            [
+              " %%",
+              -12.31
+            ],
+            [
+              "_br",
+              -13.55
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%empty: bool = le.i64 %n, 0:i64",
+          "token": "empty",
+          "margin": 4.044,
+          "alts": [
+            [
+              "empty",
+              -0.02
+            ],
+            [
+              "e",
+              -4.06
+            ],
+            [
+              "blank",
+              -9.92
+            ],
+            [
+              " empty",
+              -10.58
+            ],
+            [
+              "v",
+              -10.8
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done(0:i64), loop(0:i64)\nloop(%i: i64):\n  %off: i64 = mul.i64 %i, 8:i64\n  %p: ptr = ptradd.ptr %a, %off\n  %v: i64 = load.i64 %p\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, loop(%i2), done(%v)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_k_2d_fill_i32",
+      "stratum": "gpu_kernel",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_k_2d_fill_i32[1] (elem 1): got 13, expected 1",
+      "n_gen_lines": 18,
+      "n_ref_lines": 17,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 13,
+          "line_text": "%val64: i64 = mul.i64 %idx, 13:i64",
+          "token": "3",
+          "margin": 0.136,
+          "alts": [
+            [
+              "3",
+              -1.36
+            ],
+            [
+              ":i",
+              -1.5
+            ],
+            [
+              "2",
+              -1.57
+            ],
+            [
+              "0",
+              -2.19
+            ],
+            [
+              "7",
+              -2.68
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "%val64: i64 = mul.i64 %idx, 13:i64",
+          "token": "val",
+          "margin": 0.461,
+          "alts": [
+            [
+              "val",
+              -0.52
+            ],
+            [
+              "v",
+              -0.99
+            ],
+            [
+              "k",
+              -4.19
+            ],
+            [
+              "cur",
+              -5.19
+            ],
+            [
+              "tv",
+              -5.74
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "%val64: i64 = mul.i64 %idx, 13:i64",
+          "token": "1",
+          "margin": 1.165,
+          "alts": [
+            [
+              "4",
+              -0.59
+            ],
+            [
+              "1",
+              -1.75
+            ],
+            [
+              "3",
+              -2.08
+            ],
+            [
+              "2",
+              -2.76
+            ],
+            [
+              "8",
+              -3.58
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "%val64: i64 = mul.i64 %idx, 13:i64",
+          "token": "6",
+          "margin": 1.828,
+          "alts": [
+            [
+              "6",
+              -0.16
+            ],
+            [
+              ":",
+              -1.99
+            ],
+            [
+              "3",
+              -4.68
+            ],
+            [
+              "_i",
+              -7.29
+            ],
+            [
+              "0",
+              -8.49
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "%val64: i64 = mul.i64 %idx, 13:i64",
+          "token": " mul",
+          "margin": 2.72,
+          "alts": [
+            [
+              " mul",
+              -0.13
+            ],
+            [
+              " add",
+              -2.85
+            ],
+            [
+              " z",
+              -3.53
+            ],
+            [
+              " trunc",
+              -4.1
+            ],
+            [
+              " sext",
+              -5.97
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %x: i64 = global_id 0:i64\n  %y: i64 = global_id 1:i64\n  %ox: bool = ge.i64 %x, %w\n  %oy: bool = ge.i64 %y, %h\n  %oob: bool = or.bool %ox, %oy\n  br %oob, done, work\nwork:\n  %yw: i64 = mul.i64 %y, %w\n  %idx: i64 = add.i64 %yw, %x\n  %off: i64 = mul.i64 %idx, 4:i64\n  %po: ptr = ptradd.ptr %out, %off\n  %val64: i64 = mul.i64 %idx, 13:i64\n  %val32: i32 = trunc.i32 %val64\n  store.i32 %po, %val32\n  br done\ndone:\n  ret\n"
+    }
+  ],
+  "records_7b": [
+    {
+      "task_id": "d3_uclamp_i64",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_uclamp_i64(5, 10, 20) returned 15, expected 10",
+      "n_gen_lines": 14,
+      "n_ref_lines": 6,
+      "struct_line_edits_vs_ref": 10,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 5,
+          "line_text": "%r: i64 = add.i64 %v, %lo",
+          "token": " add",
+          "margin": 0.073,
+          "alts": [
+            [
+              " add",
+              -1.18
+            ],
+            [
+              " min",
+              -1.26
+            ],
+            [
+              " select",
+              -1.44
+            ],
+            [
+              " mov",
+              -2.71
+            ],
+            [
+              " sub",
+              -3.25
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "br %c2, gt_blk(%x), ok_blk(%x)",
+          "token": "(%",
+          "margin": 0.083,
+          "alts": [
+            [
+              "(%",
+              -0.65
+            ],
+            [
+              "\n",
+              -0.74
+            ],
+            [
+              "(",
+              -10.08
+            ],
+            [
+              "(\"%",
+              -10.7
+            ],
+            [
+              "()\n",
+              -10.86
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%c1: bool = ult.i64 %x, %lo",
+          "token": "1",
+          "margin": 0.12,
+          "alts": [
+            [
+              "1",
+              -0.64
+            ],
+            [
+              "0",
+              -0.76
+            ],
+            [
+              "2",
+              -8.47
+            ],
+            [
+              "3",
+              -9.72
+            ],
+            [
+              ":",
+              -10.81
+            ]
+          ]
+        },
+        {
+          "line": 11,
+          "line_text": "%r2: i64 = sub.i64 %v2, %lo",
+          "token": "lo",
+          "margin": 0.173,
+          "alts": [
+            [
+              "lo",
+              -0.61
+            ],
+            [
+              "hi",
+              -0.79
+            ],
+            [
+              "v",
+              -6.58
+            ],
+            [
+              "x",
+              -7.26
+            ],
+            [
+              "r",
+              -9.27
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "ret %r",
+          "token": " ret",
+          "margin": 0.176,
+          "alts": [
+            [
+              " ret",
+              -0.61
+            ],
+            [
+              " br",
+              -0.79
+            ],
+            [
+              " %",
+              -5.6
+            ],
+            [
+              " return",
+              -7.64
+            ],
+            [
+              " call",
+              -10.0
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %c1: bool = ult.i64 %x, %lo\n  br %c1, lt_blk(%x), chk2\nlt_blk(%v: i64):\n  %r: i64 = add.i64 %v, %lo\n  ret %r\nchk2:\n  %c2: bool = ugt.i64 %x, %hi\n  br %c2, gt_blk(%x), ok_blk(%x)\ngt_blk(%v2: i64):\n  %r2: i64 = sub.i64 %v2, %lo\n  ret %r2\nok_blk(%v3: i64):\n  ret %v3\n"
+    },
+    {
+      "task_id": "d3_median3_i64",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_median3_i64(1, 2, 3) returned 1, expected 2",
+      "n_gen_lines": 17,
+      "n_ref_lines": 9,
+      "struct_line_edits_vs_ref": 13,
+      "local_hole_solvable": true,
+      "local_hole_depth": 2,
+      "local_hole_ops": [
+        "swap_ops:lt.i64@L5",
+        "br_swap@L9"
+      ],
+      "local_hole_lines": [
+        5,
+        9
+      ],
+      "logprob_top6_localized_bug": true,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "br %c1, br1, br2",
+          "token": " br",
+          "margin": 0.087,
+          "alts": [
+            [
+              " br",
+              -0.65
+            ],
+            [
+              " %",
+              -0.74
+            ],
+            [
+              " select",
+              -9.36
+            ],
+            [
+              " b",
+              -9.46
+            ],
+            [
+              " branch",
+              -10.04
+            ]
+          ]
+        },
+        {
+          "line": 9,
+          "line_text": "br %c3, br5, br6",
+          "token": "5",
+          "margin": 0.147,
+          "alts": [
+            [
+              "5",
+              -0.71
+            ],
+            [
+              "3",
+              -0.85
+            ],
+            [
+              "4",
+              -2.54
+            ],
+            [
+              "6",
+              -7.23
+            ],
+            [
+              "7",
+              -8.38
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%c1: bool = lt.i64 %a, %b",
+          "token": " lt",
+          "margin": 0.522,
+          "alts": [
+            [
+              " lt",
+              -0.48
+            ],
+            [
+              " gt",
+              -1.0
+            ],
+            [
+              " le",
+              -4.57
+            ],
+            [
+              " ge",
+              -5.13
+            ],
+            [
+              "gt",
+              -9.39
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%c2: bool = lt.i64 %a, %c",
+          "token": "a",
+          "margin": 1.255,
+          "alts": [
+            [
+              "a",
+              -0.25
+            ],
+            [
+              "b",
+              -1.51
+            ],
+            [
+              "c",
+              -5.85
+            ],
+            [
+              "ab",
+              -13.03
+            ],
+            [
+              "A",
+              -13.6
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "ret %b",
+          "token": "b",
+          "margin": 1.733,
+          "alts": [
+            [
+              "b",
+              -0.17
+            ],
+            [
+              "c",
+              -1.9
+            ],
+            [
+              "a",
+              -5.21
+            ],
+            [
+              "d",
+              -13.21
+            ],
+            [
+              " b",
+              -13.68
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %c1: bool = lt.i64 %a, %b\n  br %c1, br1, br2\nbr1:\n  %c2: bool = lt.i64 %a, %c\n  br %c2, br3, br4\nbr2:\n  %c3: bool = lt.i64 %b, %c\n  br %c3, br5, br6\nbr3:\n  ret %a\nbr4:\n  ret %b\nbr5:\n  ret %b\nbr6:\n  ret %c\n"
+    },
+    {
+      "task_id": "d3_sat_sub_i32",
+      "stratum": "int_bit",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_sat_sub_i32(-2147483648, 1) returned 2147483647, expected -2147483648",
+      "n_gen_lines": 7,
+      "n_ref_lines": 10,
+      "struct_line_edits_vs_ref": 8,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "%lo_ok: bool = lt.i32 %d, -2147483648:i32",
+          "token": "lo",
+          "margin": 0.3,
+          "alts": [
+            [
+              "lo",
+              -0.67
+            ],
+            [
+              "lt",
+              -0.97
+            ],
+            [
+              "cl",
+              -3.52
+            ],
+            [
+              "c",
+              -3.73
+            ],
+            [
+              "gt",
+              -4.3
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "%lo_ok: bool = lt.i32 %d, -2147483648:i32",
+          "token": "_ok",
+          "margin": 1.197,
+          "alts": [
+            [
+              "_ok",
+              -0.32
+            ],
+            [
+              ":",
+              -1.51
+            ],
+            [
+              "_b",
+              -3.46
+            ],
+            [
+              "_c",
+              -5.34
+            ],
+            [
+              "ok",
+              -5.64
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%d: i32 = sub.i32 %a, %b",
+          "token": "d",
+          "margin": 1.412,
+          "alts": [
+            [
+              "d",
+              -0.47
+            ],
+            [
+              "r",
+              -1.88
+            ],
+            [
+              "diff",
+              -1.89
+            ],
+            [
+              "s",
+              -4.91
+            ],
+            [
+              "m",
+              -4.92
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "%c1: i32 = select.i32 %lo_ok, -2147483648:i32, %d",
+          "token": "c",
+          "margin": 1.822,
+          "alts": [
+            [
+              "c",
+              -0.29
+            ],
+            [
+              "hi",
+              -2.11
+            ],
+            [
+              "d",
+              -3.11
+            ],
+            [
+              "cl",
+              -3.12
+            ],
+            [
+              "r",
+              -3.93
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%c2: i32 = select.i32 %hi_ok, 2147483647:i32, %c1",
+          "token": "c",
+          "margin": 3.11,
+          "alts": [
+            [
+              "c",
+              -0.05
+            ],
+            [
+              "r",
+              -3.16
+            ],
+            [
+              "hi",
+              -6.48
+            ],
+            [
+              "res",
+              -6.7
+            ],
+            [
+              "fin",
+              -7.8
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %d: i32 = sub.i32 %a, %b\n  %lo_ok: bool = lt.i32 %d, -2147483648:i32\n  %c1: i32 = select.i32 %lo_ok, -2147483648:i32, %d\n  %hi_ok: bool = gt.i32 %c1, 2147483647:i32\n  %c2: i32 = select.i32 %hi_ok, 2147483647:i32, %c1\n  ret %c2\n"
+    },
+    {
+      "task_id": "d3_log2_floor_u64",
+      "stratum": "int_bit",
+      "status": "compile_err"
+    },
+    {
+      "task_id": "d3_collatz_steps",
+      "stratum": "cfg_loop",
+      "failure_kind": "runtime_error",
+      "oracle_summary": "Generated binary timed out after 0.30s (possible infinite loop)",
+      "n_gen_lines": 19,
+      "n_ref_lines": 17,
+      "struct_line_edits_vs_ref": 2,
+      "local_hole_solvable": true,
+      "local_hole_depth": 1,
+      "local_hole_ops": [
+        "const_pm1:1->2@L11"
+      ],
+      "local_hole_lines": [
+        11
+      ],
+      "logprob_top6_localized_bug": true,
+      "top5_uncertain_tokens": [
+        {
+          "line": 8,
+          "line_text": "%lsb: i64 = and.i64 %v2, 1:i64",
+          "token": "ls",
+          "margin": 0.158,
+          "alts": [
+            [
+              "ls",
+              -0.8
+            ],
+            [
+              "even",
+              -0.96
+            ],
+            [
+              "odd",
+              -2.18
+            ],
+            [
+              "r",
+              -4.54
+            ],
+            [
+              "t",
+              -5.06
+            ]
+          ]
+        },
+        {
+          "line": 11,
+          "line_text": "%t1: i64 = shr.i64 %m, 1:i64",
+          "token": " shr",
+          "margin": 0.208,
+          "alts": [
+            [
+              " shr",
+              -1.13
+            ],
+            [
+              " sub",
+              -1.34
+            ],
+            [
+              " add",
+              -1.93
+            ],
+            [
+              " mul",
+              -2.15
+            ],
+            [
+              " div",
+              -2.31
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%one: bool = eq.i64 %v, 1:i64",
+          "token": "one",
+          "margin": 0.214,
+          "alts": [
+            [
+              "one",
+              -0.67
+            ],
+            [
+              "done",
+              -0.88
+            ],
+            [
+              "ok",
+              -3.91
+            ],
+            [
+              "hit",
+              -4.25
+            ],
+            [
+              "term",
+              -5.16
+            ]
+          ]
+        },
+        {
+          "line": 15,
+          "line_text": "%vn: i64 = select.i64 %even, %t1, %t3",
+          "token": "vn",
+          "margin": 0.42,
+          "alts": [
+            [
+              "vn",
+              -0.76
+            ],
+            [
+              "sn",
+              -1.18
+            ],
+            [
+              "v",
+              -2.51
+            ],
+            [
+              "s",
+              -2.76
+            ],
+            [
+              "n",
+              -3.04
+            ]
+          ]
+        },
+        {
+          "line": 13,
+          "line_text": "%odd: bool = xor.bool %even, 1:bool",
+          "token": " xor",
+          "margin": 0.451,
+          "alts": [
+            [
+              " xor",
+              -0.74
+            ],
+            [
+              " ne",
+              -1.19
+            ],
+            [
+              " not",
+              -2.21
+            ],
+            [
+              " %",
+              -2.77
+            ],
+            [
+              " and",
+              -3.85
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %bad: bool = le.i64 %n, 1:i64\n  br %bad, done(0:i64), loop(%n, 0:i64)\nloop(%v: i64, %s: i64):\n  %one: bool = eq.i64 %v, 1:i64\n  br %one, done(%s), step(%v, %s)\nstep(%v2: i64, %s2: i64):\n  %lsb: i64 = and.i64 %v2, 1:i64\n  %even: bool = eq.i64 %lsb, 0:i64\n  %m: i64 = add.i64 %v2, %v2\n  %t1: i64 = shr.i64 %m, 1:i64\n  %t2: i64 = mul.i64 %v2, 3:i64\n  %odd: bool = xor.bool %even, 1:bool\n  %t3: i64 = add.i64 %t2, 1:i64\n  %vn: i64 = select.i64 %even, %t1, %t3\n  %sn: i64 = add.i64 %s2, 1:i64\n  br loop(%vn, %sn)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_tri_number_inv",
+      "stratum": "cfg_loop",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_tri_number_inv(1,) returned 2, expected 1",
+      "n_gen_lines": 14,
+      "n_ref_lines": 10,
+      "struct_line_edits_vs_ref": 6,
+      "local_hole_solvable": true,
+      "local_hole_depth": 3,
+      "local_hole_ops": [
+        "cmp_flip:le->lt@L8",
+        "const_pm1:1->2@L5",
+        "const_pm1:2->3@L5"
+      ],
+      "local_hole_lines": [
+        8,
+        5,
+        5
+      ],
+      "logprob_top6_localized_bug": true,
+      "top5_uncertain_tokens": [
+        {
+          "line": 6,
+          "line_text": "%prod: i64 = mul.i64 %k, %term",
+          "token": "prod",
+          "margin": 0.01,
+          "alts": [
+            [
+              "prod",
+              -1.53
+            ],
+            [
+              "num",
+              -1.54
+            ],
+            [
+              "pr",
+              -1.86
+            ],
+            [
+              "t",
+              -2.5
+            ],
+            [
+              "out",
+              -2.65
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%div2: i64 = div.i64 %prod, 2:i64",
+          "token": " div",
+          "margin": 0.035,
+          "alts": [
+            [
+              " div",
+              -0.7
+            ],
+            [
+              " shr",
+              -0.74
+            ],
+            [
+              " mul",
+              -4.32
+            ],
+            [
+              " sar",
+              -4.86
+            ],
+            [
+              " add",
+              -6.01
+            ]
+          ]
+        },
+        {
+          "line": 4,
+          "line_text": "loop(%k: i64, %val: i64):",
+          "token": "val",
+          "margin": 0.117,
+          "alts": [
+            [
+              "val",
+              -0.83
+            ],
+            [
+              "t",
+              -0.95
+            ],
+            [
+              "num",
+              -2.47
+            ],
+            [
+              "s",
+              -4.22
+            ],
+            [
+              "v",
+              -4.47
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "next(%ik: i64, %ival: i64):",
+          "token": "ik",
+          "margin": 0.343,
+          "alts": [
+            [
+              "ik",
+              -1.05
+            ],
+            [
+              "next",
+              -1.39
+            ],
+            [
+              "i",
+              -2.4
+            ],
+            [
+              "ni",
+              -2.53
+            ],
+            [
+              "nx",
+              -2.77
+            ]
+          ]
+        },
+        {
+          "line": 6,
+          "line_text": "%prod: i64 = mul.i64 %k, %term",
+          "token": "k",
+          "margin": 0.403,
+          "alts": [
+            [
+              "k",
+              -0.51
+            ],
+            [
+              "term",
+              -0.92
+            ],
+            [
+              "val",
+              -6.92
+            ],
+            [
+              "kt",
+              -12.04
+            ],
+            [
+              " term",
+              -12.81
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %le0: bool = le.i64 %n, 0:i64\n  br %le0, done(0:i64), loop(0:i64, 0:i64)\nloop(%k: i64, %val: i64):\n  %term: i64 = add.i64 %k, 1:i64\n  %prod: i64 = mul.i64 %k, %term\n  %div2: i64 = div.i64 %prod, 2:i64\n  %ok: bool = le.i64 %div2, %n\n  br %ok, next(%k, %div2), done(%k)\nnext(%ik: i64, %ival: i64):\n  %kn: i64 = add.i64 %ik, 1:i64\n  br loop(%kn, %ival)\ndone(%r: i64):\n  ret %r\n"
+    },
+    {
+      "task_id": "d3_arr_suffix_sum_inplace",
+      "stratum": "mem_ptr",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_arr_suffix_sum_inplace output slot 4 was 14, expected 7",
+      "n_gen_lines": 20,
+      "n_ref_lines": 15,
+      "struct_line_edits_vs_ref": 6,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 14,
+          "line_text": "%acc2: i64 = add.i64 %v, %acc",
+          "token": "v",
+          "margin": 1.112,
+          "alts": [
+            [
+              "v",
+              -0.28
+            ],
+            [
+              "acc",
+              -1.4
+            ],
+            [
+              " acc",
+              -8.81
+            ],
+            [
+              "a",
+              -9.1
+            ],
+            [
+              "vl",
+              -9.89
+            ]
+          ]
+        },
+        {
+          "line": 8,
+          "line_text": "%vl: i64 = load.i64 %pl",
+          "token": "vl",
+          "margin": 1.503,
+          "alts": [
+            [
+              "vl",
+              -0.3
+            ],
+            [
+              "lv",
+              -1.81
+            ],
+            [
+              "last",
+              -2.38
+            ],
+            [
+              "l",
+              -6.27
+            ],
+            [
+              "v",
+              -7.31
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%last_i: i64 = sub.i64 %n, 1:i64",
+          "token": "_i",
+          "margin": 1.882,
+          "alts": [
+            [
+              ":",
+              -0.16
+            ],
+            [
+              "_i",
+              -2.04
+            ],
+            [
+              "_idx",
+              -4.09
+            ],
+            [
+              "i",
+              -6.21
+            ],
+            [
+              "_ind",
+              -8.21
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "br %empty, done, init",
+          "token": " done",
+          "margin": 2.011,
+          "alts": [
+            [
+              " done",
+              -0.29
+            ],
+            [
+              " ret",
+              -2.3
+            ],
+            [
+              " exit",
+              -2.35
+            ],
+            [
+              " fin",
+              -2.91
+            ],
+            [
+              " finish",
+              -9.1
+            ]
+          ]
+        },
+        {
+          "line": 7,
+          "line_text": "%pl: ptr = ptradd.ptr %a, %last_off",
+          "token": "pl",
+          "margin": 3.018,
+          "alts": [
+            [
+              "pl",
+              -0.06
+            ],
+            [
+              "last",
+              -3.07
+            ],
+            [
+              "p",
+              -4.75
+            ],
+            [
+              "lo",
+              -9.12
+            ],
+            [
+              "al",
+              -9.77
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, init\ninit:\n  %last_i: i64 = sub.i64 %n, 1:i64\n  %last_off: i64 = mul.i64 %last_i, 8:i64\n  %pl: ptr = ptradd.ptr %a, %last_off\n  %vl: i64 = load.i64 %pl\n  br loop(%last_i, %vl)\nloop(%i: i64, %acc: i64):\n  %off: i64 = mul.i64 %i, 8:i64\n  %p: ptr = ptradd.ptr %a, %off\n  %v: i64 = load.i64 %p\n  %acc2: i64 = add.i64 %v, %acc\n  store.i64 %p, %acc2\n  %i2: i64 = sub.i64 %i, 1:i64\n  %more: bool = ge.i64 %i2, 0:i64\n  br %more, loop(%i2, %acc2), done\ndone:\n  ret\n"
+    },
+    {
+      "task_id": "d3_arr_rotate_left1",
+      "stratum": "mem_ptr",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_arr_rotate_left1 output slot 4 was 1, expected 2",
+      "n_gen_lines": 26,
+      "n_ref_lines": 24,
+      "struct_line_edits_vs_ref": 14,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "br %s, exit, init",
+          "token": " exit",
+          "margin": 0.006,
+          "alts": [
+            [
+              " exit",
+              -1.25
+            ],
+            [
+              " ret",
+              -1.26
+            ],
+            [
+              " fin",
+              -1.45
+            ],
+            [
+              " done",
+              -1.67
+            ],
+            [
+              " out",
+              -5.83
+            ]
+          ]
+        },
+        {
+          "line": 14,
+          "line_text": "br %done, exit, body(%i)",
+          "token": " exit",
+          "margin": 0.175,
+          "alts": [
+            [
+              " exit",
+              -0.62
+            ],
+            [
+              " fin",
+              -0.8
+            ],
+            [
+              " done",
+              -5.53
+            ],
+            [
+              " wrap",
+              -6.47
+            ],
+            [
+              " term",
+              -6.65
+            ]
+          ]
+        },
+        {
+          "line": 10,
+          "line_text": "%l: i64 = load.i64 %pl",
+          "token": "l",
+          "margin": 0.203,
+          "alts": [
+            [
+              "l",
+              -1.47
+            ],
+            [
+              "hl",
+              -1.68
+            ],
+            [
+              "tl",
+              -1.84
+            ],
+            [
+              "vl",
+              -2.21
+            ],
+            [
+              "rl",
+              -2.96
+            ]
+          ]
+        },
+        {
+          "line": 16,
+          "line_text": "%im: i64 = sub.i64 %ic, 1:i64",
+          "token": " sub",
+          "margin": 0.317,
+          "alts": [
+            [
+              " sub",
+              -0.55
+            ],
+            [
+              " add",
+              -0.87
+            ],
+            [
+              " mul",
+              -6.14
+            ],
+            [
+              " mod",
+              -6.72
+            ],
+            [
+              " rem",
+              -7.8
+            ]
+          ]
+        },
+        {
+          "line": 5,
+          "line_text": "%last_i: i64 = sub.i64 %n, 1:i64",
+          "token": "_i",
+          "margin": 0.388,
+          "alts": [
+            [
+              "_i",
+              -0.97
+            ],
+            [
+              "_off",
+              -1.36
+            ],
+            [
+              "_idx",
+              -2.03
+            ],
+            [
+              "i",
+              -2.29
+            ],
+            [
+              ":",
+              -2.39
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %s: bool = le.i64 %n, 1:i64\n  br %s, exit, init\ninit:\n  %last_i: i64 = sub.i64 %n, 1:i64\n  %lo: i64 = mul.i64 %last_i, 8:i64\n  %hi: i64 = add.i64 %lo, 8:i64\n  %pl: ptr = ptradd.ptr %a, %lo\n  %ph: ptr = ptradd.ptr %a, %hi\n  %l: i64 = load.i64 %pl\n  br hdr(1:i64)\nhdr(%i: i64):\n  %done: bool = ge.i64 %i, %last_i\n  br %done, exit, body(%i)\nbody(%ic: i64):\n  %im: i64 = sub.i64 %ic, 1:i64\n  %off: i64 = mul.i64 %im, 8:i64\n  %on: i64 = add.i64 %off, 8:i64\n  %po: ptr = ptradd.ptr %a, %off\n  %pn: ptr = ptradd.ptr %a, %on\n  %v: i64 = load.i64 %po\n  store.i64 %pn, %v\n  %in: i64 = add.i64 %ic, 1:i64\n  br hdr(%in)\nexit:\n  ret\n"
+    },
+    {
+      "task_id": "d3_std_cstr_order_sign",
+      "stratum": "multi_std",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_std_cstr_order_sign case 2 ({'s': 'zebra', 's2': 'ant'}) returned 25, expected 1",
+      "n_gen_lines": 3,
+      "n_ref_lines": 7,
+      "struct_line_edits_vs_ref": 4,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 2,
+          "line_text": "%c: i64 = call cstr_cmp(%a, %b)",
+          "token": "c",
+          "margin": 2.343,
+          "alts": [
+            [
+              "c",
+              -0.1
+            ],
+            [
+              "r",
+              -2.44
+            ],
+            [
+              "cmp",
+              -6.21
+            ],
+            [
+              "rc",
+              -7.28
+            ],
+            [
+              "raw",
+              -8.55
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "ret %c",
+          "token": " ret",
+          "margin": 3.806,
+          "alts": [
+            [
+              " ret",
+              -0.02
+            ],
+            [
+              " %",
+              -3.83
+            ],
+            [
+              " br",
+              -9.48
+            ],
+            [
+              "(ret",
+              -10.72
+            ],
+            [
+              " -",
+              -10.88
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%c: i64 = call cstr_cmp(%a, %b)",
+          "token": ":",
+          "margin": 9.241,
+          "alts": [
+            [
+              ":",
+              -0.0
+            ],
+            [
+              "0",
+              -9.24
+            ],
+            [
+              "1",
+              -11.23
+            ],
+            [
+              "3",
+              -12.36
+            ],
+            [
+              "2",
+              -12.8
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%c: i64 = call cstr_cmp(%a, %b)",
+          "token": "(%",
+          "margin": 10.936,
+          "alts": [
+            [
+              "(%",
+              -0.0
+            ],
+            [
+              "(\"%",
+              -10.94
+            ],
+            [
+              "(...",
+              -11.04
+            ],
+            [
+              " (%",
+              -12.02
+            ],
+            [
+              "('%",
+              -12.5
+            ]
+          ]
+        },
+        {
+          "line": 3,
+          "line_text": "ret %c",
+          "token": "c",
+          "margin": 11.498,
+          "alts": [
+            [
+              "c",
+              -0.0
+            ],
+            [
+              "r",
+              -11.5
+            ],
+            [
+              "t",
+              -16.37
+            ],
+            [
+              "k",
+              -17.21
+            ],
+            [
+              "s",
+              -17.3
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %c: i64 = call cstr_cmp(%a, %b)\n  ret %c\n"
+    },
+    {
+      "task_id": "d3_std_vec_reflect_norm",
+      "stratum": "multi_std",
+      "failure_kind": "oracle_mismatch",
+      "oracle_summary": "d3_std_vec_reflect_norm case 0 lane 1: got 7, expected 1",
+      "n_gen_lines": 3,
+      "n_ref_lines": 4,
+      "struct_line_edits_vs_ref": 1,
+      "local_hole_solvable": false,
+      "local_hole_depth": null,
+      "local_hole_ops": [],
+      "local_hole_lines": [],
+      "logprob_top6_localized_bug": false,
+      "top5_uncertain_tokens": [
+        {
+          "line": 3,
+          "line_text": "ret %rf",
+          "token": " ret",
+          "margin": 1.187,
+          "alts": [
+            [
+              " ret",
+              -0.27
+            ],
+            [
+              " %",
+              -1.45
+            ],
+            [
+              " call",
+              -9.2
+            ],
+            [
+              " return",
+              -9.52
+            ],
+            [
+              " br",
+              -9.77
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%rf: f32x4 = call vec_reflect(%d, %n)",
+          "token": "rf",
+          "margin": 1.734,
+          "alts": [
+            [
+              "rf",
+              -0.47
+            ],
+            [
+              "r",
+              -2.2
+            ],
+            [
+              "u",
+              -2.74
+            ],
+            [
+              "f",
+              -2.94
+            ],
+            [
+              "n",
+              -3.53
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%rf: f32x4 = call vec_reflect(%d, %n)",
+          "token": " call",
+          "margin": 6.066,
+          "alts": [
+            [
+              " call",
+              -0.01
+            ],
+            [
+              " normalize",
+              -6.07
+            ],
+            [
+              " vec",
+              -6.23
+            ],
+            [
+              " load",
+              -7.74
+            ],
+            [
+              " cal",
+              -8.9
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%rf: f32x4 = call vec_reflect(%d, %n)",
+          "token": ":",
+          "margin": 6.288,
+          "alts": [
+            [
+              ":",
+              -0.01
+            ],
+            [
+              "n",
+              -6.29
+            ],
+            [
+              "c",
+              -6.49
+            ],
+            [
+              "3",
+              -7.34
+            ],
+            [
+              "0",
+              -8.47
+            ]
+          ]
+        },
+        {
+          "line": 2,
+          "line_text": "%rf: f32x4 = call vec_reflect(%d, %n)",
+          "token": "(%",
+          "margin": 7.242,
+          "alts": [
+            [
+              "(%",
+              -0.0
+            ],
+            [
+              "(f",
+              -7.24
+            ],
+            [
+              "(\"%",
+              -8.73
+            ],
+            [
+              "($",
+              -9.5
+            ],
+            [
+              " (%",
+              -9.57
+            ]
+          ]
+        }
+      ],
+      "generated_body": "\nentry:\n  %rf: f32x4 = call vec_reflect(%d, %n)\n  ret %rf\n"
+    }
+  ]
+}

@@ -90,6 +90,8 @@ def main() -> int:
     ap.add_argument("--rig-solver-harvest", default="")
     ap.add_argument("--rig-solver-no-compile", action="store_true")
     ap.add_argument("--rig-solver-no-semantic", action="store_true")
+    ap.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
+    ap.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
     args = ap.parse_args()
 
     if not args.hf and not args.model_path:
@@ -185,6 +187,8 @@ def main() -> int:
                 bench_cmd.append("--rig-solver-no-compile")
             if args.rig_solver_no_semantic:
                 bench_cmd.append("--rig-solver-no-semantic")
+        if args.rig_sketch:
+            bench_cmd.extend(["--rig-sketch", "--rig-sketch-budget-ms", str(args.rig_sketch_budget_ms)])
         p = subprocess.run(
             bench_cmd,
             cwd=str(ROOT),

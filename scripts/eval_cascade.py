@@ -139,6 +139,8 @@ def main() -> int:
     ap.add_argument("--rig-solver-harvest", default="")
     ap.add_argument("--rig-solver-no-compile", action="store_true")
     ap.add_argument("--rig-solver-no-semantic", action="store_true")
+    ap.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
+    ap.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
     args = ap.parse_args()
 
     load_str = _query_pulse()
@@ -188,6 +190,8 @@ def main() -> int:
             temperature=0.0,
             max_tokens=512,
             prompt_version=args.fast_prompt,
+            capture_logprobs=bool(args.rig_sketch),
+            top_logprobs=5,
         )
         w_strong = OpenAICompatWorker(
             base_url=f"http://127.0.0.1:{args.strong_port}",
@@ -195,6 +199,8 @@ def main() -> int:
             temperature=0.0,
             max_tokens=512,
             prompt_version=args.strong_prompt,
+            capture_logprobs=bool(args.rig_sketch),
+            top_logprobs=5,
         )
         worker = CascadedWorker(
             fast=w_fast,
@@ -209,9 +215,11 @@ def main() -> int:
                 wave_size=args.rig_solver_workers,
                 enable_compile_repair=not args.rig_solver_no_compile,
                 enable_semantic_search=not args.rig_solver_no_semantic,
+                use_rig_sketch=bool(args.rig_sketch),
+                rig_sketch_budget_ms=args.rig_sketch_budget_ms,
                 harvest_path=args.rig_solver_harvest or None,
             )
-            if args.rig_solver
+            if (args.rig_solver or args.rig_sketch)
             else None
         )
         report = run_benchmark_suite(

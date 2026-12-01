@@ -157,6 +157,9 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp201b` | `dev_v3` | `Rai2-7B-v5.2 Q4_K_M + Wave1(562dc91) + RigSolver(50ms)` | 6144 MiB, 8192 MiB | 124/144 | 124/144 | 16/16 (0) | **0.950** | 280.2 | 77.0 ms | 626 ms | **measured** |
 | `exp202a` | `dev_v3` | `1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2` | 6983 MiB, 8192 MiB | 107/144 | 128/144 | 16/16 (0) | **1.378** | 438.5 | 30.6 ms | 379 ms | **measured** |
 | `exp202b` | `dev_v3` | `1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2 + Wave1(562dc91)` | 6963 MiB, 8192 MiB | 107/144 | 128/144 | 16/16 (0) | **1.387** | 439.1 | 28.9 ms | 376 ms | **measured** |
+| `exp207a` | `dev_v3` | `Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms) + RigSketch(100ms)` | 2864 MiB, 8192 MiB | 111/144 | 114/144 | 16/16 (1) | **1.730** | 559.6 | 24.9 ms | 300 ms | **measured** |
+| `exp207b` | `dev_v3` | `Rai2-7B-v5.2 Q4_K_M + RigSolver(50ms) + RigSketch(100ms)` | 6118 MiB, 8192 MiB | 124/144 | 126/144 | 16/16 (0) | **0.918** | 258.8 | 80.5 ms | 702 ms | **measured** |
+| `exp207c` | `dev_v3` | `1.5B-RLVR -> RigSolver+RigSketch -> 7B-v5.2` | 6872 MiB, 8192 MiB | 111/144 | 132/144 | 16/16 (0) | **1.334** | 412.1 | 30.0 ms | 393 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1374,4 +1377,28 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 14}`
 - **Artifact:** `results/dev_v3/exp202b.json`
 - **Analysis:** pre_route=none skip=0/160 esc=37; compile_errs=27, oracle_errs=24, scope_errs=1, runtime_errs=1.
+- **Next lead:** 
+
+### `exp207a` — Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms) + RigSketch(100ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T19:07:22Z` | **Commit:** `7315b42` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 16 of 240 W, no game, no memory pressure`
+- **Hypothesis:** §8.2 RigSketch Single-ELF + logit-guided multi-hole collapse on 1.5B-v5.2 dev_v3 (pinned f51bb95)
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 17}`
+- **Artifact:** `results/dev_v3/exp207a.json`
+- **Analysis:** compile_errs=32, oracle_errs=29, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp207b` — Rai2-7B-v5.2 Q4_K_M + RigSolver(50ms) + RigSketch(100ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T19:09:48Z` | **Commit:** `7315b42` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.5 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** §8.2 RigSketch Single-ELF + logit-guided multi-hole collapse on 7B-v5.2 dev_v3 (pinned f51bb95)
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 10}`
+- **Artifact:** `results/dev_v3/exp207b.json`
+- **Analysis:** compile_errs=18, oracle_errs=16, scope_errs=2, runtime_errs=2.
+- **Next lead:** 
+
+### `exp207c` — 1.5B-RLVR -> RigSolver+RigSketch -> 7B-v5.2 (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T19:12:02Z` | **Commit:** `7315b42` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.6 of 16 cores, gpu draws 19 of 240 W, no game, no memory pressure`
+- **Hypothesis:** §8.2 RigSketch inside 3-stage hybrid resident cascade on dev_v3 (pinned f51bb95)
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 20}`
+- **Artifact:** `results/dev_v3/exp207c.json`
+- **Analysis:** pre_route=none skip=0/160 esc=33; compile_errs=26, oracle_errs=16, scope_errs=1, runtime_errs=2.
 - **Next lead:** 

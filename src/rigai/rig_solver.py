@@ -65,6 +65,8 @@ class RigSolverConfig:
     enable_scope_repair: bool = True
     enable_compile_repair: bool = True
     enable_semantic_search: bool = True
+    use_rig_sketch: bool = False
+    rig_sketch_budget_ms: float = 100.0
     harvest_path: str | None = None
 
 

@@ -28,9 +28,12 @@ from rigai.protocol import (
     WorkerContext,
 )
 from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line
+from rigai.rig_sketch import run_rig_sketch
 from rigai.rig_solver import (
     RigSolverConfig,
     RigSolverOutcome,
+    RigSolverRepairRecord,
+    _append_harvest_record,
     solve_compile_failure,
     solve_scope_failure,
     solve_semantic_failure,
@@ -518,6 +521,80 @@ def run_work_order(
                         base_compile_ms=comp.elapsed_ms,
                         base_oracle_ms=oracle_res.elapsed_ms,
                     )
+                if solver_cfg.use_rig_sketch:
+                    sk_out = run_rig_sketch(
+                        original_source=original_source,
+                        fn_name=fn_name,
+                        failing_body=norm_body,
+                        failing_oracle=oracle_res,
+                        check_name=order.acceptance.check_name,
+                        target_filename=target_path.name,
+                        token_logprobs=candidate.token_logprobs,
+                        raw_text=candidate.raw_text,
+                        rigc_bin=rigc_bin,
+                        budget_ms=solver_cfg.rig_sketch_budget_ms,
+                        max_workers=solver_cfg.max_workers,
+                    )
+                    rs_ms += sk_out.elapsed_ms
+                    rs_s1_t += sk_out.combos_swept
+                    rs_s1_s += sk_out.stage2_checked
+                    if sk_out.rescued and sk_out.repaired_body is not None:
+                        try:
+                            sk_patched, sk_norm = replace_function_body(
+                                original_source, fn_name, sk_out.repaired_body
+                            )
+                            with tempfile.TemporaryDirectory(prefix="rigsketch_scope_") as sk_tmp:
+                                sk_td = Path(sk_tmp)
+                                sk_pf = sk_td / target_path.name
+                                sk_pf.write_text(sk_patched, encoding="utf-8")
+                                sk_ent = ensure_entry_wrapper(sk_td, sk_pf)
+                                sk_map = inspect_map(rigc_bin, sk_ent)
+                                sk_scope_err = verify_map_scope(sk_map, order.scope, baseline_fn_names)
+                        except (RigSourceError, VerifierInfraError):
+                            sk_scope_err = "scope_check_failed"
+                        if sk_scope_err is None:
+                            sk_diff = make_unified_diff(
+                                target_path.name, original_source, sk_patched
+                            )
+                            sk_rec = RigSolverRepairRecord(
+                                order_id=order.order_id,
+                                function_name=fn_name,
+                                compiler_revision=actual_compiler_rev,
+                                failure_kind=oracle_res.failure_kind or "oracle_mismatch",
+                                repair_phase=sk_out.phase or "rig_sketch",
+                                mutation_ops=sk_out.ops_applied,
+                                guilty_lines=(),
+                                original_body=norm_body,
+                                verified_body=sk_norm,
+                                minimal_patch_diff=sk_diff,
+                                counterexample=oracle_res.failing_input,
+                                expected=oracle_res.expected,
+                                actual=oracle_res.actual,
+                                diagnostic=None,
+                                stage1_tested=sk_out.combos_swept,
+                                stage1_survivors=sk_out.stage2_checked,
+                                stage2_tested=sk_out.stage2_checked,
+                                elapsed_ms=sk_out.elapsed_ms,
+                            )
+                            if solver_cfg.harvest_path:
+                                _append_harvest_record(solver_cfg.harvest_path, sk_rec)
+                            sk_outcome = RigSolverOutcome(
+                                rescued=True,
+                                verified_body=sk_norm,
+                                patched_source=sk_patched,
+                                compile_ms=sk_out.single_elf_compile_ms,
+                                oracle_ms=sk_out.single_elf_sweep_ms,
+                                elapsed_ms=rs_ms,
+                                stage1_tested=rs_s1_t,
+                                stage1_survivors=rs_s1_s,
+                                stage2_tested=sk_out.stage2_checked,
+                                repair_record=sk_rec,
+                            )
+                            return _return_solver_rescue(
+                                sk_outcome,
+                                base_compile_ms=comp.elapsed_ms,
+                                base_oracle_ms=oracle_res.elapsed_ms,
+                            )
             fb_kind = (
                 "runtime_error"
                 if oracle_res.failure_kind == "runtime_error"

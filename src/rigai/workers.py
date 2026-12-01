@@ -229,7 +229,11 @@ def build_worker_messages(
 _THINK_RE = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
 
 
-def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
+def parse_worker_text(
+    text: str,
+    usage: TokenUsage,
+    token_logprobs: tuple[dict[str, object], ...] = (),
+) -> WorkerCandidate:
     cleaned = _THINK_RE.sub("", text).strip()
     clarify_m = _CLARIFY_RE.match(cleaned)
     if clarify_m:
@@ -238,6 +242,7 @@ def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
             question=clarify_m.group(1).strip(),
             usage=usage,
             raw_text=text,
+            token_logprobs=token_logprobs,
         )
 
     fence_m = _FENCE_RE.search(cleaned)
@@ -247,6 +252,7 @@ def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
         body=body,
         usage=usage,
         raw_text=text,
+        token_logprobs=token_logprobs,
     )
 
 
@@ -265,6 +271,8 @@ class OpenAICompatWorker:
         grammar_mode: GrammarMode = "none",
         prompt_version: PromptVersion = "v1",
         repair_prompt_version: PromptVersion | None = None,
+        capture_logprobs: bool = False,
+        top_logprobs: int = 5,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -275,6 +283,8 @@ class OpenAICompatWorker:
         self.grammar_mode: GrammarMode = grammar_mode
         self.prompt_version: PromptVersion = prompt_version
         self.repair_prompt_version: PromptVersion | None = repair_prompt_version
+        self.capture_logprobs = capture_logprobs
+        self.top_logprobs = max(1, int(top_logprobs))
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
         use_grammar = self.grammar_mode != "none"
@@ -292,6 +302,9 @@ class OpenAICompatWorker:
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
+        if self.capture_logprobs:
+            body_obj["logprobs"] = True
+            body_obj["top_logprobs"] = self.top_logprobs
         if use_grammar:
             body_obj["grammar"] = build_rig_body_grammar(
                 ret_type=context.work_order.scope.expected_ret,
@@ -327,6 +340,25 @@ class OpenAICompatWorker:
         if not choices:
             raise RuntimeError(f"Worker endpoint returned no choices: {raw_resp}")
         text = choices[0].get("message", {}).get("content", "") or ""
+        parsed_lps: list[dict[str, object]] = []
+        if self.capture_logprobs:
+            lp_content = (choices[0].get("logprobs") or {}).get("content") or []
+            for item in lp_content:
+                tops = item.get("top_logprobs") or []
+                margin = (
+                    float(tops[0].get("logprob", 0.0)) - float(tops[1].get("logprob", -20.0))
+                    if len(tops) >= 2
+                    else 20.0
+                )
+                parsed_lps.append({
+                    "token": str(item.get("token", "")),
+                    "logprob": float(item.get("logprob", 0.0)),
+                    "margin": round(margin, 4),
+                    "top_alts": [
+                        (str(t.get("token", "")), round(float(t.get("logprob", -20.0)), 3))
+                        for t in tops[: self.top_logprobs]
+                    ],
+                })
         usage_raw = raw_resp.get("usage") or {}
         timings = raw_resp.get("timings") or {}
         prompt_tokens = int(usage_raw.get("prompt_tokens", timings.get("prompt_n", 0)))
@@ -359,7 +391,7 @@ class OpenAICompatWorker:
             prompt_tok_s=prompt_tok_s,
             decode_tok_s=decode_tok_s,
         )
-        return parse_worker_text(text, usage)
+        return parse_worker_text(text, usage, tuple(parsed_lps))
 
 
 PreRouteMode = Literal["none", "kernel", "heavy"]

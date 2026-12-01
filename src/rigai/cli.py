@@ -260,6 +260,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             grammar_mode=args.grammar,
             prompt_version=args.prompt_version,
             repair_prompt_version=args.repair_prompt_version or None,
+            capture_logprobs=bool(args.rig_sketch),
+            top_logprobs=5,
         )
     solver_cfg = (
         RigSolverConfig(
@@ -269,9 +271,11 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             wave_size=args.rig_solver_workers,
             enable_compile_repair=not args.rig_solver_no_compile,
             enable_semantic_search=not args.rig_solver_no_semantic,
+            use_rig_sketch=bool(args.rig_sketch),
+            rig_sketch_budget_ms=args.rig_sketch_budget_ms,
             harvest_path=args.rig_solver_harvest or None,
         )
-        if args.rig_solver
+        if (args.rig_solver or args.rig_sketch)
         else None
     )
     label = args.label or f"{args.model}[grammar={args.grammar}]"
@@ -366,6 +370,8 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--rig-solver-harvest", default="", help="Optional JSONL path to log accepted minimal-diff repairs")
     p_bench.add_argument("--rig-solver-no-compile", action="store_true")
     p_bench.add_argument("--rig-solver-no-semantic", action="store_true")
+    p_bench.add_argument("--rig-sketch", action="store_true", help="Enable §8.2 RigSketch Single-ELF multi-hole search")
+    p_bench.add_argument("--rig-sketch-budget-ms", type=float, default=100.0)
     p_bench.set_defaults(func=_cmd_bench)
 
     p_cap = sub.add_parser("capacity", help="Report live VRAM/RAM fleet plan and concurrent slot limits for orchestrators")

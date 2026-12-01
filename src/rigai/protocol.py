@@ -106,6 +106,7 @@ class WorkerCandidate:
     reason: str | None = None
     usage: TokenUsage = field(default_factory=TokenUsage)
     raw_text: str = ""
+    token_logprobs: tuple[dict[str, object], ...] = ()
 
 
 @dataclass(frozen=True)
