@@ -331,15 +331,19 @@ def main() -> int:
         )
         model.config.use_cache = False
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=args.grad_ckpt)
-        lora_cfg = LoraConfig(
-            r=args.lora_r,
-            lora_alpha=args.lora_alpha,
-            lora_dropout=0.05,
-            bias="none",
-            task_type="CAUSAL_LM",
-            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-        )
-        model = get_peft_model(model, lora_cfg)
+        if args.init_adapter:
+            print(f"Resuming QLoRA adapter {args.init_adapter} as trainable...", flush=True)
+            model = PeftModel.from_pretrained(model, args.init_adapter, is_trainable=True)
+        else:
+            lora_cfg = LoraConfig(
+                r=args.lora_r,
+                lora_alpha=args.lora_alpha,
+                lora_dropout=0.05,
+                bias="none",
+                task_type="CAUSAL_LM",
+                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+            model = get_peft_model(model, lora_cfg)
         model.print_trainable_parameters()
         opt = torch.optim.AdamW(
             [p for p in model.parameters() if p.requires_grad],
