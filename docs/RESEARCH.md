@@ -534,6 +534,37 @@ Beyond making Nano faster (`Nano 1`), smarter (`Nano 2`), and denser (`Nano 3` /
 | **Empirical `rigc` ISA Evolution** | Telemetry-driven primitive discovery (extends Nano 3.1 + 3.2) | Instrument Nano outputs for frequent multi-op idioms & failure modes (already surfaced `min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64` in Wave 1). *Guardrail:* enforce a strict **ISA simplicity/Pareto budget** so `rigc` stays small and never bloats into niche one-off ops. |
 | **`Rai Arena`** | Telemetry-driven specialist routing (*adapted for 8 GB VRAM*) | Keeping 6 separate `7B` specialists resident does **not** fit in 8 GB VRAM (disk swapping kills latency), and `Rai2-14B-v5` already hits `100%` on `float_simd`, `multi_std`, `gpu_kernel`, and `repair`. On RTX 3070, implement Arena via **Multi-LoRA hot-swapping** (one resident base model + tiny `10–30 MB` per-request specialist LoRAs in `llama-server`, targeting measured bottlenecks like `cfg_loop` or Attempt-2 `Medic`) or sub-1.5B specialists, scheduled with `pulse` telemetry. |
 
+---
+
+## Phase 2 Sealed Postmortem (`eval_holdout_v3`) & Phase 3 Launch Vector
+
+On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluation of `eval_holdout_v3`** (160 completely disjoint unseen tasks on pinned `rigc @ f51bb95`, zero post-hoc tuning) alongside 3× `eval_dev_v3` repeatability (`pulse load == quiet`).
+
+### Sealed `eval_holdout_v3` vs `eval_dev_v3` Summary
+
+| System | `dev_v3` Code | `dev_v3` `ver/s` | **Sealed `holdout_v3` Code** | **Sealed Impl** | **Sealed Repair** | **Sealed GPU** | **Sealed Clarify (FP)** | **Sealed `ver/s`** | **Generalization Gap** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *P1* `WSP-1.5B IQ4_XS` | 60/144 (41.7%) | 0.800 | **47/144 (32.6%)** | 31/120 | 16/24 | 0/12 | 16/16 (2) | 0.699 | `-9.0 pts` |
+| *P1* `Rai-3B-RLVR Q4_K_M` | 63/144 (43.8%) | 0.576 | **53/144 (36.8%)** | 37/120 | 16/24 | 1/12 | 16/16 (0) | 0.543 | `-7.0 pts` |
+| *P1* `Rai-7B-Compact Q4_K_M` | 77/144 (53.5%) | 0.441 | **73/144 (50.7%)** | 52/120 | 21/24 | 6/12 | 16/16 (0) | 0.501 | `-2.8 pts` |
+| *P2* `WSP-Rai2-0.5B-v5.2 IQ4_XS` | 72/144 (50.0%) | 1.463 | **67/144 (46.5%)** | 53/120 | 14/24 | **12/12** | 13/16 (2) | **1.514** | `-3.5 pts` |
+| *P2* `Rai2-1.5B-v5.2 IQ4_XS` | 96/144 (66.7%) | **1.658 ± 0.008** | **78/144 (54.2%)** | 62/120 | 16/24 | 11/12 | 16/16 (1) | **1.138** | `-12.5 pts` |
+| *P2* `1.5B-RLVR → 7B-v5.2` Cascade | **123/144 (85.4%)** | **1.159 ± 0.025** | **103/144 (71.5%)** | 82/120 | 21/24 | **12/12** | **16/16 (0)** | **0.773** | `-13.9 pts` |
+| *P2* `Rai2-14B-v5 IQ3_XS` | 122/144 (84.7%) | 0.375 | **106/144 (73.6%)** | 84/120 | 22/24 | **12/12** | 16/16 (2) | 0.356 | `-11.1 pts` |
+| *P2* **`Rai2-7B-v5.2 Q4_K_M`** | 118/144 (81.9%) | 0.700 | **108/144 (75.0%)** | **85/120** | **23/24** | **12/12** | **16/16 (0)** | **0.702** | **`-6.9 pts`** |
+
+### Key Takeaways Carrying Directly Into Phase 3
+1. **4-bit Stage-2 `Rai2-7B-v5.2` (`108/144 = 75.0%`, `0 FP`, `23/24` repair, `12/12` GPU kernels, `0.702 ver/s`) won sealed holdout over 3-bit `14B-v5` (`106/144`, `2 FP`, `0.356 ver/s`)** — especially on unseen `mem_ptr` (`17/24` vs `11/24`), proving that high-signal Stage-2 RLEF data + clean `Q4_K_M` (4.89 BPW) generalizes better inside an 8 GB VRAM ceiling than squeezing `14B` down to `3.31 BPW` (`IQ3_XS`).
+2. **Why the cascade (`103/144`) trailed `7B-v5.2` alone (`108/144`) by 5 tasks on sealed holdout:** On harder unseen tasks, `1.5B` consumed Attempt 1 (`77/144` pass@1), leaving `7B` only 1 attempt on the 67 escalated tasks, whereas `7B-v5.2` alone got `101 → 108` via Attempt-2 self-repair. However, the cascade cut median latency **`-42%`** (`447 ms` vs `771 ms`) with **`0 FP`**. Giving Tier-2 a 2nd repair attempt (or inserting **deterministic `RigSolver`** before escalating!) directly removes that gap.
+3. **Exact anatomy of `Rai2-7B-v5.2`'s 36 remaining sealed-holdout misses (`cfg_loop 11/24` + `int_bit 15/24` = 22 of 36 misses):**
+   * **`14/36` (`39%`) compiled cleanly and failed only on semantic/oracle logic** — exact target of **Phase 3A (`RigSolver`: 2-stage counterexample-first bounded SSA mutation search + minimal-diff RLEF/EGCA teacher)**.
+   * **`19/36` (`53%`) failed compilation on pinned `rigc @ f51bb95`** — exact target of **Co-Evolution Wave 1 `rigc @ 562dc91` rich diagnostics (`got_type` + `Hint:`)** + **Phase 3C/D (`Rig-Wire` + `rigc` Wave 2 ISA primitives)**.
+4. **Approved Phase 3 Execution Order (Fresh Thread):**
+   * **A.** `RigSolver` (2-stage counterexample-first deterministic SSA repair engine on 8 physical 5800X cores + empirical wall-clock budget + minimal-diff RLEF/EGCA teacher loop)
+   * **B.** `Puny v0 + RigBuild + Toolforge` (`prism v0.10.0`, `glint v0.12.1`, `seek v0.5.3`, `splice v0.2.1`, `recap v0.4.4`, `crux v0.8.0`, `pack v0.1.1`) driving our first real multi-function `RigInfer` module (`System A vs B` Frontier-token compression benchmark)
+   * **C+D.** `Rig-Wire` (3-token/op neural IR) + `rigc` Co-Evolution Wave 2 (`min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64`)
+
+
 
 
 

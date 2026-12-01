@@ -141,6 +141,14 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp119e_rai2_1.5b_v52_rlvr_iq4xs_dm8` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR IQ4_XS (draft-max=8 + Rig n-gram cache)` | 2849 MiB, 8192 MiB | 92/144 | 95/144 | 16/16 (1) | **1.293** | 467.1 | 25.9 ms | 370 ms | **measured** |
 | `exp120_rai2_14b_v52_iq3_xs` | `dev_v3` | `Rai2-14B-v5.2 (COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, Stage-2 RLEF+v5_hard, q8_0 KV, ctx=2048, ngram-cache)` | 7758 MiB, 8192 MiB | 118/144 | 120/144 | 16/16 (3) | **0.452** | 133.0 | 166.7 ms | 1337 ms | **measured** |
 | `exp120b_rai2_14b_wise50_iq3_xs` | `dev_v3` | `Rai2-14B-WiSE50 (0.50*v5 + 0.50*v5.2, COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, q8_0 KV, ctx=3072, ngram-cache)` | 7632 MiB, 8192 MiB | 115/144 | 120/144 | 16/16 (1) | **0.478** | 140.3 | 165.0 ms | 1311 ms | **measured** |
+| `holdout_p1_wsp_1.5b_iq4xs` | `holdout_v3` | `SEALED HOLDOUT P1 Anchor: WSP-1.5B-v32k Rig-imatrix IQ4_XS (nano)` | 2739 MiB, 8192 MiB | 43/144 | 47/144 | 16/16 (2) | **0.699** | 873.1 | 23.3 ms | 338 ms | **measured** |
+| `holdout_p1_rai_3b_rlvr_q4km` | `holdout_v3` | `SEALED HOLDOUT P1 Anchor: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M (nano)` | 3702 MiB, 8192 MiB | 52/144 | 53/144 | 16/16 (0) | **0.543** | 647.0 | 41.8 ms | 497 ms | **measured** |
+| `holdout_p1_rai_7b_compact_q4km` | `holdout_v3` | `SEALED HOLDOUT P1 Anchor: Rai-7B-Compact Q4_K_M (v2)` | 5970 MiB, 8192 MiB | 70/144 | 73/144 | 16/16 (0) | **0.500** | 374.8 | 78.6 ms | 729 ms | **measured** |
+| `holdout_p2_wsp_0.5b_v52_iq4xs` | `holdout_v3` | `SEALED HOLDOUT P2 Edge: WSP-Rai2-0.5B-v5.2 Surgical-MLP64 IQ4_XS (221MB)` | 2176 MiB, 8192 MiB | 63/144 | 67/144 | 13/16 (2) | **1.514** | 1166.9 | 13.5 ms | 223 ms | **measured** |
+| `holdout_p2_rai2_1.5b_v52_iq4xs` | `holdout_v3` | `SEALED HOLDOUT P2 Speed Champ: Rai2-1.5B-v5.2 Rig-imatrix IQ4_XS (707MB)` | 2747 MiB, 8192 MiB | 76/144 | 78/144 | 16/16 (1) | **1.138** | 735.1 | 24.7 ms | 340 ms | **measured** |
+| `holdout_p2_rai2_7b_v52_q4km` | `holdout_v3` | `SEALED HOLDOUT P2 7B Champ: Rai2-7B-v5.2 COMPACT-32k Q4_K_M (3.9GB)` | 5991 MiB, 8192 MiB | 101/144 | 108/144 | 16/16 (0) | **0.702** | 323.0 | 77.9 ms | 771 ms | **measured** |
+| `holdout_p2_cascade_1.5b_rlvr_7b_v52` | `holdout_v3` | `SEALED HOLDOUT P2 DEFAULT CHAMPION: Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6856 MiB, 8192 MiB | 77/144 | 103/144 | 16/16 (0) | **0.773** | 415.3 | 33.3 ms | 447 ms | **measured** |
+| `holdout_p2_rai2_14b_v5_iq3xs` | `holdout_v3` | `SEALED HOLDOUT P2 14B Flagship: Rai2-14B-v5 COMPACT-32k Rig-imatrix IQ3_XS (5.3GB)` | 7613 MiB, 8192 MiB | 101/144 | 106/144 | 16/16 (2) | **0.356** | 146.5 | 166.0 ms | 1491 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1230,4 +1238,68 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_wise50/gguf/rai2-14b-wise50-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/dev_v3/exp120b_rai2_14b_wise50_iq3_xs.json`
 - **Analysis:** compile_errs=24, oracle_errs=23, scope_errs=4, runtime_errs=0.
+- **Next lead:** 
+
+### `holdout_p1_wsp_1.5b_iq4xs` — SEALED HOLDOUT P1 Anchor: WSP-1.5B-v32k Rig-imatrix IQ4_XS (nano) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:09:30Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 11 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 anchor for Phase 1 1.5B champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p1_wsp_1.5b_iq4xs.json`
+- **Analysis:** compile_errs=149, oracle_errs=33, scope_errs=4, runtime_errs=8.
+- **Next lead:** 
+
+### `holdout_p1_rai_3b_rlvr_q4km` — SEALED HOLDOUT P1 Anchor: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M (nano) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:11:14Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.7 of 16 cores, gpu draws 29 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 anchor for Phase 1 3B RLVR champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p1_rai_3b_rlvr_q4km.json`
+- **Analysis:** compile_errs=133, oracle_errs=39, scope_errs=1, runtime_errs=10.
+- **Next lead:** 
+
+### `holdout_p1_rai_7b_compact_q4km` — SEALED HOLDOUT P1 Anchor: Rai-7B-Compact Q4_K_M (v2) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:13:49Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 29 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 anchor for Phase 1 7B champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p1_rai_7b_compact_q4km.json`
+- **Analysis:** compile_errs=112, oracle_errs=28, scope_errs=2, runtime_errs=3.
+- **Next lead:** 
+
+### `holdout_p2_wsp_0.5b_v52_iq4xs` — SEALED HOLDOUT P2 Edge: WSP-Rai2-0.5B-v5.2 Surgical-MLP64 IQ4_XS (221MB) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:14:40Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.2 of 16 cores, gpu draws 30 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 evaluation of Phase 2 221 MB ultra-tiny edge champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p2_wsp_0.5b_v52_iq4xs.json`
+- **Analysis:** compile_errs=68, oracle_errs=81, scope_errs=6, runtime_errs=2.
+- **Next lead:** 
+
+### `holdout_p2_rai2_1.5b_v52_iq4xs` — SEALED HOLDOUT P2 Speed Champ: Rai2-1.5B-v5.2 Rig-imatrix IQ4_XS (707MB) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:16:15Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.2 of 16 cores, gpu draws 12 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 evaluation of Phase 2 single-model speed champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p2_rai2_1.5b_v52_iq4xs.json`
+- **Analysis:** compile_errs=67, oracle_errs=59, scope_errs=2, runtime_errs=4.
+- **Next lead:** 
+
+### `holdout_p2_rai2_7b_v52_q4km` — SEALED HOLDOUT P2 7B Champ: Rai2-7B-v5.2 COMPACT-32k Q4_K_M (3.9GB) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:18:57Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.4 of 16 cores, gpu draws 32 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 evaluation of Phase 2 single-model 7B champion.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p2_rai2_7b_v52_q4km.json`
+- **Analysis:** compile_errs=42, oracle_errs=29, scope_errs=5, runtime_errs=3.
+- **Next lead:** 
+
+### `holdout_p2_cascade_1.5b_rlvr_7b_v52` — SEALED HOLDOUT P2 DEFAULT CHAMPION: Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:21:21Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 33 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 evaluation of Phase 2 overall champion resident 8GB cascade.
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/holdout_v3/holdout_p2_cascade_1.5b_rlvr_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=67; compile_errs=53, oracle_errs=49, scope_errs=1, runtime_errs=5.
+- **Next lead:** 
+
+### `holdout_p2_rai2_14b_v5_iq3xs` — SEALED HOLDOUT P2 14B Flagship: Rai2-14B-v5 COMPACT-32k Rig-imatrix IQ3_XS (5.3GB) (`holdout_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:26:36Z` | **Commit:** `c06655f` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.2 of 16 cores, gpu draws 30 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed one-shot holdout_v3 evaluation of Phase 2 single-model 14B flagship.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout_v3/holdout_p2_rai2_14b_v5_iq3xs.json`
+- **Analysis:** compile_errs=34, oracle_errs=37, scope_errs=5, runtime_errs=2.
 - **Next lead:** 
