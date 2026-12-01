@@ -109,6 +109,21 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp105_fsonly_1.5b_v5` | `dev_v3` | `Milestone D v2 (fsonly): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2675 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.895** | 473.7 | 5.4 ms | 444 ms | **measured** |
 | `exp105_on_1.5b_v5` | `dev_v3` | `Milestone D v2 (on): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2694 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.885** | 469.6 | 5.9 ms | 475 ms | **measured** |
 | `exp106_rai2_7b_v5_q4km` | `dev_v3` | `Rai2-7B-v5-v32k Q4_K_M (v3_compact + aligned ngram_v5)` | 5960 MiB, 8192 MiB | 104/144 | 106/144 | 16/16 (0) | **0.603** | 219.4 | 115.7 ms | 992 ms | **measured** |
+| `exp107_rai2_qwen3_8b_v5_q4km` | `dev_v3` | `Rai2-Qwen3-8B-v5 (COMPACT-32k, Q4_K_M, no-think, Upgrade-1, q8_0 KV, ngram-cache)` | 5952 MiB, 8192 MiB | 100/144 | 103/144 | 16/16 (0) | **0.553** | 232.3 | 113.9 ms | 981 ms | **measured** |
+| `exp108a_coevo_ab_pinned_f51bb95` | `dev_v3` | `Rai2-7B-v5 (A/B Control: pinned rigc@f51bb95 + expected/got repair_slice)` | 5499 MiB, 8192 MiB | 104/144 | 107/144 | 16/16 (0) | **0.729** | 259.2 | 95.6 ms | 815 ms | **measured** |
+| `exp108b_coevo_ab_wave1_562dc91` | `dev_v3` | `Rai2-7B-v5 (Co-Evolution Wave 1: rigc@562dc91 got_type+hint diagnostics)` | 5551 MiB, 8192 MiB | 104/144 | 107/144 | 16/16 (0) | **0.677** | 254.9 | 96.0 ms | 826 ms | **measured** |
+| `exp109a_rai2_0.5b_v52_q4km` | `dev_v3` | `Rai2-0.5B-v5.2 (COMPACT-32k, Q4_K_M, Stage-2 RLEF+v5_hard, Upgrade-1, q8_0 KV, ngram-cache)` | 2082 MiB, 8192 MiB | 68/144 | 70/144 | 2/16 (0) | **1.239** | 970.2 | 16.9 ms | 263 ms | **measured** |
+| `exp109b_rai2_0.5b_v52_iq4xs` | `dev_v3` | `Rai2-0.5B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS, Stage-2 RLEF+v5_hard, Upgrade-1)` | 1997 MiB, 8192 MiB | 68/144 | 71/144 | 2/16 (0) | **1.433** | 997.4 | 16.1 ms | 230 ms | **measured** |
+| `exp110a_rai2_14b_v5_iq3_xs` | `dev_v3` | `Rai2-14B-v5 (COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, Upgrade-1, q8_0 KV, ngram-cache)` | 7541 MiB, 8192 MiB | 116/144 | 122/144 | 16/16 (0) | **0.375** | 111.5 | 209.5 ms | 1675 ms | **measured** |
+| `exp110b_rai2_14b_v5_iq3_xxs` | `dev_v3` | `Rai2-14B-v5 (COMPACT-32k, Rig-imatrix IQ3_XXS 4.9GB, Upgrade-1, q8_0 KV, ngram-cache)` | 7164 MiB, 8192 MiB | 105/144 | 112/144 | 16/16 (0) | **0.332** | 110.6 | 210.9 ms | 1721 ms | **measured** |
+| `exp111a_rai2_7b_v52_q4km` | `dev_v3` | `Rai2-7B-v5.2 (COMPACT-32k, Q4_K_M, Stage-2 RLEF+v5_hard, Upgrade-1, q8_0 KV, ngram-cache)` | 5853 MiB, 8192 MiB | 117/144 | 118/144 | 16/16 (0) | **0.700** | 239.0 | 98.5 ms | 805 ms | **measured** |
+| `exp111b_rai2_7b_v52_coevo_wave1` | `dev_v3` | `Rai2-7B-v5.2 (Co-Evolution Wave 1: rigc@562dc91 got_type+hint diagnostics)` | 6003 MiB, 8192 MiB | 117/144 | 117/144 | 16/16 (0) | **0.690** | 237.6 | 100.1 ms | 799 ms | **measured** |
+| `exp111c_rai2_7b_v52_iq4xs` | `dev_v3` | `Rai2-7B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS, Stage-2 RLEF+v5_hard, Upgrade-1)` | 5569 MiB, 8192 MiB | 110/144 | 110/144 | 16/16 (0) | **0.702** | 252.4 | 88.4 ms | 787 ms | **measured** |
+| `exp112_rai2_qwen3_8b_v52_q4km` | `dev_v3` | `Rai2-Qwen3-8B-v5.2 (COMPACT-32k, Q4_K_M, no-think, Stage-2 RLEF+v5_hard, Upgrade-1)` | 6276 MiB, 8192 MiB | 102/144 | 106/144 | 16/16 (1) | **0.605** | 227.2 | 110.4 ms | 942 ms | **measured** |
+| `exp113_rai2_0.5b_v52_wsp_iq4xs` | `dev_v3` | `WSP-Rai2-0.5B-v5.2 (Surgical-MLP64, COMPACT-32k, Rig-imatrix IQ4_XS 221MB)` | 2041 MiB, 8192 MiB | 70/144 | 72/144 | 14/16 (4) | **1.463** | 963.6 | 15.6 ms | 217 ms | **measured** |
+| `exp114_none_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6182 MiB, 8192 MiB | 69/144 | 111/144 | 14/16 (4) | **0.929** | 537.9 | 18.6 ms | 328 ms | **measured** |
+| `exp114_kernel_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=kernel): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6176 MiB, 8192 MiB | 71/144 | 111/144 | 15/16 (4) | **0.874** | 512.6 | 21.7 ms | 421 ms | **measured** |
+| `exp114_heavy_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=heavy): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6221 MiB, 8192 MiB | 75/144 | 111/144 | 16/16 (4) | **0.839** | 482.8 | 24.1 ms | 521 ms | **measured** |
 
 ## Detailed Notes
 
@@ -942,4 +957,124 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v5/gguf/rai2-7b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/dev_v3/exp106_rai2_7b_v5_q4km.json`
 - **Analysis:** compile_errs=35, oracle_errs=42, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp107_rai2_qwen3_8b_v5_q4km` — Rai2-Qwen3-8B-v5 (COMPACT-32k, Q4_K_M, no-think, Upgrade-1, q8_0 KV, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:07:02Z` | **Commit:** `f0f5b46` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 34 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-1 Qwen3-8B (--no-think, 250 steps on Corpus v5) tests whether Qwen3 architecture beats Qwen2.5-Coder-7B (106/144) on unseen Rig algorithms inside 8 GB VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_qwen3_8b_v5/gguf/rai2-qwen3-8b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp107_rai2_qwen3_8b_v5_q4km.json`
+- **Analysis:** compile_errs=44, oracle_errs=36, scope_errs=0, runtime_errs=5.
+- **Next lead:** 
+
+### `exp108a_coevo_ab_pinned_f51bb95` — Rai2-7B-v5 (A/B Control: pinned rigc@f51bb95 + expected/got repair_slice) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:10:17Z` | **Commit:** `84dc5e9` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 34 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Controlled A/B baseline: isolate gain of surfacing rigc expected/got in Upgrade-1 repair_slice on pinned rigc@f51bb95 before enabling Co-Evolution Wave 1 hints.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v5/gguf/rai2-7b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp108a_coevo_ab_pinned_f51bb95.json`
+- **Analysis:** compile_errs=32, oracle_errs=44, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp108b_coevo_ab_wave1_562dc91` — Rai2-7B-v5 (Co-Evolution Wave 1: rigc@562dc91 got_type+hint diagnostics) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:13:04Z` | **Commit:** `84dc5e9` | **rigc:** `562dc91` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 43 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Controlled A/B treatment: Co-Evolution Wave 1 rigc@562dc91 additive got_type+hint JSON diagnostics directly increase Attempt-2 compile rescues zero-shot on Rai2-7B-v5.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v5/gguf/rai2-7b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp108b_coevo_ab_wave1_562dc91.json`
+- **Analysis:** compile_errs=29, oracle_errs=40, scope_errs=0, runtime_errs=8.
+- **Next lead:** 
+
+### `exp109a_rai2_0.5b_v52_q4km` — Rai2-0.5B-v5.2 (COMPACT-32k, Q4_K_M, Stage-2 RLEF+v5_hard, Upgrade-1, q8_0 KV, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:50:48Z` | **Commit:** `975bbe1` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.9 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-2 Corpus v5.2 (11.9k v5_hard + 526x4 Student RLEF + 2x clarify) pushes 0.5B well past 62/144 and restores 16/16 clarify at 0 FP.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_0.5b_v52/gguf/rai2-0.5b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp109a_rai2_0.5b_v52_q4km.json`
+- **Analysis:** compile_errs=73, oracle_errs=80, scope_errs=0, runtime_errs=11.
+- **Next lead:** 
+
+### `exp109b_rai2_0.5b_v52_iq4xs` — Rai2-0.5B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS, Stage-2 RLEF+v5_hard, Upgrade-1) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:51:46Z` | **Commit:** `eb755f3` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Rig-imatrix IQ4_XS (221 MB) pushes 0.5B-v5.2 verified/s past 1.1+ while preserving accuracy.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_0.5b_v52/gguf/rai2-0.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp109b_rai2_0.5b_v52_iq4xs.json`
+- **Analysis:** compile_errs=78, oracle_errs=78, scope_errs=1, runtime_errs=6.
+- **Next lead:** 
+
+### `exp110a_rai2_14b_v5_iq3_xs` — Rai2-14B-v5 (COMPACT-32k, Rig-imatrix IQ3_XS 5.3GB, Upgrade-1, q8_0 KV, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T13:57:29Z` | **Commit:** `eb755f3` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 14B-Compact-32k Rig-imatrix IQ3_XS fits inside 8 GB RTX 3070 VRAM and sets a new Stage-1 single-model accuracy record over 7B (107/144).
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp110a_rai2_14b_v5_iq3_xs.json`
+- **Analysis:** compile_errs=21, oracle_errs=21, scope_errs=4, runtime_errs=4.
+- **Next lead:** 
+
+### `exp110b_rai2_14b_v5_iq3_xxs` — Rai2-14B-v5 (COMPACT-32k, Rig-imatrix IQ3_XXS 4.9GB, Upgrade-1, q8_0 KV, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:03:24Z` | **Commit:** `eb755f3` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 47 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 14B-Compact-32k Rig-imatrix IQ3_XXS trades 0.4 GB less VRAM for higher speed and room for a 0.5B Tier-1 cascade.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xxs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp110b_rai2_14b_v5_iq3_xxs.json`
+- **Analysis:** compile_errs=27, oracle_errs=37, scope_errs=5, runtime_errs=2.
+- **Next lead:** 
+
+### `exp111a_rai2_7b_v52_q4km` — Rai2-7B-v5.2 (COMPACT-32k, Q4_K_M, Stage-2 RLEF+v5_hard, Upgrade-1, q8_0 KV, ngram-cache) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:10:21Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-2 Corpus v5.2 (11.9k v5_hard + 526x4 Student RLEF) pushes Rai2-7B from 107/144 into 118-128/144 (82-89%) with strong Attempt-2 repair rescues.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp111a_rai2_7b_v52_q4km.json`
+- **Analysis:** compile_errs=18, oracle_errs=25, scope_errs=4, runtime_errs=6.
+- **Next lead:** 
+
+### `exp111b_rai2_7b_v52_coevo_wave1` — Rai2-7B-v5.2 (Co-Evolution Wave 1: rigc@562dc91 got_type+hint diagnostics) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:13:21Z` | **Commit:** `deb2395` | **rigc:** `562dc91` | **Load:** `quiet: cpu 2.1 of 16 cores, gpu draws 65 of 240 W, no game, no memory pressure`
+- **Hypothesis:** With Stage-2 RLEF repair training, Co-Evolution Wave 1 rigc@562dc91 diagnostics convert even more Attempt-1 compile failures into passing Attempt-2 rescues.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp111b_rai2_7b_v52_coevo_wave1.json`
+- **Analysis:** compile_errs=19, oracle_errs=25, scope_errs=4, runtime_errs=6.
+- **Next lead:** 
+
+### `exp111c_rai2_7b_v52_iq4xs` — Rai2-7B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS, Stage-2 RLEF+v5_hard, Upgrade-1) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:16:09Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 43 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Rig-imatrix IQ4_XS cuts 7B VRAM by ~500-600 MiB and increases verified/s while matching Q4_K_M accuracy, unlocking resident 1.5B->7B cascades.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp111c_rai2_7b_v52_iq4xs.json`
+- **Analysis:** compile_errs=25, oracle_errs=39, scope_errs=0, runtime_errs=4.
+- **Next lead:** 
+
+### `exp112_rai2_qwen3_8b_v52_q4km` — Rai2-Qwen3-8B-v5.2 (COMPACT-32k, Q4_K_M, no-think, Stage-2 RLEF+v5_hard, Upgrade-1) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:22:22Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-2 Corpus v5.2 (val=0.0124) pushes Qwen3-8B from 103/144 into 118-126/144 inside 6 GB VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_qwen3_8b_v52/gguf/rai2-qwen3-8b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp112_rai2_qwen3_8b_v52_q4km.json`
+- **Analysis:** compile_errs=32, oracle_errs=42, scope_errs=1, runtime_errs=3.
+- **Next lead:** 
+
+### `exp113_rai2_0.5b_v52_wsp_iq4xs` — WSP-Rai2-0.5B-v5.2 (Surgical-MLP64, COMPACT-32k, Rig-imatrix IQ4_XS 221MB) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:25:56Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 29 of 240 W, no game, no memory pressure`
+- **Hypothesis:** WSP §7.3 Surgical-MLP64 (<0.05% weights) restores 0.5B-v5.2 clarify from 2/16 to ~16/16 (0 FP) while preserving ~71/144 coding and ~1.43 ver/s!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp113_rai2_0.5b_v52_wsp_iq4xs.json`
+- **Analysis:** compile_errs=68, oracle_errs=62, scope_errs=3, runtime_errs=7.
+- **Next lead:** 
+
+### `exp114_none_0.5b_v52_7b_v52` — Phase2 Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:29:11Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.8 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Upgrade-2 3-way A/B on Phase 2 Stage-2 cascade: combine 0.5B-v5.2 (1.46 ver/s, 72/144) with 7B-v5.2 (118/144) for >80% accuracy at ~1.0+ ver/s inside 8 GB VRAM.
+- **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp114_none_0.5b_v52_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=71; compile_errs=45, oracle_errs=50, scope_errs=2, runtime_errs=5.
+- **Next lead:** 
+
+### `exp114_kernel_0.5b_v52_7b_v52` — Phase2 Cascade (pre=kernel): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:31:25Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Upgrade-2 3-way A/B on Phase 2 Stage-2 cascade: combine 0.5B-v5.2 (1.46 ver/s, 72/144) with 7B-v5.2 (118/144) for >80% accuracy at ~1.0+ ver/s inside 8 GB VRAM.
+- **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "kernel", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp114_kernel_0.5b_v52_7b_v52.json`
+- **Analysis:** pre_route=kernel skip=13/160 esc=69; compile_errs=43, oracle_errs=50, scope_errs=1, runtime_errs=5.
+- **Next lead:** 
+
+### `exp114_heavy_0.5b_v52_7b_v52` — Phase2 Cascade (pre=heavy): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:33:44Z` | **Commit:** `deb2395` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 40 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Upgrade-2 3-way A/B on Phase 2 Stage-2 cascade: combine 0.5B-v5.2 (1.46 ver/s, 72/144) with 7B-v5.2 (118/144) for >80% accuracy at ~1.0+ ver/s inside 8 GB VRAM.
+- **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "heavy", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp114_heavy_0.5b_v52_7b_v52.json`
+- **Analysis:** pre_route=heavy skip=31/160 esc=63; compile_errs=36, oracle_errs=52, scope_errs=1, runtime_errs=5.
 - **Next lead:** 
