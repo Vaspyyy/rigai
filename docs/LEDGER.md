@@ -128,6 +128,7 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp115_none_1.5b_v5_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=none): Rai2-1.5B-v5 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6791 MiB, 8192 MiB | 85/144 | 116/144 | 16/16 (1) | **0.813** | 350.1 | 32.6 ms | 431 ms | **measured** |
 | `exp116_none_0.5b_v52_14b_v5` | `dev_v3` | `Phase2 Ultra-Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-14B-v5 IQ3_XS` | 7719 MiB, 8192 MiB | 0/144 | 114/144 | 0/16 (1) | **0.201** | 218.1 | 45.3 ms | 3286 ms | **measured** |
 | `exp116c_hetero_cpu0.5b_gpu14b` | `dev_v3` | `Hetero Workstation Cascade: 5800X-CPU WSP-0.5B-v5.2 IQ4_XS -> RTX3070-GPU Rai2-14B-v5 IQ3_XS` | 7615 MiB, 8192 MiB | 68/144 | 116/144 | 14/16 (4) | **0.417** | 140.7 | 63.4 ms | 1197 ms | **measured** |
+| `exp117_rai2_qwen3_8b_v52_rlvr_q4km` | `dev_v3` | `Rai2-Qwen3-8B-v5.2-RLVR (AZR Dr.GRPO+EGCA+OG-OPSD, COMPACT-32k, Q4_K_M, no-think)` | 6133 MiB, 8192 MiB | 100/144 | 105/144 | 16/16 (1) | **0.691** | 275.9 | 91.5 ms | 792 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1113,4 +1114,12 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 4096, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp116c_hetero_cpu0.5b_gpu14b.json`
 - **Analysis:** pre_route=none skip=0/160 esc=72; compile_errs=42, oracle_errs=50, scope_errs=1, runtime_errs=5.
+- **Next lead:** 
+
+### `exp117_rai2_qwen3_8b_v52_rlvr_q4km` — Rai2-Qwen3-8B-v5.2-RLVR (AZR Dr.GRPO+EGCA+OG-OPSD, COMPACT-32k, Q4_K_M, no-think) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:10:06Z` | **Commit:** `74ddc74` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 16 of 240 W, no game, no memory pressure`
+- **Hypothesis:** First Phase 2 AZR Dr.GRPO + EGCA + OG-OPSD RLVR run improves Qwen3-8B-v5.2 past 106/144 while preserving 16/16 clarify via 256 anchor steps.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_qwen3_8b_v52_rlvr/gguf/rai2-qwen3-8b-v52-rlvr-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp117_rai2_qwen3_8b_v52_rlvr_q4km.json`
+- **Analysis:** compile_errs=34, oracle_errs=43, scope_errs=1, runtime_errs=3.
 - **Next lead:** 
