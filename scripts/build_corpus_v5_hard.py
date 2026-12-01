@@ -965,7 +965,7 @@ def _verify_and_emit_chunk(specs: list[SynthSpec], rigc_bin_str: str, seed: int)
                         bl = file_line_to_body_line(bsrc, sp.fn_name, bcomp.diagnostic.get("line"))
                         eslice = extract_ssa_backward_slice(buggy, bl)
                         fb = RepairFeedback(
-                            kind="compile",
+                            kind="compile_error",
                             summary=f"rigc rejected patch with '{bcomp.diagnostic.get('err', 'error')}'",
                             diagnostic=bcomp.diagnostic,
                             failed_body=buggy,
@@ -980,7 +980,7 @@ def _verify_and_emit_chunk(specs: list[SynthSpec], rigc_bin_str: str, seed: int)
                 if sb and sb[0] != sp.body:
                     sbug, exp_s, act_s = sb
                     fb = RepairFeedback(
-                        kind="oracle",
+                        kind="oracle_mismatch",
                         summary="Oracle mismatch on edge/boundary test case",
                         failing_input="edge input (e.g. 0, 1, negative, or boundary length)",
                         expected=exp_s,
