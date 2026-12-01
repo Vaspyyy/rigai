@@ -227,6 +227,13 @@ def main() -> int:
                         added += 1
 
                 if (pi + 1) % 50 == 0 or (pi + 1) == len(probs):
+                    Path(args.out_rft).parent.mkdir(parents=True, exist_ok=True)
+                    with open(args.out_rft, "w", encoding="utf-8") as fh_rft:
+                        for r in rft_recs:
+                            fh_rft.write(json.dumps(r, ensure_ascii=False) + "\n")
+                    with open(args.out_rlef, "w", encoding="utf-8") as fh_rlef:
+                        for r in rlef_recs:
+                            fh_rlef.write(json.dumps(r, ensure_ascii=False) + "\n")
                     print(
                         f"  [{pi + 1}/{len(probs)}] solved={solved_a1} ({100*solved_a1/(pi+1):.1f}%) "
                         f"rescued_a2={rescued_a2} rft={len(rft_recs)} rlef={len(rlef_recs)} | {time.perf_counter()-t0:.1f}s",
