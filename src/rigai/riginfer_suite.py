@@ -68,6 +68,8 @@ def _make_dequant_q8_oracle() -> Any:
         {"qs": [0, 1, 2, 127, 255, 254, 128, 10], "scale": 0.25, "n": 8},
         {"qs": [246, 251, 0, 5, 10, 20, 236, 127], "scale": 0.125, "n": 8},
         {"qs": [42, 200, 10, 11], "scale": 0.5, "n": 0},
+        {"qs": [250, 10, 20, 30], "scale": 0.25, "n": 1},
+        {"qs": [17, 200, 10, 11], "scale": 0.5, "n": -1},
         {"qs": [128, 127, 255, 1], "scale": 0.0625, "n": 4},
     ]
 
@@ -170,6 +172,18 @@ def _make_rope_oracle() -> Any:
             "sin": [0.5],
             "half_dim": 0,
         },
+        {
+            "x": [3.0, -4.0],
+            "cos": [0.6],
+            "sin": [0.8],
+            "half_dim": 1,
+        },
+        {
+            "x": [9.0, 8.0],
+            "cos": [0.5],
+            "sin": [0.5],
+            "half_dim": -1,
+        },
     ]
 
     def _ref(tc: dict[str, Any]) -> list[float]:
@@ -263,7 +277,9 @@ def _make_rmsnorm_oracle() -> Any:
     cases = [
         {"x": [1.0, -2.0, 3.0, -4.0], "w": [0.5, 1.5, 2.0, -1.0], "n": 4, "eps": 1e-5},
         {"x": [0.5, 0.5, 0.5, 0.5, -1.0, 2.0, -0.5, 1.5], "w": [1.0, 2.0, 0.5, 1.0, 1.5, 0.25, 2.0, 1.0], "n": 8, "eps": 1e-4},
+        {"x": [2.5], "w": [-1.5], "n": 1, "eps": 0.25},
         {"x": [3.0, 4.0], "w": [1.0, 1.0], "n": 0, "eps": 1e-5},
+        {"x": [3.0, 4.0], "w": [1.0, 1.0], "n": -1, "eps": 1e-5},
     ]
 
     def _ref(tc: dict[str, Any]) -> list[float]:
@@ -345,7 +361,9 @@ def _make_q8_gemv_row_oracle() -> Any:
     cases = [
         {"w": [2, 254, 4, 252, 1, 0, 3, 255], "scale": 0.25, "x": [1.0, 2.0, -1.0, 0.5, 4.0, -3.0, 2.0, 1.5], "k": 8},
         {"w": [10, 246, 20, 236], "scale": 0.1, "x": [0.5, -0.5, 1.0, -1.0], "k": 4},
+        {"w": [250], "scale": 0.5, "x": [3.0], "k": 1},
         {"w": [5, 5], "scale": 1.0, "x": [2.0, 3.0], "k": 0},
+        {"w": [5, 5], "scale": 1.0, "x": [2.0, 3.0], "k": -1},
     ]
 
     def _ref(tc: dict[str, Any]) -> float:
@@ -435,10 +453,24 @@ def _make_q8_gemv_mat_oracle() -> Any:
             "cols": 8,
         },
         {
+            "w": [253, 5, 252],
+            "scales": [0.5],
+            "x": [2.0, -1.0, 0.5],
+            "rows": 1,
+            "cols": 3,
+        },
+        {
             "w": [1, 2, 3, 4],
             "scales": [1.0],
             "x": [1.0, 1.0, 1.0, 1.0],
             "rows": 0,
+            "cols": 4,
+        },
+        {
+            "w": [1, 2, 3, 4],
+            "scales": [1.0],
+            "x": [1.0, 1.0, 1.0, 1.0],
+            "rows": -1,
             "cols": 4,
         },
     ]
@@ -542,9 +574,11 @@ def register_riginfer_oracles() -> None:
             [
                 {"a": [1.0, -2.0, 3.0, 4.0], "b": [0.5, 1.5, -2.0, 0.25], "n": 4},
                 {"a": [0.25, -0.5, 1.25, 2.0, -1.0, 3.5, 0.5, -2.5], "b": [2.0, 4.0, -1.0, 0.5, 1.0, -0.5, 3.0, 1.0], "n": 8},
+                {"a": [3.5], "b": [-2.0], "n": 1},
                 {"a": [5.0, 6.0], "b": [7.0, 8.0], "n": 0},
+                {"a": [5.0, 6.0], "b": [7.0, 8.0], "n": -1},
             ],
-            lambda tc: sum(tc["a"][i] * tc["b"][i] for i in range(tc["n"])),
+            lambda tc: sum(tc["a"][i] * tc["b"][i] for i in range(max(0, tc["n"]))),
         ),
     )
 
@@ -557,8 +591,10 @@ def register_riginfer_oracles() -> None:
             [
                 {"a": [1.0, -2.0, 3.0, -4.0], "n": 4, "extra_f32": (1e-5,)},
                 {"a": [0.5, 0.5, 0.5, 0.5, -1.0, 2.0, -0.5, 1.5], "n": 8, "extra_f32": (1e-4,)},
+                {"a": [0.0, 0.0, 0.0, 0.0], "n": 4, "extra_f32": (0.25,)},
                 {"a": [2.0], "n": 1, "extra_f32": (0.0,)},
                 {"a": [1.0, 2.0], "n": 0, "extra_f32": (1e-5,)},
+                {"a": [1.0, 2.0], "n": -1, "extra_f32": (1e-5,)},
             ],
             lambda tc: (
                 0.0
@@ -579,7 +615,9 @@ def register_riginfer_oracles() -> None:
             [
                 {"a": [-2.0, 0.0, 1.5, 3.0, -0.5, 2.0, 0.5, -4.0], "b": [5.0, 7.0, 2.0, -1.0, 3.0, 0.5, 4.0, 9.0], "n": 8},
                 {"a": [2.0, -1.0, 0.5, 4.0], "b": [3.0, 10.0, -2.0, 0.25], "n": 4},
+                {"a": [2.5], "b": [-3.0], "n": 1},
                 {"a": [1.0, 2.0, 3.0, 4.0], "b": [1.0, 2.0, 3.0, 4.0], "n": 0},
+                {"a": [1.0, 2.0, 3.0, 4.0], "b": [1.0, 2.0, 3.0, 4.0], "n": -1},
             ],
             lambda tc: [
                 (max(0.0, tc["a"][i]) ** 2) * tc["b"][i] if i < tc["n"] else -777.25
@@ -618,17 +656,22 @@ register_riginfer_oracles()
 # ---------------------------------------------------------------------------
 
 def _outer_test_problem() -> dict[str, Any]:
+    # Rectangular MLP (`dim=8`, `hidden=12`) hardened via §8.1 RigMutant so
+    # `W_gate`/`W_up` (12x8) and `W_down` (8x12) immediately kill `%rows <-> %cols` swaps.
     dim = 8
-    eps = 1e-5
+    hidden = 12
+    eps = 0.05  # Non-negligible eps so `+eps -> -eps` diverges >1e-3 in composed E2E output
     x = [0.75, -1.25, 0.5, 2.0, -0.5, 1.5, -0.25, 1.0]
     norm_w = [1.2, 0.8, 1.5, 0.9, 1.1, 0.7, 1.3, 1.0]
     cos_t = [1.0, 0.6, -0.8, 0.8]
     sin_t = [0.0, 0.8, 0.6, -0.6]
-    # Deterministic signed int8 weight matrices (8x8 = 64 weights each)
-    w_gate_s8 = [((r * 7 + c * 5 - 19) % 25) - 12 for r in range(dim) for c in range(dim)]
-    w_up_s8 = [((r * 11 + c * 3 - 13) % 25) - 12 for r in range(dim) for c in range(dim)]
-    s_gate = [0.05 * (1 + (r % 4)) for r in range(dim)]
-    s_up = [0.04 * (1 + ((r + 2) % 4)) for r in range(dim)]
+    # Deterministic signed int8 weight matrices: gate/up (12x8), down (8x12)
+    w_gate_s8 = [((r * 7 + c * 5 - 19) % 25) - 12 for r in range(hidden) for c in range(dim)]
+    w_up_s8 = [((r * 11 + c * 3 - 13) % 25) - 12 for r in range(hidden) for c in range(dim)]
+    w_down_s8 = [((r * 5 + c * 9 - 17) % 25) - 12 for r in range(dim) for c in range(hidden)]
+    s_gate = [0.05 * (1 + (r % 4)) for r in range(hidden)]
+    s_up = [0.04 * (1 + ((r + 2) % 4)) for r in range(hidden)]
+    s_down = [0.03 * (1 + ((r + 1) % 3)) for r in range(dim)]
 
     # Exact Python FP32 reference of full composed forward step
     ms = sum(v * v for v in x) / float(dim)
@@ -641,17 +684,22 @@ def _outer_test_problem() -> dict[str, Any]:
         h[2 * i + 1] = h0 * s + h1 * c
     gate = [
         sum((w_gate_s8[r * dim + c] * s_gate[r]) * h[c] for c in range(dim))
-        for r in range(dim)
+        for r in range(hidden)
     ]
     up = [
         sum((w_up_s8[r * dim + c] * s_up[r]) * h[c] for c in range(dim))
+        for r in range(hidden)
+    ]
+    ffn_h = [(max(0.0, gate[i]) ** 2) * up[i] for i in range(hidden)]
+    ffn = [
+        sum((w_down_s8[r * hidden + c] * s_down[r]) * ffn_h[c] for c in range(hidden))
         for r in range(dim)
     ]
-    ffn = [(max(0.0, gate[i]) ** 2) * up[i] for i in range(dim)]
     out = [x[i] + ffn[i] for i in range(dim)]
 
     return {
         "dim": dim,
+        "hidden": hidden,
         "eps": eps,
         "x": x,
         "norm_w": norm_w,
@@ -659,16 +707,20 @@ def _outer_test_problem() -> dict[str, Any]:
         "sin_t": sin_t,
         "w_gate_u8": [v & 0xFF for v in w_gate_s8],
         "w_up_u8": [v & 0xFF for v in w_up_s8],
+        "w_down_u8": [v & 0xFF for v in w_down_s8],
         "s_gate": s_gate,
         "s_up": s_up,
+        "s_down": s_down,
         "expected_out": out,
     }
 
 
 def _build_outer_driver(fname: str, prob: dict[str, Any], *, iters: int = 1, write_output: bool = True) -> str:
     dim = prob["dim"]
+    hidden = prob["hidden"]
     half_dim = dim // 2
     sent = -999.5
+    poison = [113.5, -227.25, 331.5, -443.25]
     out_elems = dim + 4
     out_bytes = out_elems * 4
     loop_setup = ""
@@ -685,34 +737,49 @@ def _build_outer_driver(fname: str, prob: dict[str, Any], *, iters: int = 1, wri
         if write_output
         else "  ret 0:i64"
     )
+    # Flank read-only buffers with non-zero poison floats so OOB reads immediately corrupt E2E output
+    x_pad = poison + list(prob["x"]) + poison
+    nw_pad = poison + list(prob["norm_w"]) + poison
     return f"""import "std/kcpu.rig"
 import "{fname}"
 
-data X_IN: f32 [ {', '.join(_fmt_f32(v) for v in prob['x'])} ]
-data NORM_W: f32 [ {', '.join(_fmt_f32(v) for v in prob['norm_w'])} ]
+data X_IN: f32 [ {', '.join(_fmt_f32(v) for v in x_pad)} ]
+data NORM_W: f32 [ {', '.join(_fmt_f32(v) for v in nw_pad)} ]
 data COS_T: f32 [ {', '.join(_fmt_f32(v) for v in prob['cos_t'])} ]
 data SIN_T: f32 [ {', '.join(_fmt_f32(v) for v in prob['sin_t'])} ]
 data W_GATE: u8 [ {', '.join(str(b) for b in prob['w_gate_u8'])} ]
 data W_UP: u8 [ {', '.join(str(b) for b in prob['w_up_u8'])} ]
+data W_DOWN: u8 [ {', '.join(str(b) for b in prob['w_down_u8'])} ]
 data S_GATE: f32 [ {', '.join(_fmt_f32(v) for v in prob['s_gate'])} ]
 data S_UP: f32 [ {', '.join(_fmt_f32(v) for v in prob['s_up'])} ]
+data S_DOWN: f32 [ {', '.join(_fmt_f32(v) for v in prob['s_down'])} ]
 
 fn main() -> i64 {{
 entry:
   %buf: ptr = alloca {out_bytes}:i64
-  %h: ptr = alloca {dim * 4}:i64
-  %gate: ptr = alloca {dim * 4}:i64
-  %up: ptr = alloca {dim * 4}:i64
-  %ffn: ptr = alloca {dim * 4}:i64
+  %h_raw: ptr = alloca {(dim + 8) * 4}:i64
+  %h: ptr = ptradd.ptr %h_raw, 16:i64
+  %gate: ptr = alloca {(hidden + 4) * 4}:i64
+  %up: ptr = alloca {(hidden + 4) * 4}:i64
+  %ffn_h: ptr = alloca {(hidden + 4) * 4}:i64
+  %ffn: ptr = alloca {(dim + 4) * 4}:i64
   %pc: ptr = alloca 128:i64
-  %px: ptr = data X_IN
-  %pw: ptr = data NORM_W
+  %px_raw: ptr = data X_IN
+  %px: ptr = ptradd.ptr %px_raw, 16:i64
+  %pw_raw: ptr = data NORM_W
+  %pw: ptr = ptradd.ptr %pw_raw, 16:i64
   %pcos: ptr = data COS_T
   %psin: ptr = data SIN_T
   %pwg: ptr = data W_GATE
   %pwu: ptr = data W_UP
+  %pwd: ptr = data W_DOWN
   %psg: ptr = data S_GATE
   %psu: ptr = data S_UP
+  %psd: ptr = data S_DOWN
+  %hp0: ptr = ptradd.ptr %h_raw, 12:i64
+  store.f32 %hp0, 113.5:f32
+  %hp1: ptr = ptradd.ptr %h, {dim * 4}:i64
+  store.f32 %hp1, -227.25:f32
   %s0: ptr = ptradd.ptr %buf, {dim * 4}:i64
   store.f32 %s0, {_fmt_f32(sent)}:f32
   %s1: ptr = ptradd.ptr %buf, {(dim + 1) * 4}:i64
@@ -731,9 +798,10 @@ entry:
   store.i64 %pc3, {dim}:i64
 {loop_setup}  call riginfer_rmsnorm_f32(%h, %px, %pw, {dim}:i64, {_fmt_f32(prob['eps'])}:f32)
   call riginfer_rope_apply_pair(%h, %pcos, %psin, {half_dim}:i64)
-  call riginfer_q8_gemv_mat(%gate, %pwg, %psg, %h, {dim}:i64, {dim}:i64)
-  call riginfer_q8_gemv_mat(%up, %pwu, %psu, %h, {dim}:i64, {dim}:i64)
-  call riginfer_relu2_gate_f32(%ffn, %gate, %up, {dim}:i64)
+  call riginfer_q8_gemv_mat(%gate, %pwg, %psg, %h, {hidden}:i64, {dim}:i64)
+  call riginfer_q8_gemv_mat(%up, %pwu, %psu, %h, {hidden}:i64, {dim}:i64)
+  call riginfer_relu2_gate_f32(%ffn_h, %gate, %up, {hidden}:i64)
+  call riginfer_q8_gemv_mat(%ffn, %pwd, %psd, %ffn_h, {dim}:i64, {hidden}:i64)
   %kst: i64 = cpu_dispatch riginfer_k_residual_add_f32, %pc, 1:i64, 1:i64, 1:i64
 {loop_tail}  %kok: bool = eq.i64 %kst, 0:i64
   br %kok, ok_out, fail_k

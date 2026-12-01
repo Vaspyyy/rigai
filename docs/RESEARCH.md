@@ -297,13 +297,19 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 ### Tier 1 — Immediate First-Strike Wave *(Phase 3.5, ready on today's codebase)*
 
 #### 8.1 `RigMutant`: Inverted `RigSolver` Mutation-Score Auditor & Oracle Hardener *(Priority 0 — Critical Safety Gate)*
-* **Status:** `approved (Tier 1, Priority 0)`
-* **Systems combined:** `RigSolver` (`src/rigai/rig_solver.py` mutation engine, inverted) × `Puny` outer & sub-node oracles (`src/rigai/puny.py`) × `rigc` native differential fuzzing.
-* **Idea:** Mechanize Weak Oracle Trap prevention *before* `Puny 1` RLVR or autonomous RSI. Whenever a candidate implementation $f$ passes oracle $O$, immediately run `generate_semantic_mutations(f)` in reverse for `20–30 ms` on the 5800X (`lt↔le`, `shr↔sar`, param swaps, stride `4↔8`, off-by-one loop bounds, dropped GPU bounds checks) and execute $O$ against 50–100 deliberately broken mutants:
-  1. **Quantitative Weak-Oracle Gate:** Any broken mutant $f'_k$ that still passes $O$ is a concrete mathematical witness of an oracle blind spot. Automatically reject Puny-authored sub-oracles whose non-equivalent mutant `kill_rate < 90%`.
-  2. **1 ms Native Differential Disambiguation:** Run a 1 ms native Rig fuzzer over `(f, f'_k)` to filter equivalent mutants and extract a single concrete disagreeing input $x_{\text{diff}}$ where $f(x_{\text{diff}}) \ne f'_k(x_{\text{diff}})$. Send only that **~25-token disambiguation ping** to Frontier (`"On (1,0,0), impl=1 vs axis-swapped mutant=16 — which is right?"`) instead of rewriting a ~400-token test harness (**16× Frontier compression**).
-* **Hardware / physics math:** `60` mutants at `2,971 cands/s` = **`~20 ms` on 5800X** (`<2 ms` once paired with §8.2 `RigSketch`), `0` GPU VRAM, `0` neural tokens on clean oracles.
-* **Falsification test (<1 hr):** Run `RigMutant` immediately across the 9 verified functions in `src/rigai/riginfer_suite.py` + 20 `eval_dev_v3` reference solutions; measure kill rate, filter equivalent mutants via 1 ms fuzzing, and inspect whether surviving mutants expose genuine oracle gaps.
+* **Status:** `implemented & verified (exp205, 73/73 pytest green)`
+* **Implementation:** [src/rigai/rig_mutant.py](src/rigai/rig_mutant.py), [scripts/audit_rigmutant.py](scripts/audit_rigmutant.py), [tests/test_rig_mutant.py](tests/test_rig_mutant.py).
+* **Systems combined:** `RigSolver` (`src/rigai/rig_solver.py` mutation engine, inverted + dropped guard/bounds-check mutants) × `Puny` outer & sub-node oracles (`src/rigai/riginfer_suite.py`) × `rigc` ~1 ms native scalar + pointer/buffer differential fuzzing.
+* **Verified Audit Results (`exp205_rigmutant_audit_before/after.json`, 38 oracle audits / 1,164 compiled mutants in `~4.8 s` on 5800X):**
+  * **BEFORE hardening — `RigMutant` immediately caught 4 real high-severity Weak Oracle Trap blind spots:**
+    1. **Off-by-one buffer over-read/under-read (`lt→le`, `0→-1`, `%i2→%i`)** survived on `riginfer_vec_dot_f32` (`83.3%`), `riginfer_rms_inv_scale` (`84.8%`), and `d3_rs_wrong_stride_f32` (`82.9%`) because read-only input buffers in `make_f32_buf_oracle` lacked flanking non-zero poison sentinels.
+    2. **Masked `+ %eps` bug (`op_flip: add→sub` on `mean + eps`)** survived on `riginfer_rms_inv_scale` (`84.8%`) because `eps=1e-5` was swamped by `mean=7.5` vs `tol=1e-4`.
+    3. **Missing `n=1` and `n=-1` boundary cases** allowed `const_pm1: 0→1` and `cmp_sign: le→ule` / `signed↔unsigned` mutants to survive across 7 of 9 `RigInfer` unit oracles (`5/9 PASS`, `90.96%` true kill rate, 30 real non-equivalent survivors).
+    4. **Square-matrix blind spot in Outer E2E Oracle:** `coupled:swap_params:%rows<->%cols` in `riginfer_q8_gemv_mat` **survived the Outer E2E Oracle** (`71.4%`) because `W_gate`/`W_up` were square `8×8`!
+  * **AFTER hardening** (32B-aligned 8-float leading/trailing poison sentinels in `oracles_v3.py:make_f32_buf_oracle`, `n=1`/`n=-1` + zero-vector `eps=0.25` in all 9 `RigInfer` unit oracles, rectangular `dim=8, hidden=12` `W_gate/W_up/W_down` + poison flanks in `RigInfer` Outer E2E Oracle):
+    * **`RigInfer` Unit Oracles (9/9):** `5/9 →` **`9/9 PASS`** (`90.96% →` **`99.15%` true kill rate**, `350/353`, **7 of 9 at `100.0%`**, `1.21 s` total = `~135 ms/oracle`).
+    * **`RigInfer` Outer E2E Oracle:** Killed both `swap_params:%rows<->%cols` on `riginfer_q8_gemv_mat` and `op_flip:add->sub` (`+eps`) on `riginfer_rms_inv_scale` (`riginfer_rms_inv_scale` outer kill rate `79.3% → 86.2%`; remaining outer survivors are purely `n<=0`/`n=1` guards already killed `100%` by the complementary unit oracles!).
+    * **Stratified 20-task `eval_dev_v3` sample:** `17/20 →` **`19/20 PASS`** (`94.84% →` **`95.59%` true kill rate**, `499/522`; `d3_rs_wrong_stride_f32` jumped `82.9% → 91.4%`; only `d3_arr_argmax_i64` remains at `87.1%`, documented honestly without modifying `eval_dev_v3` test cases).
 
 #### 8.2 `RigSketch`: Logit-Lattice Single-ELF Parameterized Sketch Collapse
 * **Status:** `approved (Tier 1)`

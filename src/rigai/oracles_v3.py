@@ -494,15 +494,23 @@ def make_f32_buf_oracle(
             out_bytes = n_cases * 4
             datas = []
             lines = []
+            # Flank read-only input buffers with 8 leading & 8 trailing non-zero poison floats
+            # (32 bytes = 32B aligned) so off-by-one under-reads (`i=-1`) and over-reads (`i<=n`)
+            # immediately corrupt the scalar reduction/dot product (caught by §8.1 RigMutant).
+            poison = [113.5, -227.25, 331.5, -443.25, 557.5, -661.25, 773.5, -887.25]
             for ci, tc in enumerate(test_cases):
                 arr_a = tc["a"]
                 n = tc.get("n", len(arr_a))
-                datas.append(f"data A{ci}: f32 [ {', '.join(_fmt_f32(x) for x in (arr_a or [0.0]))} ]")
-                lines.append(f"  %pa{ci}: ptr = data A{ci}")
+                padded_a = poison + (list(arr_a) if arr_a else [0.0]) + poison
+                datas.append(f"data A{ci}: f32 [ {', '.join(_fmt_f32(x) for x in padded_a)} ]")
+                lines.append(f"  %ra{ci}: ptr = data A{ci}")
+                lines.append(f"  %pa{ci}: ptr = ptradd.ptr %ra{ci}, 32:i64")
                 if sig_kind == "dot_f32":
                     arr_b = tc["b"]
-                    datas.append(f"data B{ci}: f32 [ {', '.join(_fmt_f32(x) for x in (arr_b or [0.0]))} ]")
-                    lines.append(f"  %pb{ci}: ptr = data B{ci}")
+                    padded_b = poison + (list(arr_b) if arr_b else [0.0]) + poison
+                    datas.append(f"data B{ci}: f32 [ {', '.join(_fmt_f32(x) for x in padded_b)} ]")
+                    lines.append(f"  %rb{ci}: ptr = data B{ci}")
+                    lines.append(f"  %pb{ci}: ptr = ptradd.ptr %rb{ci}, 32:i64")
                     lines.append(f"  %r{ci}: f32 = call {fn_name}(%pa{ci}, %pb{ci}, {n}:i64)")
                 else:
                     extra = [f"{_fmt_f32(x)}:f32" for x in tc.get("extra_f32", ())]

@@ -1,0 +1,2968 @@
+{
+  "summary": {
+    "riginfer_unit": {
+      "count": 9,
+      "passed_gate": 5,
+      "mutants_compiled": 366,
+      "mutants_killed": 322,
+      "survivors_equivalent": 12,
+      "survivors_non_equivalent": 30,
+      "survivors_unclassified": 2,
+      "raw_kill_rate": 0.8798,
+      "true_kill_rate": 0.9096,
+      "total_elapsed_ms": 1604.7
+    },
+    "riginfer_outer": {
+      "count": 9,
+      "passed_gate": 1,
+      "mutants_compiled": 245,
+      "mutants_killed": 183,
+      "survivors_equivalent": 12,
+      "survivors_non_equivalent": 48,
+      "survivors_unclassified": 2,
+      "raw_kill_rate": 0.7469,
+      "true_kill_rate": 0.7854,
+      "total_elapsed_ms": 1934.3
+    },
+    "dev_v3_sample": {
+      "count": 20,
+      "passed_gate": 17,
+      "mutants_compiled": 553,
+      "mutants_killed": 496,
+      "survivors_equivalent": 30,
+      "survivors_non_equivalent": 23,
+      "survivors_unclassified": 4,
+      "raw_kill_rate": 0.8969,
+      "true_kill_rate": 0.9484,
+      "total_elapsed_ms": 1564.0
+    }
+  },
+  "riginfer_unit": [
+    {
+      "fn_name": "riginfer_dequant_q8_vec",
+      "check_name": "riginfer-dequant-q8",
+      "mutants_generated": 53,
+      "mutants_compiled": 53,
+      "mutants_killed": 49,
+      "survivors_total": 4,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.9245,
+      "true_kill_rate": 0.9423,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 230.95,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 60.85
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.4
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.1
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.24
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_vec_dot_f32",
+      "check_name": "riginfer-vec-dot-f32",
+      "mutants_generated": 38,
+      "mutants_compiled": 38,
+      "mutants_killed": 30,
+      "survivors_total": 8,
+      "survivors_equivalent": 2,
+      "survivors_non_equivalent": 6,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7895,
+      "true_kill_rate": 0.8333,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 195.97,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 56.72
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.29
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.2
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.01
+        },
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            6,
+            7
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.06
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.26
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.16
+        },
+        {
+          "op_desc": "ssa_subst:%i2->%i@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(ssa_subst:%i2->%i@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.09
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rms_inv_scale",
+      "check_name": "riginfer-rms-inv-scale",
+      "mutants_generated": 49,
+      "mutants_compiled": 49,
+      "mutants_killed": 39,
+      "survivors_total": 10,
+      "survivors_equivalent": 3,
+      "survivors_non_equivalent": 7,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7959,
+      "true_kill_rate": 0.8478,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 200.16,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 19
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 19}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.56
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 50.35
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.37
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.26
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 19
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 19}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.36
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.01
+        },
+        {
+          "op_desc": "op_flip:add->sub@L17",
+          "guilty_lines": [
+            17
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(op_flip:add->sub@L17)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.13
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.25
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.13
+        },
+        {
+          "op_desc": "ssa_subst:%i2->%i@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(ssa_subst:%i2->%i@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.2
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rope_apply_pair",
+      "check_name": "riginfer-rope-apply-pair",
+      "mutants_generated": 64,
+      "mutants_compiled": 64,
+      "mutants_killed": 60,
+      "survivors_total": 4,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.9375,
+      "true_kill_rate": 0.9524,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 223.95,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            24
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 53.39
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.35
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L24",
+          "guilty_lines": [
+            24
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.08
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.21
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_relu2_gate_f32",
+      "check_name": "riginfer-relu2-gate-f32",
+      "mutants_generated": 48,
+      "mutants_compiled": 48,
+      "mutants_killed": 42,
+      "survivors_total": 6,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 5,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.875,
+      "true_kill_rate": 0.8936,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 193.98,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            16
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 53.82
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.31
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L16",
+          "guilty_lines": [
+            16
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.33
+        },
+        {
+          "op_desc": "ssa_subst:%rel->%gv@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(ssa_subst:%rel->%gv@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.26
+        },
+        {
+          "op_desc": "ssa_subst:%rel->%gv@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(ssa_subst:%rel->%gv@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.18
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_k_residual_add_f32",
+      "check_name": "riginfer-k-residual-add-f32",
+      "mutants_generated": 20,
+      "mutants_compiled": 19,
+      "mutants_killed": 17,
+      "survivors_total": 2,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 2,
+      "raw_kill_rate": 0.8947,
+      "true_kill_rate": 0.8947,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 114.76,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:ge->uge@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on riginfer_k_residual_add_f32: cmp_sign:ge->uge@L3 (L[3]) still passed 'riginfer-k-residual-add-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.38
+        },
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            7,
+            8
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on riginfer_k_residual_add_f32: coupled:swap_params:%a<->%b (L[7, 8]) still passed 'riginfer-k-residual-add-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.34
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rmsnorm_f32",
+      "check_name": "riginfer-rmsnorm-f32",
+      "mutants_generated": 46,
+      "mutants_compiled": 46,
+      "mutants_killed": 42,
+      "survivors_total": 4,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.913,
+      "true_kill_rate": 0.9333,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 187.88,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            18
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 53.34
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.22
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L18",
+          "guilty_lines": [
+            18
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.23
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_q8_gemv_row",
+      "check_name": "riginfer-q8-gemv-row",
+      "mutants_generated": 3,
+      "mutants_compiled": 3,
+      "mutants_killed": 3,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 66.02,
+      "survivors": []
+    },
+    {
+      "fn_name": "riginfer_q8_gemv_mat",
+      "check_name": "riginfer-q8-gemv-mat",
+      "mutants_generated": 47,
+      "mutants_compiled": 46,
+      "mutants_killed": 40,
+      "survivors_total": 6,
+      "survivors_equivalent": 3,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8696,
+      "true_kill_rate": 0.9302,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 191.04,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            3,
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 49.28
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.34
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.07
+        },
+        {
+          "op_desc": "const_pm1:1024->1025@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.2
+        },
+        {
+          "op_desc": "const_pm1:1024->1023@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.3
+        },
+        {
+          "op_desc": "const_pm1:0->1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.42
+        }
+      ]
+    }
+  ],
+  "riginfer_outer": [
+    {
+      "fn_name": "riginfer_dequant_q8_vec",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 24,
+      "survivors_total": 8,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 7,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.75,
+      "true_kill_rate": 0.7742,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 174.51,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.4
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 57.45
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.39
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L15)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.21
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.19
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.01
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.09
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_dequant_q8_vec: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.08
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_vec_dot_f32",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 22,
+      "survivors_total": 10,
+      "survivors_equivalent": 2,
+      "survivors_non_equivalent": 8,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.6875,
+      "true_kill_rate": 0.7333,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 290.12,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.51
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 56.44
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.24
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.09
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.13
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            6,
+            7
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.38
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.33
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.16
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_vec_dot_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.11
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rms_inv_scale",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 23,
+      "survivors_total": 9,
+      "survivors_equivalent": 3,
+      "survivors_non_equivalent": 6,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7188,
+      "true_kill_rate": 0.7931,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 283.49,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 19
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 19}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.63
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 50.14
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.16
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.2
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 19
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 19}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.24
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "op_flip:add->sub@L17",
+          "guilty_lines": [
+            17
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(op_flip:add->sub@L17)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.25
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 3
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rms_inv_scale: on {'ptr_fuzz_case': 3}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.36
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.31
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rope_apply_pair",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 25,
+      "survivors_total": 7,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 6,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7812,
+      "true_kill_rate": 0.8065,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 171.62,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.63
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            24
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 54.04
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.42
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.19
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L24",
+          "guilty_lines": [
+            24
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.22
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rope_apply_pair: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.18
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_relu2_gate_f32",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 25,
+      "survivors_total": 7,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 6,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7812,
+      "true_kill_rate": 0.8065,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 282.14,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.49
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            16
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 51.64
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.26
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.18
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L16",
+          "guilty_lines": [
+            16
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.21
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_relu2_gate_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.28
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_k_residual_add_f32",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 20,
+      "mutants_compiled": 19,
+      "mutants_killed": 17,
+      "survivors_total": 2,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 2,
+      "raw_kill_rate": 0.8947,
+      "true_kill_rate": 0.8947,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 93.97,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:ge->uge@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on riginfer_k_residual_add_f32: cmp_sign:ge->uge@L3 (L[3]) still passed 'riginfer-outer-e2e' \u2014 add discriminating case?",
+          "fuzz_ms": 0.4
+        },
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            7,
+            8
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on riginfer_k_residual_add_f32: coupled:swap_params:%a<->%b (L[7, 8]) still passed 'riginfer-outer-e2e' \u2014 add discriminating case?",
+          "fuzz_ms": 0.33
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_rmsnorm_f32",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 32,
+      "mutants_killed": 24,
+      "survivors_total": 8,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 7,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.75,
+      "true_kill_rate": 0.7742,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 280.03,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.53
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            18
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 50.18
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.16
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.27
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L18",
+          "guilty_lines": [
+            18
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.16
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.18
+        },
+        {
+          "op_desc": "init_arg:0->-1@L6",
+          "guilty_lines": [
+            6
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_rmsnorm_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(init_arg:0->-1@L6)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.05
+        }
+      ]
+    },
+    {
+      "fn_name": "riginfer_q8_gemv_row",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 3,
+      "mutants_compiled": 3,
+      "mutants_killed": 3,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 61.06,
+      "survivors": []
+    },
+    {
+      "fn_name": "riginfer_q8_gemv_mat",
+      "check_name": "riginfer-outer-e2e",
+      "mutants_generated": 32,
+      "mutants_compiled": 31,
+      "mutants_killed": 20,
+      "survivors_total": 11,
+      "survivors_equivalent": 3,
+      "survivors_non_equivalent": 8,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.6452,
+      "true_kill_rate": 0.7143,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 297.41,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L4",
+          "guilty_lines": [
+            4
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(drop_guard_false@L4)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.55
+        },
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            3,
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 54.52
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(cmp_flip:le->lt@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.29
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.32
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "coupled:swap_params:%rows<->%cols",
+          "guilty_lines": [
+            3,
+            6,
+            11,
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(coupled:swap_params:%rows<->%cols)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.15
+        },
+        {
+          "op_desc": "const_pm1:1024->1025@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.33
+        },
+        {
+          "op_desc": "const_pm1:1024->1023@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.28
+        },
+        {
+          "op_desc": "const_pm1:0->1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.12
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 2
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 2}, impl=ref_buf/ret vs mutant(const_pm1:0->-1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.27
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L4",
+          "guilty_lines": [
+            4
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on riginfer_q8_gemv_mat: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L4)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 2.51
+        }
+      ]
+    }
+  ],
+  "dev_v3_sample": [
+    {
+      "fn_name": "d3_isqrt_i64",
+      "check_name": "v3-d3-isqrt-i64",
+      "mutants_generated": 64,
+      "mutants_compiled": 64,
+      "mutants_killed": 53,
+      "survivors_total": 11,
+      "survivors_equivalent": 11,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8281,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 194.96,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.05
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.82
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.79
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L6",
+          "guilty_lines": [
+            6
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.78
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L13",
+          "guilty_lines": [
+            13
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.59
+        },
+        {
+          "op_desc": "op_flip:shr->sar@L10",
+          "guilty_lines": [
+            10
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.81
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.71
+        },
+        {
+          "op_desc": "br_arg_const:0->1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.94
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.87
+        },
+        {
+          "op_desc": "br_arg_const:1000001->1000002@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.89
+        },
+        {
+          "op_desc": "br_arg_const:1000001->1000000@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.11
+        }
+      ],
+      "task_id": "d3_isqrt_i64",
+      "stratum": "cfg_loop"
+    },
+    {
+      "fn_name": "d3_f32_clamp",
+      "check_name": "v3-d3-f32-clamp",
+      "mutants_generated": 6,
+      "mutants_compiled": 6,
+      "mutants_killed": 5,
+      "survivors_total": 1,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8333,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 9.04,
+      "survivors": [
+        {
+          "op_desc": "coupled:swap_params:%x<->%lo",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.79
+        }
+      ],
+      "task_id": "d3_f32_clamp",
+      "stratum": "float_simd"
+    },
+    {
+      "fn_name": "d3_k_vec_add_f32",
+      "check_name": "v3-d3-k-vec-add-f32",
+      "mutants_generated": 20,
+      "mutants_compiled": 19,
+      "mutants_killed": 17,
+      "survivors_total": 2,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 2,
+      "raw_kill_rate": 0.8947,
+      "true_kill_rate": 0.8947,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 63.4,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:ge->uge@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on d3_k_vec_add_f32: cmp_sign:ge->uge@L3 (L[3]) still passed 'v3-d3-k-vec-add-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.06
+        },
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            7,
+            8
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on d3_k_vec_add_f32: coupled:swap_params:%a<->%b (L[7, 8]) still passed 'v3-d3-k-vec-add-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.04
+        }
+      ],
+      "task_id": "d3_k_vec_add_f32",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "fn_name": "d3_align_up_pow2",
+      "check_name": "v3-d3-align-up-pow2",
+      "mutants_generated": 20,
+      "mutants_compiled": 20,
+      "mutants_killed": 19,
+      "survivors_total": 1,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 1,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.95,
+      "true_kill_rate": 0.95,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 22.83,
+      "survivors": [
+        {
+          "op_desc": "coupled:swap_params:%x<->%align",
+          "guilty_lines": [
+            2,
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "args": [
+              15,
+              -256
+            ]
+          },
+          "orig_val": 256,
+          "mut_val": -256,
+          "disambiguation_ping": "Oracle gap on d3_align_up_pow2: on {'args': [15, -256]}, impl=256 vs mutant(coupled:swap_params:%x<->%align)=-256 \u2014 which is right?",
+          "fuzz_ms": 1.8
+        }
+      ],
+      "task_id": "d3_align_up_pow2",
+      "stratum": "int_bit"
+    },
+    {
+      "fn_name": "d3_arr_min_i64",
+      "check_name": "v3-d3-arr-min-i64",
+      "mutants_generated": 59,
+      "mutants_compiled": 59,
+      "mutants_killed": 51,
+      "survivors_total": 8,
+      "survivors_equivalent": 5,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8644,
+      "true_kill_rate": 0.9444,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 191.17,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            3,
+            9,
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on d3_arr_min_i64: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 57.45
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L9",
+          "guilty_lines": [
+            9
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.78
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.68
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L9",
+          "guilty_lines": [
+            9
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 6
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_min_i64: on {'ptr_fuzz_case': 6}, impl=ref_buf/ret vs mutant(cmp_sign:lt->ult@L9)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.9
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.94
+        },
+        {
+          "op_desc": "const_pm1:1->2@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.82
+        },
+        {
+          "op_desc": "const_pm1:1->2@L11",
+          "guilty_lines": [
+            11
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 8
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_min_i64: on {'ptr_fuzz_case': 8}, impl=ref_buf/ret vs mutant(const_pm1:1->2@L11)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.7
+        },
+        {
+          "op_desc": "br_arg_const:1->0@L4",
+          "guilty_lines": [
+            4
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.71
+        }
+      ],
+      "task_id": "d3_arr_min_i64",
+      "stratum": "mem_ptr"
+    },
+    {
+      "fn_name": "d3_std_cstr_has_byte",
+      "check_name": "v3-d3-std-cstr-has-byte",
+      "mutants_generated": 9,
+      "mutants_compiled": 9,
+      "mutants_killed": 7,
+      "survivors_total": 2,
+      "survivors_equivalent": 2,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.7778,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 14.52,
+      "survivors": [
+        {
+          "op_desc": "cmp_flip:ge->gt@L4",
+          "guilty_lines": [
+            4
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.06
+        },
+        {
+          "op_desc": "const_pm1:0->1@L4",
+          "guilty_lines": [
+            4
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.91
+        }
+      ],
+      "task_id": "d3_std_cstr_has_byte",
+      "stratum": "multi_std"
+    },
+    {
+      "fn_name": "d3_rc_redefined_value",
+      "check_name": "v3-d3-rc-redefined-value",
+      "mutants_generated": 40,
+      "mutants_compiled": 40,
+      "mutants_killed": 39,
+      "survivors_total": 1,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.975,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 91.16,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:le->ule@L7",
+          "guilty_lines": [
+            7
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.02
+        }
+      ],
+      "task_id": "d3_rc_redefined_value",
+      "stratum": "repair_compile"
+    },
+    {
+      "fn_name": "d3_rs_off_by_one_loop",
+      "check_name": "v3-d3-rs-off-by-one-loop",
+      "mutants_generated": 38,
+      "mutants_compiled": 38,
+      "mutants_killed": 36,
+      "survivors_total": 2,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 2,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.9474,
+      "true_kill_rate": 0.9474,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 193.04,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            7
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=None, timed_out=True)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=None)",
+          "disambiguation_ping": "Oracle gap on d3_rs_off_by_one_loop: on {'note': 'orig succeeded; mutant diverged (rc=None, timed_out=True)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=None) \u2014 which is right?",
+          "fuzz_ms": 83.25
+        },
+        {
+          "op_desc": "cmp_sign:gt->ugt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "args": [
+              8,
+              -16
+            ]
+          },
+          "orig_val": 0,
+          "mut_val": 8,
+          "disambiguation_ping": "Oracle gap on d3_rs_off_by_one_loop: on {'args': [8, -16]}, impl=0 vs mutant(cmp_sign:gt->ugt@L2)=8 \u2014 which is right?",
+          "fuzz_ms": 1.7
+        }
+      ],
+      "task_id": "d3_rs_off_by_one_loop",
+      "stratum": "repair_semantic"
+    },
+    {
+      "fn_name": "d3_ipow_i64",
+      "check_name": "v3-d3-ipow-i64",
+      "mutants_generated": 55,
+      "mutants_compiled": 55,
+      "mutants_killed": 49,
+      "survivors_total": 6,
+      "survivors_equivalent": 3,
+      "survivors_non_equivalent": 3,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8909,
+      "true_kill_rate": 0.9423,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 118.09,
+      "survivors": [
+        {
+          "op_desc": "drop_guard_false@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "args": [
+              8,
+              -16
+            ]
+          },
+          "orig_val": 1,
+          "mut_val": 0,
+          "disambiguation_ping": "Oracle gap on d3_ipow_i64: on {'args': [8, -16]}, impl=1 vs mutant(drop_guard_false@L3)=0 \u2014 which is right?",
+          "fuzz_ms": 2.01
+        },
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.76
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "args": [
+              8,
+              -16
+            ]
+          },
+          "orig_val": 1,
+          "mut_val": 0,
+          "disambiguation_ping": "Oracle gap on d3_ipow_i64: on {'args': [8, -16]}, impl=1 vs mutant(cmp_sign:le->ule@L2)=0 \u2014 which is right?",
+          "fuzz_ms": 1.52
+        },
+        {
+          "op_desc": "op_flip:shr->sar@L13",
+          "guilty_lines": [
+            13
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.8
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "args": [
+              -2,
+              1
+            ]
+          },
+          "orig_val": -2,
+          "mut_val": 1,
+          "disambiguation_ping": "Oracle gap on d3_ipow_i64: on {'args': [-2, 1]}, impl=-2 vs mutant(const_pm1:0->1@L2)=1 \u2014 which is right?",
+          "fuzz_ms": 1.79
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.8
+        }
+      ],
+      "task_id": "d3_ipow_i64",
+      "stratum": "cfg_loop"
+    },
+    {
+      "fn_name": "d3_f32_smoothstep_unit",
+      "check_name": "v3-d3-f32-smoothstep-unit",
+      "mutants_generated": 29,
+      "mutants_compiled": 29,
+      "mutants_killed": 29,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 30.51,
+      "survivors": [],
+      "task_id": "d3_f32_smoothstep_unit",
+      "stratum": "float_simd"
+    },
+    {
+      "fn_name": "d3_k_scale_bias_f32",
+      "check_name": "v3-d3-k-scale-bias-f32",
+      "mutants_generated": 19,
+      "mutants_compiled": 18,
+      "mutants_killed": 17,
+      "survivors_total": 1,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 1,
+      "raw_kill_rate": 0.9444,
+      "true_kill_rate": 0.9444,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 73.55,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:ge->uge@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on d3_k_scale_bias_f32: cmp_sign:ge->uge@L3 (L[3]) still passed 'v3-d3-k-scale-bias-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.06
+        }
+      ],
+      "task_id": "d3_k_scale_bias_f32",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "fn_name": "d3_align_down_pow2",
+      "check_name": "v3-d3-align-down-pow2",
+      "mutants_generated": 16,
+      "mutants_compiled": 16,
+      "mutants_killed": 16,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 16.9,
+      "survivors": [],
+      "task_id": "d3_align_down_pow2",
+      "stratum": "int_bit"
+    },
+    {
+      "fn_name": "d3_arr_argmax_i64",
+      "check_name": "v3-d3-arr-argmax-i64",
+      "mutants_generated": 64,
+      "mutants_compiled": 64,
+      "mutants_killed": 54,
+      "survivors_total": 10,
+      "survivors_equivalent": 2,
+      "survivors_non_equivalent": 8,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8438,
+      "true_kill_rate": 0.871,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 177.83,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            12,
+            16
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 52.88
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.89
+        },
+        {
+          "op_desc": "cmp_sign:gt->ugt@L12",
+          "guilty_lines": [
+            12
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 6
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 6}, impl=ref_buf/ret vs mutant(cmp_sign:gt->ugt@L12)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.82
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L16",
+          "guilty_lines": [
+            16
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.02
+        },
+        {
+          "op_desc": "const_pm1:1->2@L15",
+          "guilty_lines": [
+            15
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 5
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 5}, impl=ref_buf/ret vs mutant(const_pm1:1->2@L15)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.69
+        },
+        {
+          "op_desc": "ssa_subst:%best->%i@L13",
+          "guilty_lines": [
+            13
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 8
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 8}, impl=ref_buf/ret vs mutant(ssa_subst:%best->%i@L13)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.86
+        },
+        {
+          "op_desc": "ssa_subst:%best->%off@L13",
+          "guilty_lines": [
+            13
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 8
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 8}, impl=ref_buf/ret vs mutant(ssa_subst:%best->%off@L13)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.85
+        },
+        {
+          "op_desc": "br_arg_const:1->0@L7",
+          "guilty_lines": [
+            7
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.07
+        },
+        {
+          "op_desc": "br_arg_const:0->1@L7",
+          "guilty_lines": [
+            7
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 7
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 7}, impl=ref_buf/ret vs mutant(br_arg_const:0->1@L7)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.93
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L7",
+          "guilty_lines": [
+            7
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 7
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_arr_argmax_i64: on {'ptr_fuzz_case': 7}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L7)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.8
+        }
+      ],
+      "task_id": "d3_arr_argmax_i64",
+      "stratum": "mem_ptr"
+    },
+    {
+      "fn_name": "d3_std_cstr_same_len",
+      "check_name": "v3-d3-std-cstr-same-len",
+      "mutants_generated": 2,
+      "mutants_compiled": 2,
+      "mutants_killed": 1,
+      "survivors_total": 1,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.5,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 7.0,
+      "survivors": [
+        {
+          "op_desc": "coupled:swap_params:%a<->%b",
+          "guilty_lines": [
+            2,
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.07
+        }
+      ],
+      "task_id": "d3_std_cstr_same_len",
+      "stratum": "multi_std"
+    },
+    {
+      "fn_name": "d3_rc_type_mismatch_ret",
+      "check_name": "v3-d3-rc-type-mismatch-ret",
+      "mutants_generated": 8,
+      "mutants_compiled": 8,
+      "mutants_killed": 8,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 8.48,
+      "survivors": [],
+      "task_id": "d3_rc_type_mismatch_ret",
+      "stratum": "repair_compile"
+    },
+    {
+      "fn_name": "d3_rs_wrong_stride_f32",
+      "check_name": "v3-d3-rs-wrong-stride-f32",
+      "mutants_generated": 36,
+      "mutants_compiled": 36,
+      "mutants_killed": 29,
+      "survivors_total": 7,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 6,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8056,
+      "true_kill_rate": 0.8286,
+      "passed_gate": false,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 154.11,
+      "survivors": [
+        {
+          "op_desc": "coupled:signed<->unsigned",
+          "guilty_lines": [
+            2,
+            10
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "note": "orig succeeded; mutant diverged (rc=-11, timed_out=False)"
+          },
+          "orig_val": "normal_return",
+          "mut_val": "crash_or_timeout(rc=-11)",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'note': 'orig succeeded; mutant diverged (rc=-11, timed_out=False)'}, impl=normal_return vs mutant(coupled:signed<->unsigned)=crash_or_timeout(rc=-11) \u2014 which is right?",
+          "fuzz_ms": 54.62
+        },
+        {
+          "op_desc": "cmp_flip:lt->le@L10",
+          "guilty_lines": [
+            10
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(cmp_flip:lt->le@L10)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.69
+        },
+        {
+          "op_desc": "cmp_sign:le->ule@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 0
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'ptr_fuzz_case': 0}, impl=ref_buf/ret vs mutant(cmp_sign:le->ule@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.71
+        },
+        {
+          "op_desc": "cmp_sign:lt->ult@L10",
+          "guilty_lines": [
+            10
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 0.01
+        },
+        {
+          "op_desc": "const_pm1:0->1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 12
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'ptr_fuzz_case': 12}, impl=ref_buf/ret vs mutant(const_pm1:0->1@L2)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.78
+        },
+        {
+          "op_desc": "br_arg_const:0->-1@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(br_arg_const:0->-1@L3)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.75
+        },
+        {
+          "op_desc": "ssa_subst:%i2->%i@L10",
+          "guilty_lines": [
+            10
+          ],
+          "classification": "non_equivalent",
+          "diff_input": {
+            "ptr_fuzz_case": 4
+          },
+          "orig_val": "ref_buf/ret",
+          "mut_val": "mut_buf/ret_mismatch",
+          "disambiguation_ping": "Oracle gap on d3_rs_wrong_stride_f32: on {'ptr_fuzz_case': 4}, impl=ref_buf/ret vs mutant(ssa_subst:%i2->%i@L10)=mut_buf/ret_mismatch \u2014 which is right?",
+          "fuzz_ms": 1.77
+        }
+      ],
+      "task_id": "d3_rs_wrong_stride_f32",
+      "stratum": "repair_semantic"
+    },
+    {
+      "fn_name": "d3_fib_i64",
+      "check_name": "v3-d3-fib-i64",
+      "mutants_generated": 34,
+      "mutants_compiled": 34,
+      "mutants_killed": 32,
+      "survivors_total": 2,
+      "survivors_equivalent": 2,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.9412,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 154.03,
+      "survivors": [
+        {
+          "op_desc": "cmp_flip:le->lt@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 2.03
+        },
+        {
+          "op_desc": "const_pm1:0->-1@L2",
+          "guilty_lines": [
+            2
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.72
+        }
+      ],
+      "task_id": "d3_fib_i64",
+      "stratum": "cfg_loop"
+    },
+    {
+      "fn_name": "d3_f32_hypot2",
+      "check_name": "v3-d3-f32-hypot2",
+      "mutants_generated": 6,
+      "mutants_compiled": 6,
+      "mutants_killed": 5,
+      "survivors_total": 1,
+      "survivors_equivalent": 1,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 0.8333,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 9.0,
+      "survivors": [
+        {
+          "op_desc": "coupled:swap_params:%x<->%y",
+          "guilty_lines": [
+            2,
+            3
+          ],
+          "classification": "likely_equivalent",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": null,
+          "fuzz_ms": 1.78
+        }
+      ],
+      "task_id": "d3_f32_hypot2",
+      "stratum": "float_simd"
+    },
+    {
+      "fn_name": "d3_k_clamp_f32",
+      "check_name": "v3-d3-k-clamp-f32",
+      "mutants_generated": 19,
+      "mutants_compiled": 18,
+      "mutants_killed": 17,
+      "survivors_total": 1,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 1,
+      "raw_kill_rate": 0.9444,
+      "true_kill_rate": 0.9444,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 21.79,
+      "survivors": [
+        {
+          "op_desc": "cmp_sign:ge->uge@L3",
+          "guilty_lines": [
+            3
+          ],
+          "classification": "unclassified",
+          "diff_input": null,
+          "orig_val": null,
+          "mut_val": null,
+          "disambiguation_ping": "Unkilled mutant on d3_k_clamp_f32: cmp_sign:ge->uge@L3 (L[3]) still passed 'v3-d3-k-clamp-f32' \u2014 add discriminating case?",
+          "fuzz_ms": 0.05
+        }
+      ],
+      "task_id": "d3_k_clamp_f32",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "fn_name": "d3_is_aligned_pow2",
+      "check_name": "v3-d3-is-aligned-pow2",
+      "mutants_generated": 12,
+      "mutants_compiled": 12,
+      "mutants_killed": 12,
+      "survivors_total": 0,
+      "survivors_equivalent": 0,
+      "survivors_non_equivalent": 0,
+      "survivors_unclassified": 0,
+      "raw_kill_rate": 1.0,
+      "true_kill_rate": 1.0,
+      "passed_gate": true,
+      "min_kill_rate": 0.9,
+      "elapsed_ms": 12.64,
+      "survivors": [],
+      "task_id": "d3_is_aligned_pow2",
+      "stratum": "int_bit"
+    }
+  ]
+}
