@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 from rigai.protocol import RepairFeedback
+from rigai.rig_source import RigSourceError, parse_functions
 
 _VAL_RE = re.compile(r"%[A-Za-z_][A-Za-z0-9_]*")
 _DEF_RE = re.compile(r"^\s*(%[A-Za-z_][A-Za-z0-9_]*)\s*:\s*[^=]+=(.*)$")
@@ -30,8 +31,19 @@ def file_line_to_body_line(
     """Map a 1-based file line number from `rigc` JSON to a 1-based line inside the target body."""
     if file_line_1based is None or file_line_1based < 1:
         return None
+    # Prefer exact brace-balanced parsing so `require { ... }` / `ensure { ... }` clauses
+    # before the function body `{ ... }` never shift body line coordinates.
+    try:
+        fns = parse_functions(patched_source)
+        fn = fns.get(fn_name)
+        if fn is not None:
+            brace_line_0based = patched_source[: fn.body_open].count("\n")
+            body_start_1based = brace_line_0based + 2
+            rel = file_line_1based - body_start_1based + 1
+            return rel if rel >= 1 else None
+    except RigSourceError:
+        pass
     lines = patched_source.splitlines()
-    # Find target function header `fn <fn_name>(` or `kernel fn <fn_name>(`
     fn_pat = re.compile(rf"^\s*(?:kernel\s+)?fn\s+{re.escape(fn_name)}\s*\(")
     header_idx: int | None = None
     for idx, ln in enumerate(lines):
@@ -40,7 +52,6 @@ def file_line_to_body_line(
             break
     if header_idx is None:
         return None
-    # Locate opening '{' line
     brace_idx: int | None = None
     for idx in range(header_idx, len(lines)):
         if "{" in lines[idx]:
@@ -48,7 +59,6 @@ def file_line_to_body_line(
             break
     if brace_idx is None:
         return None
-    # First body line is 1-based line (brace_idx + 2) in file coordinates
     body_start_1based = brace_idx + 2
     rel = file_line_1based - body_start_1based + 1
     return rel if rel >= 1 else None

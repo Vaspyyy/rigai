@@ -35,6 +35,12 @@ class TaskRunSummary:
     error_detail: str | None = None
     clarification: str | None = None
     stratum: str = ""
+    rig_solver_rescued: bool = False
+    rig_solver_ms: float = 0.0
+    rig_solver_phase: str | None = None
+    rig_solver_ops: list[str] | None = None
+    rig_solver_stage1_tested: int = 0
+    rig_solver_stage1_survivors: int = 0
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -76,6 +82,10 @@ def run_benchmark_suite(
             and len(res.attempts) == 1
             and res.status == Status.PASSED
         )
+        rs_rescued_att = next((a for a in res.attempts if a.rig_solver_rescued), None)
+        rs_ms_tot = sum(a.rig_solver_ms for a in res.attempts)
+        rs_s1_t = sum(a.rig_solver_stage1_tested for a in res.attempts)
+        rs_s1_s = sum(a.rig_solver_stage1_survivors for a in res.attempts)
 
         results.append(
             TaskRunSummary(
@@ -99,6 +109,12 @@ def run_benchmark_suite(
                 error_detail=res.error_detail,
                 clarification=res.clarification,
                 stratum=task.stratum or task.category,
+                rig_solver_rescued=(rs_rescued_att is not None),
+                rig_solver_ms=round(rs_ms_tot, 2),
+                rig_solver_phase=rs_rescued_att.rig_solver_phase if rs_rescued_att else None,
+                rig_solver_ops=list(rs_rescued_att.rig_solver_ops) if rs_rescued_att else None,
+                rig_solver_stage1_tested=rs_s1_t,
+                rig_solver_stage1_survivors=rs_s1_s,
             )
         )
 
@@ -136,12 +152,26 @@ def run_benchmark_suite(
     total_elapsed_s = total_elapsed_ms / 1000.0
     all_matched = sum(1 for r in results if r.matched_expectation)
 
+    neural_pass_1 = sum(1 for r in code_tasks if r.passed_first_attempt and not r.rig_solver_rescued)
+    rs_rescues = sum(1 for r in code_tasks if r.rig_solver_rescued)
+    rs_rescues_att1 = sum(1 for r in code_tasks if r.rig_solver_rescued and r.attempts == 1)
+    rs_rescues_att2 = sum(1 for r in code_tasks if r.rig_solver_rescued and r.attempts >= 2)
+    rs_by_phase: dict[str, int] = {}
+    for r in code_tasks:
+        if r.rig_solver_rescued and r.rig_solver_phase:
+            rs_by_phase[r.rig_solver_phase] = rs_by_phase.get(r.rig_solver_phase, 0) + 1
+    rs_total_ms = sum(r.rig_solver_ms for r in results)
+    rs_s1_tested = sum(r.rig_solver_stage1_tested for r in results)
+    rs_s1_surv = sum(r.rig_solver_stage1_survivors for r in results)
+    rs_s1_rej = round(1.0 - (rs_s1_surv / rs_s1_tested), 4) if rs_s1_tested > 0 else None
+
     summary = {
         "label": label,
         "compiler_revision": raw_results[0].compiler_revision if raw_results else "",
         "total_tasks": len(results),
         "code_tasks": len(code_tasks),
         "code_pass_at_1": f"{code_passed_1}/{len(code_tasks)}",
+        "neural_pass_at_1": f"{neural_pass_1}/{len(code_tasks)}",
         "code_pass_at_budget": f"{code_passed}/{len(code_tasks)}",
         "code_pass_rate": round(code_passed / len(code_tasks), 4) if code_tasks else 0.0,
         "implement_pass": f"{impl_passed}/{len(impl_tasks)}",
@@ -161,6 +191,14 @@ def run_benchmark_suite(
         "median_ttft_ms": round(statistics.median(all_ttfts), 2) if all_ttfts else None,
         "total_elapsed_ms": round(total_elapsed_ms, 2),
         "stratum_pass_rates": stratum_pass,
+        "rig_solver_rescues": rs_rescues,
+        "rig_solver_rescues_att1": rs_rescues_att1,
+        "rig_solver_rescues_att2": rs_rescues_att2,
+        "rig_solver_by_phase": rs_by_phase,
+        "rig_solver_total_ms": round(rs_total_ms, 2),
+        "rig_solver_stage1_tested": rs_s1_tested,
+        "rig_solver_stage1_survivors": rs_s1_surv,
+        "rig_solver_stage1_reject_rate": rs_s1_rej,
     }
 
     return {

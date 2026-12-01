@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from rigai.bench import run_benchmark_suite  # noqa: E402
 from rigai.compiler import default_rigc_bin, get_rigc_git_revision  # noqa: E402
 from rigai.harness import HarnessConfig  # noqa: E402
+from rigai.rig_solver import RigSolverConfig  # noqa: E402
 from rigai.ledger import LedgerEntry, append_ledger, utc_now_iso  # noqa: E402
 from rigai.tasks import build_milestone1_suite  # noqa: E402
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite  # noqa: E402
@@ -131,6 +132,13 @@ def main() -> int:
     ap.add_argument("--strong-ngl", type=int, default=99)
     ap.add_argument("--fast-threads", type=int, default=0, help="Optional CPU threads for fast tier (e.g. 8 on 5800X when fast-ngl=0)")
     ap.add_argument("--no-ledger", action="store_true")
+    ap.add_argument("--rigc-bin", default="", help="Optional override path to rigc binary")
+    ap.add_argument("--rig-solver", action="store_true", help="Enable RigSolver 2-stage SSA repair engine")
+    ap.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
+    ap.add_argument("--rig-solver-workers", type=int, default=8)
+    ap.add_argument("--rig-solver-harvest", default="")
+    ap.add_argument("--rig-solver-no-compile", action="store_true")
+    ap.add_argument("--rig-solver-no-semantic", action="store_true")
     args = ap.parse_args()
 
     load_str = _query_pulse()
@@ -161,7 +169,7 @@ def main() -> int:
         vram = _query_vram()
         print(f"[{args.exp_id}] BOTH servers ready | Combined VRAM: {vram}", flush=True)
 
-        rigc_bin = default_rigc_bin()
+        rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
         rev = get_rigc_git_revision(rigc_bin)
         if args.suite == "milestone1":
             tasks = build_milestone1_suite(rev, max_attempts=2, wall_clock_s=30.0)
@@ -193,7 +201,25 @@ def main() -> int:
             strong=w_strong,
             pre_route_strong=make_cascade_pre_router(args.pre_route),
         )
-        report = run_benchmark_suite(tasks, worker, config=HarnessConfig(rigc_bin=rigc_bin), label=args.label)
+        solver_cfg = (
+            RigSolverConfig(
+                enabled=True,
+                budget_ms=args.rig_solver_budget_ms,
+                max_workers=args.rig_solver_workers,
+                wave_size=args.rig_solver_workers,
+                enable_compile_repair=not args.rig_solver_no_compile,
+                enable_semantic_search=not args.rig_solver_no_semantic,
+                harvest_path=args.rig_solver_harvest or None,
+            )
+            if args.rig_solver
+            else None
+        )
+        report = run_benchmark_suite(
+            tasks,
+            worker,
+            config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg),
+            label=args.label,
+        )
         skip_rate = worker.pre_routed_orders / max(1, worker.total_orders)
         report["cascade_routing"] = {
             "pre_route": args.pre_route,
@@ -218,6 +244,15 @@ def main() -> int:
         )
         if s.get("stratum_pass_rates"):
             print(f"[{args.exp_id}] strata: {json.dumps(s['stratum_pass_rates'])}", flush=True)
+        if args.rig_solver:
+            print(
+                f"[{args.exp_id}] RigSolver: rescues={s.get('rig_solver_rescues', 0)} "
+                f"(att1={s.get('rig_solver_rescues_att1', 0)}, att2={s.get('rig_solver_rescues_att2', 0)}, "
+                f"neural_pass@1={s.get('neural_pass_at_1')}) | phases={json.dumps(s.get('rig_solver_by_phase', {}))} "
+                f"| total_ms={s.get('rig_solver_total_ms', 0)} | s1={s.get('rig_solver_stage1_tested', 0)}->"
+                f"{s.get('rig_solver_stage1_survivors', 0)} (rej={s.get('rig_solver_stage1_reject_rate')})",
+                flush=True,
+            )
 
         if not args.no_ledger:
             git_rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True).strip()
@@ -238,6 +273,9 @@ def main() -> int:
                     "strong_ctx": args.strong_ctx,
                     "kv": f"{args.kv_type}/{args.kv_type}",
                     "max_attempts": 2,
+                    "rig_solver": args.rig_solver,
+                    "rig_solver_budget_ms": args.rig_solver_budget_ms if args.rig_solver else 0,
+                    "rig_solver_rescues": s.get("rig_solver_rescues", 0),
                 },
                 git_commit=git_rev,
                 compiler_rev=s["compiler_revision"],

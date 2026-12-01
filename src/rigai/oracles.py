@@ -668,6 +668,178 @@ def _check_count_positive(
     )
 
 
+def _run_exitcode_driver(
+    driver_source: str,
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    timeout_s: float,
+) -> bool:
+    """Compile and execute a minimal exit-code 0/1 Rig Stage-1 driver (zero stdout overhead)."""
+    with tempfile.TemporaryDirectory(prefix="rigai_s1_") as tmp:
+        tmp_dir = Path(tmp)
+        (tmp_dir / target_filename).write_bytes(patched_target_path.read_bytes())
+        driver_path = tmp_dir / "_s1_driver.rig"
+        driver_path.write_text(driver_source, encoding="utf-8")
+        bin_path = tmp_dir / "s1_bin"
+        comp = compile_rig(
+            rigc_bin,
+            driver_path,
+            bin_path,
+            stack_guard=True,
+            timeout_s=min(2.0, max(0.5, timeout_s * 5.0)),
+        )
+        if not comp.ok:
+            return False
+        run_dir = tmp_dir / "run"
+        run_dir.mkdir()
+        run_res = run_sandboxed_binary(bin_path, run_dir, timeout_s=timeout_s)
+        return run_res.ok
+
+
+def _make_single_i64_exitcode_driver(
+    target_filename: str,
+    fn_name: str,
+    args: tuple[int, ...],
+    expected: int,
+    *,
+    ret_bool: bool = False,
+) -> str:
+    def _i64_s(v: int) -> str:
+        x = int(v) & 0xFFFFFFFFFFFFFFFF
+        if x >= 0x8000000000000000:
+            x -= 0x10000000000000000
+        return f"{x}:i64"
+
+    arg_s = ", ".join(_i64_s(v) for v in args)
+    if ret_bool:
+        exp_i = 1 if expected else 0
+        call_block = (
+            f"  %rb: bool = call {fn_name}({arg_s})\n"
+            f"  %r: i64 = zext.i64 %rb\n"
+            f"  %ok: bool = eq.i64 %r, {exp_i}:i64"
+        )
+    else:
+        call_block = (
+            f"  %r: i64 = call {fn_name}({arg_s})\n"
+            f"  %ok: bool = eq.i64 %r, {_i64_s(expected)}"
+        )
+    return f"""import "{target_filename}"
+
+fn main() -> i64 {{
+entry:
+{call_block}
+  br %ok, pass, fail
+pass:
+  ret 0:i64
+fail:
+  ret 1:i64
+}}
+"""
+
+
+def _stage1_chunk_index_16(
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing: OracleResult,
+    timeout_s: float,
+) -> bool:
+    inp = failing.failing_input
+    if not isinstance(inp, dict) or not {"x", "y", "z"}.issubset(inp) or failing.expected is None:
+        return _check_chunk_index_16(rigc_bin, patched_target_path, target_filename, timeout_s).passed
+    drv = _make_single_i64_exitcode_driver(
+        target_filename,
+        "chunk_index",
+        (int(inp["x"]), int(inp["y"]), int(inp["z"])),
+        int(failing.expected),
+    )
+    return _run_exitcode_driver(drv, rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+def _stage1_clamp_i64(
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing: OracleResult,
+    timeout_s: float,
+) -> bool:
+    inp = failing.failing_input
+    if not isinstance(inp, dict) or not {"v", "lo", "hi"}.issubset(inp) or failing.expected is None:
+        return _check_clamp_i64(rigc_bin, patched_target_path, target_filename, timeout_s).passed
+    drv = _make_single_i64_exitcode_driver(
+        target_filename,
+        "clamp_i64",
+        (int(inp["v"]), int(inp["lo"]), int(inp["hi"])),
+        int(failing.expected),
+    )
+    return _run_exitcode_driver(drv, rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+def _stage1_sum_range(
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing: OracleResult,
+    timeout_s: float,
+) -> bool:
+    inp = failing.failing_input
+    if not isinstance(inp, dict) or not {"lo", "hi"}.issubset(inp) or failing.expected is None:
+        return _check_sum_range(rigc_bin, patched_target_path, target_filename, timeout_s).passed
+    drv = _make_single_i64_exitcode_driver(
+        target_filename,
+        "sum_range",
+        (int(inp["lo"]), int(inp["hi"])),
+        int(failing.expected),
+    )
+    return _run_exitcode_driver(drv, rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+def _stage1_pack_rgb24(
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing: OracleResult,
+    timeout_s: float,
+) -> bool:
+    inp = failing.failing_input
+    if not isinstance(inp, dict) or not {"r", "g", "b"}.issubset(inp) or failing.expected is None:
+        return _check_pack_rgb24(rigc_bin, patched_target_path, target_filename, timeout_s).passed
+    drv = _make_single_i64_exitcode_driver(
+        target_filename,
+        "pack_rgb24",
+        (int(inp["r"]), int(inp["g"]), int(inp["b"])),
+        int(failing.expected),
+    )
+    return _run_exitcode_driver(drv, rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+def _stage1_count_positive(
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing: OracleResult,
+    timeout_s: float,
+) -> bool:
+    inp = failing.failing_input
+    if not isinstance(inp, dict) or not {"a", "b", "c"}.issubset(inp) or failing.expected is None:
+        return _check_count_positive(rigc_bin, patched_target_path, target_filename, timeout_s).passed
+    drv = _make_single_i64_exitcode_driver(
+        target_filename,
+        "count_pos3",
+        (int(inp["a"]), int(inp["b"]), int(inp["c"])),
+        int(failing.expected),
+    )
+    return _run_exitcode_driver(drv, rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+_check_chunk_index_16.stage1_check = _stage1_chunk_index_16  # type: ignore[attr-defined]
+_check_clamp_i64.stage1_check = _stage1_clamp_i64  # type: ignore[attr-defined]
+_check_sum_range.stage1_check = _stage1_sum_range  # type: ignore[attr-defined]
+_check_pack_rgb24.stage1_check = _stage1_pack_rgb24  # type: ignore[attr-defined]
+_check_count_positive.stage1_check = _stage1_count_positive  # type: ignore[attr-defined]
+
+
 ORACLE_REGISTRY: dict[str, OracleFunc] = {
     "chunk-index-16": _check_chunk_index_16,
     "voxel-face-mask": _check_voxel_face_mask,
@@ -695,3 +867,32 @@ def run_oracle(
             f"(available: {sorted(ORACLE_REGISTRY.keys())})"
         )
     return fn(rigc_bin, patched_target_path, target_filename, timeout_s)
+
+
+def run_stage1_oracle(
+    check_name: str,
+    rigc_bin: Path,
+    patched_target_path: Path,
+    target_filename: str,
+    failing_result: OracleResult,
+    *,
+    timeout_s: float = 0.06,
+) -> bool:
+    """Fast Stage-1 single-counterexample filter for RigSolver.
+
+    Runs ONLY the single failing counterexample when supported by the oracle, with a
+    tight timeout so infinite-loop mutations are rejected rapidly. Never grants final
+    approval on its own: every survivor MUST pass full Stage-2 `run_oracle`.
+    """
+    import rigai.oracles_v2  # noqa: F401  Ensure v2 oracles are registered.
+
+    fn = ORACLE_REGISTRY.get(check_name)
+    if fn is None:
+        return False
+    s1 = getattr(fn, "stage1_check", None)
+    try:
+        if s1 is not None:
+            return bool(s1(rigc_bin, patched_target_path, target_filename, failing_result, timeout_s))
+        return bool(fn(rigc_bin, patched_target_path, target_filename, timeout_s).passed)
+    except VerifierInfraError:
+        return False

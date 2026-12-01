@@ -560,9 +560,47 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
    * **`14/36` (`39%`) compiled cleanly and failed only on semantic/oracle logic** — exact target of **Phase 3A (`RigSolver`: 2-stage counterexample-first bounded SSA mutation search + minimal-diff RLEF/EGCA teacher)**.
    * **`19/36` (`53%`) failed compilation on pinned `rigc @ f51bb95`** — exact target of **Co-Evolution Wave 1 `rigc @ 562dc91` rich diagnostics (`got_type` + `Hint:`)** + **Phase 3C/D (`Rig-Wire` + `rigc` Wave 2 ISA primitives)**.
 4. **Approved Phase 3 Execution Order (Fresh Thread):**
-   * **A.** `RigSolver` (2-stage counterexample-first deterministic SSA repair engine on 8 physical 5800X cores + empirical wall-clock budget + minimal-diff RLEF/EGCA teacher loop)
+   * **A.** `RigSolver` (2-stage counterexample-first deterministic SSA repair engine on 8 physical 5800X cores + empirical wall-clock budget + minimal-diff RLEF/EGCA teacher loop) — **DONE & VALIDATED (`exp200a`–`exp202b`, see below!)**
    * **B.** `Puny v0 + RigBuild + Toolforge` (`prism v0.10.0`, `glint v0.12.1`, `seek v0.5.3`, `splice v0.2.1`, `recap v0.4.4`, `crux v0.8.0`, `pack v0.1.1`) driving our first real multi-function `RigInfer` module (`System A vs B` Frontier-token compression benchmark)
    * **C+D.** `Rig-Wire` (3-token/op neural IR) + `rigc` Co-Evolution Wave 2 (`min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64`)
+
+---
+
+## Phase 3 Experimental Architecture Log
+
+### Exp 200–202 — Phase 3A: `RigSolver` 2-Stage SSA Repair Engine (`eval_dev_v3`, `2026-12-01`)
+* **Hardware:** Ryzen 7 5800X (8C/16T, `/tmp` tmpfs) + NVIDIA RTX 3070 8 GB (`pulse load == quiet`, `q8_0` KV, static Rig n-gram cache `m=16`). Zero extra GPU VRAM, zero model retraining, strictly `eval_dev_v3` (`eval_holdout_v3` untouched).
+* **5800X Empirical Microbenchmark (before setting repair budget):**
+  * Single `rigc --stack-guard` compile: **`0.51 ms`** clean / **`0.45 ms`** error.
+  * Compile + single-case native ELF exec via thread-safe `prlimit` (`posix_spawn`): **`1.13 ms`** (27% faster than `fork` + `preexec_fn`'s `1.55 ms`, zero fork-in-threads hazard).
+  * 64 single-case candidates across `ThreadPoolExecutor + prlimit`: `1W = 76.9 ms (832/s)` → `4W = 24.3 ms (2,633/s)` → **`8W = 21.5 ms (2,971 cands/s, 0.337 ms/cand)`** (exact physical-core knee; `12W/16W` flat at `22 ms`).
+  * Full multi-case oracle latency across all 7 strata (`int_bit` through `gpu_kernel` `cpu_dispatch`): **`2.21–2.73 ms`**.
+* **Key Systems Engineering Win (Sliding-Window Non-Blocking 8-Core Executor):**
+  * Initial synchronous wave barriers (`exp200a`/`200b`, `stage1_timeout_s = 60 ms`) suffered head-of-line blocking when 1 infinite-loop mutation stalled a wave of 8 for `60 ms`.
+  * Replacing synchronous barriers with a **non-blocking sliding-window 8-core queue** + `stage1_timeout_s = 20 ms` (`33×` safety margin over valid ELF exec) + single-case exit-code `0/1` Stage-1 drivers lifted 50 ms search throughput **`+78%`** (`747 → 1,328` Stage-1 evals) and cut semantic rescue latencies **4.8–6.8×** (`d3_arr_find_first`: `78.5 → 11.5 ms`, `d3_gray_decode`: `142.4 → 26.3 ms`).
+  * Also fixed an upstream `file_line_to_body_line` offset bug in `src/rigai/repair_slice.py` on functions with `require { ... }` / `ensure { ... }` contract blocks.
+
+#### Controlled `eval_dev_v3` A/B Results (`RigSolver` vs Phase 2 Baselines)
+
+| Exp | Configuration | Compiler | `pass@1` | **`pass@B` Code** | `impl` | `repair` | GPU | `clarify` (FP) | Med ms | **`verified/s`** | Rescues (`att1/att2`) | Stage-1 Rej |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *P2 Base* `exp118a` | `Rai2-1.5B-v5.2 IQ4_XS` | `f51bb95` | 92/144 | 96/144 (66.7%) | 76/120 | 20/24 | 11/12 | 16/16 (1) | 303.3 | `1.658 ± 0.008` | 0 | — |
+| `exp200a` | `1.5B-v5.2` + `RigSolver(25ms)` | `f51bb95` | 101/144 | 106/144 (73.6%) | 86/120 | 20/24 | 11/12 | 16/16 (1) | 287.6 | `1.7114` | 7 (`7/0`) | 89.8% |
+| `exp200b` | `1.5B-v5.2` + `RigSolver(50ms)` | `f51bb95` | 101/144 | 106/144 (73.6%) | 86/120 | 20/24 | 11/12 | 16/16 (1) | 286.6 | `1.7063` | 7 (`7/0`) | 89.7% |
+| **`exp200d`** | `1.5B-v5.2` + `RigSolver(50ms-sw)` | `f51bb95` | 105/144 | **109/144 (75.7%)** | **89/120** | 20/24 | 11/12 | 16/16 (1) | 294.8 | **`1.7425`** | 11 (`11/0`) | 88.5% |
+| **`exp200c`** | `1.5B-v5.2` + `RigSolver(150ms)` | `f51bb95` | **106/144** | **110/144 (76.4%, +9.7 pts)** | **89/120** | **21/24** | 11/12 | 16/16 (1) | **291.0** | **`1.7531` (+5.7%)** | **12 (`12/0`)** | 88.2% |
+| *P2 Base* `exp111a` | `Rai2-7B-v5.2 Q4_K_M` | `f51bb95` | 117/144 | 118/144 (81.9%) | 94/120 | 24/24 | 12/12 | 16/16 (0) | 805.4 | `0.6999` | 0 | — |
+| **`exp201a`** | **`7B-v5.2` + `RigSolver(50ms)`** | `f51bb95` | 123/144 | **125/144 (86.8%, +4.9 pts)** | **101/120** | **24/24** | **12/12** | **16/16 (0)** | **645.0** | **`0.9447` (+35.0%!)** | 6 (`5/1`) | 88.3% |
+| `exp201b` | `7B-v5.2` + `Wave1` + `RigSolver(50ms)` | `562dc91` | **124/144** | 124/144 (86.1%) | 100/120 | **24/24** | **12/12** | **16/16 (0)** | **625.8** | **`0.9502`** | 6 (`6/0`) | 88.2% |
+| *P2 Base* `exp119d` | `1.5B-RLVR → 7B-v5.2` Cascade | `f51bb95` | 95/144 | 123/144 (85.4%) | 99/120 | 24/24 | 12/12 | 16/16 (0) | 373.8 | `1.159 ± 0.025` | 0 *(esc=49)* | — |
+| **`exp202a`** | **`1.5B-RLVR → RigSolver(50ms) → 7B-v5.2`** | `f51bb95` | **107/144** | **128/144 (88.9%, +3.5 pts!)** | **104/120** | **24/24** | **12/12** | **16/16 (0)** | 379.1 | **`1.3784` (+18.9%!)** | **14 (`12/2`, esc=37)** | **90.6%** |
+| **`exp202b`** | **`1.5B-RLVR → RigSolver(50ms) → 7B-v5.2 + Wave1`** | `562dc91` | **107/144** | **128/144 (88.9%!)** | **104/120** | **24/24** | **12/12** | **16/16 (0)** | **376.0** | **`1.3872` (+19.7%!)** | **14 (`12/2`, esc=37)** | **90.6%** |
+
+* **Headline Takeaways:**
+  1. **Simultaneous Accuracy AND Speed Win Across Every Tier:** `1.5B` jumped **`+13–14` tasks (`66.7% → 76.4%`)** AND `+5.7%` `verified/s`; `7B` jumped **`+7` tasks (`81.9% → 86.8%`, beating Phase 2 `14B` `122/144`!)** AND **`+35.0%` `verified/s`** (`0.700 → 0.945`, `-20%` median latency, spending only `1.01 s` total in `RigSolver` across 160 tasks!); and the **3-Stage Hybrid Cascade** hit a new all-time record of **`128/144 (88.9%, 0 FP)`** at **`1.3872 verified/s`** (`-24.5%` 7B escalations: `49 → 37`).
+  2. **2-Stage Counterexample Filtering Works As Designed:** Stage 1 rejected **`88.2%–90.6%`** of invalid mutations cheaply on single counterexamples before Stage 2 full multi-case verification, with zero overfitting.
+  3. **Minimal-Diff RLEF/EGCA Self-Teaching Harvester (`export_rlef_egca_records`):** Every rescued task emits exact `(original_body, counterexample/diagnostic, guilty_lines, minimal_patch_diff, verified_body)` with `eval_guard` automatically blocking any dev/holdout leakage when exporting training sets.
+
 
 
 

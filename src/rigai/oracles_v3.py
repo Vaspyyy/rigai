@@ -13,6 +13,8 @@ from rigai.oracles import (
     OracleResult,
     _WRITE_BUF_BLOCKS,
     _make_i64_table_driver,
+    _make_single_i64_exitcode_driver,
+    _run_exitcode_driver,
     _run_raw_i64_driver,
 )
 from rigai.oracles_v2 import _run_raw_bytes_driver
@@ -125,6 +127,20 @@ loop(%i: i64):
                     )
         return OracleResult(check_name, True, elapsed_ms, len(cases), len(cases), f"All {len(cases)} matched")
 
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        if failing.failure_kind == "oracle_mismatch" and 1 <= failing.cases_checked <= len(cases):
+            row = cases[failing.cases_checked - 1]
+            exp = ref_fn(*row)
+            exp_i = (1 if exp else 0) if ret_type == "bool" else _to_i64(int(exp))
+            drv = _make_single_i64_exitcode_driver(
+                fname, fn_name, tuple(int(v) for v in row), exp_i, ret_bool=(ret_type == "bool")
+            )
+            return _run_exitcode_driver(drv, rigc_bin, patched, fname, timeout_s)
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -206,6 +222,52 @@ loop(%i: i64):
                 )
         return OracleResult(check_name, True, elapsed_ms, n_cases, n_cases, f"All {n_cases} matched")
 
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        if failing.failure_kind == "oracle_mismatch" and 1 <= failing.cases_checked <= len(cases):
+            row = cases[failing.cases_checked - 1]
+            arg_lits = [
+                f"{_to_i32(int(v))}:i32" if pt == "i32" else f"{_to_i64(int(v))}:i64"
+                for v, pt in zip(row, param_types)
+            ]
+            exp = ref_fn(*row)
+            if ret_type == "i32":
+                exp_i = _to_i32(int(exp))
+                call_block = (
+                    f"  %r32: i32 = call {fn_name}({', '.join(arg_lits)})\n"
+                    f"  %res: i64 = sext.i64 %r32\n"
+                    f"  %ok: bool = eq.i64 %res, {exp_i}:i64"
+                )
+            elif ret_type == "bool":
+                exp_i = 1 if exp else 0
+                call_block = (
+                    f"  %rb: bool = call {fn_name}({', '.join(arg_lits)})\n"
+                    f"  %res: i64 = zext.i64 %rb\n"
+                    f"  %ok: bool = eq.i64 %res, {exp_i}:i64"
+                )
+            else:
+                exp_i = _to_i64(int(exp))
+                call_block = (
+                    f"  %res: i64 = call {fn_name}({', '.join(arg_lits)})\n"
+                    f"  %ok: bool = eq.i64 %res, {exp_i}:i64"
+                )
+            drv = f"""import "{fname}"
+
+fn main() -> i64 {{
+entry:
+{call_block}
+  br %ok, pass, fail
+pass:
+  ret 0:i64
+fail:
+  ret 1:i64
+}}
+"""
+            return _run_exitcode_driver(drv, rigc_bin, patched, fname, timeout_s)
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -290,6 +352,23 @@ entry:
                     )
         return OracleResult(check_name, True, elapsed_ms, n_cases, n_cases, f"All {n_cases} matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        if failing.failure_kind == "oracle_mismatch" and 1 <= failing.cases_checked <= len(cases):
+            idx = failing.cases_checked - 1
+            sub = _s1_cache.get(idx)
+            if sub is None:
+                sub = make_scalar_float_oracle(
+                    f"{check_name}-s1-{idx}", fn_name, param_types, ret_type, [cases[idx]], ref_fn, tol=tol
+                )
+                _s1_cache[idx] = sub
+            return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -374,6 +453,25 @@ entry:
                     )
         return OracleResult(check_name, True, elapsed_ms, n_cases, n_cases, f"All {n_cases} matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict) and isinstance(inp.get("case"), int):
+            idx = inp["case"]
+            if 0 <= idx < len(cases):
+                sub = _s1_cache.get(idx)
+                if sub is None:
+                    sub = make_f32x4_oracle(
+                        f"{check_name}-s1-{idx}", fn_name, param_types, ret_type, [cases[idx]], ref_fn, tol=tol
+                    )
+                    _s1_cache[idx] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -521,6 +619,40 @@ entry:
                 )
         return OracleResult(check_name, True, elapsed_ms, cursor, cursor, f"All {len(test_cases)} buffer cases + sentinels matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _slot_to_case(slot: int) -> int | None:
+        cur = 0
+        for ci, tc in enumerate(test_cases):
+            m = len(tc["a"])
+            pad_after = (8 - (m % 8)) % 8
+            span = 8 + m + pad_after + 8
+            if cur <= slot < cur + span:
+                return ci
+            cur += span
+        return None
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict):
+            ci: int | None = None
+            if isinstance(inp.get("case"), int):
+                ci = inp["case"]
+            elif isinstance(inp.get("slot"), int):
+                ci = _slot_to_case(inp["slot"])
+            if ci is not None and 0 <= ci < len(test_cases):
+                sub = _s1_cache.get(ci)
+                if sub is None:
+                    sub = make_f32_buf_oracle(
+                        f"{check_name}-s1-{ci}", fn_name, sig_kind, [test_cases[ci]], ref_fn, tol=tol
+                    )
+                    _s1_cache[ci] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -583,6 +715,25 @@ entry:
                 )
         return OracleResult(check_name, True, elapsed_ms, n_cases, n_cases, f"All {n_cases} matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict) and isinstance(inp.get("case"), int):
+            ci = inp["case"]
+            if 0 <= ci < len(test_cases):
+                sub = _s1_cache.get(ci)
+                if sub is None:
+                    sub = make_i64_arr_scan_oracle(
+                        f"{check_name}-s1-{ci}", fn_name, ret_type, [test_cases[ci]], ref_fn
+                    )
+                    _s1_cache[ci] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -664,6 +815,35 @@ entry:
                 )
         return OracleResult(check_name, True, elapsed_ms, cursor, cursor, f"All {len(test_cases)} mutation cases + sentinels matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _slot_to_case(slot: int) -> int | None:
+        cur = 0
+        has_ret = ret_type == "i64"
+        for ci, tc in enumerate(test_cases):
+            span = (1 if has_ret else 0) + len(tc["a"]) + 2
+            if cur <= slot < cur + span:
+                return ci
+            cur += span
+        return None
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict) and isinstance(inp.get("slot"), int):
+            ci = _slot_to_case(inp["slot"])
+            if ci is not None and 0 <= ci < len(test_cases):
+                sub = _s1_cache.get(ci)
+                if sub is None:
+                    sub = make_i64_arr_mut_oracle(
+                        f"{check_name}-s1-{ci}", fn_name, ret_type, [test_cases[ci]], ref_fn
+                    )
+                    _s1_cache[ci] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -772,6 +952,38 @@ entry:
                 )
         return OracleResult(check_name, True, elapsed_ms, cursor, cursor, f"All {len(test_cases)} cases matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _slot_to_case(slot: int) -> int | None:
+        if mode == "a_b_n_ret":
+            return slot if 0 <= slot < len(test_cases) else None
+        cur = 0
+        has_ret = mode == "dst_src_n_ret"
+        for ci, tc in enumerate(test_cases):
+            dst_len = tc.get("dst_len", len(tc["a"]))
+            span = (1 if has_ret else 0) + dst_len + 2
+            if cur <= slot < cur + span:
+                return ci
+            cur += span
+        return None
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict) and isinstance(inp.get("slot"), int):
+            ci = _slot_to_case(inp["slot"])
+            if ci is not None and 0 <= ci < len(test_cases):
+                sub = _s1_cache.get(ci)
+                if sub is None:
+                    sub = make_i64_2buf_oracle(
+                        f"{check_name}-s1-{ci}", fn_name, mode, ret_type, [test_cases[ci]], ref_fn
+                    )
+                    _s1_cache[ci] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 
@@ -917,6 +1129,40 @@ entry:
                 )
         return OracleResult(check_name, True, elapsed_ms, n_cases, n_cases, f"All {n_cases} matched")
 
+    _s1_cache: dict[int, OracleFunc] = {}
+
+    def _byte_to_case(bidx: int) -> int | None:
+        cur = 0
+        for ci, tc in enumerate(test_cases):
+            raw_in = tc["s"]
+            m = len(raw_in.encode("ascii")) if isinstance(raw_in, str) else len(raw_in)
+            span = m + 2
+            if cur <= bidx < cur + span:
+                return ci
+            cur += span
+        return None
+
+    def _stage1(
+        rigc_bin: Path, patched: Path, fname: str, failing: OracleResult, timeout_s: float
+    ) -> bool:
+        inp = failing.failing_input
+        if failing.failure_kind == "oracle_mismatch" and isinstance(inp, dict):
+            ci: int | None = None
+            if isinstance(inp.get("case"), int):
+                ci = inp["case"]
+            elif isinstance(inp.get("byte"), int):
+                ci = _byte_to_case(inp["byte"])
+            if ci is not None and 0 <= ci < len(test_cases):
+                sub = _s1_cache.get(ci)
+                if sub is None:
+                    sub = make_bytes_oracle(
+                        f"{check_name}-s1-{ci}", fn_name, mode, ret_type, [test_cases[ci]], ref_fn
+                    )
+                    _s1_cache[ci] = sub
+                return sub(rigc_bin, patched, fname, timeout_s).passed
+        return _check(rigc_bin, patched, fname, timeout_s).passed
+
+    _check.stage1_check = _stage1  # type: ignore[attr-defined]
     return _check
 
 

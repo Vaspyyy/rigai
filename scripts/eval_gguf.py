@@ -84,6 +84,12 @@ def main() -> int:
     ap.add_argument("--next-lead", default="")
     ap.add_argument("--no-ledger", action="store_true")
     ap.add_argument("--rigc-bin", default="", help="Optional override path to rigc binary (e.g. co-evolution A/B)")
+    ap.add_argument("--rig-solver", action="store_true", help="Enable RigSolver 2-stage SSA repair engine")
+    ap.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
+    ap.add_argument("--rig-solver-workers", type=int, default=8)
+    ap.add_argument("--rig-solver-harvest", default="")
+    ap.add_argument("--rig-solver-no-compile", action="store_true")
+    ap.add_argument("--rig-solver-no-semantic", action="store_true")
     args = ap.parse_args()
 
     if not args.hf and not args.model_path:
@@ -167,6 +173,18 @@ def main() -> int:
             bench_cmd.append("--adaptive-k")
         if args.rigc_bin:
             bench_cmd.extend(["--rigc-bin", args.rigc_bin])
+        if args.rig_solver:
+            bench_cmd.extend([
+                "--rig-solver",
+                "--rig-solver-budget-ms", str(args.rig_solver_budget_ms),
+                "--rig-solver-workers", str(args.rig_solver_workers),
+            ])
+            if args.rig_solver_harvest:
+                bench_cmd.extend(["--rig-solver-harvest", args.rig_solver_harvest])
+            if args.rig_solver_no_compile:
+                bench_cmd.append("--rig-solver-no-compile")
+            if args.rig_solver_no_semantic:
+                bench_cmd.append("--rig-solver-no-semantic")
         p = subprocess.run(
             bench_cmd,
             cwd=str(ROOT),
@@ -189,6 +207,15 @@ def main() -> int:
         )
         if s.get("stratum_pass_rates"):
             print(f"[{args.exp_id}] strata: {json.dumps(s['stratum_pass_rates'])}", flush=True)
+        if args.rig_solver:
+            print(
+                f"[{args.exp_id}] RigSolver: rescues={s.get('rig_solver_rescues', 0)} "
+                f"(att1={s.get('rig_solver_rescues_att1', 0)}, att2={s.get('rig_solver_rescues_att2', 0)}, "
+                f"neural_pass@1={s.get('neural_pass_at_1')}) | phases={json.dumps(s.get('rig_solver_by_phase', {}))} "
+                f"| total_ms={s.get('rig_solver_total_ms', 0)} | s1={s.get('rig_solver_stage1_tested', 0)}->"
+                f"{s.get('rig_solver_stage1_survivors', 0)} (rej={s.get('rig_solver_stage1_reject_rate')})",
+                flush=True,
+            )
 
         if not args.no_ledger:
             append_ledger(
@@ -209,6 +236,9 @@ def main() -> int:
                         "grammar": args.grammar,
                         "max_attempts": args.max_attempts,
                         "temp": args.temp,
+                        "rig_solver": args.rig_solver,
+                        "rig_solver_budget_ms": args.rig_solver_budget_ms if args.rig_solver else 0,
+                        "rig_solver_rescues": s.get("rig_solver_rescues", 0),
                     },
                     git_commit=git_short_rev(),
                     compiler_rev=s["compiler_revision"],

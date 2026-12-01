@@ -21,6 +21,7 @@ from rigai.protocol import (
     WorkOrder,
     WorkerCandidate,
 )
+from rigai.rig_solver import RigSolverConfig
 from rigai.rig_source import sha256_text
 from rigai.parallel_worker import ParallelRigVerifiedWorker
 from rigai.tasks import build_milestone1_suite
@@ -260,11 +261,24 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             prompt_version=args.prompt_version,
             repair_prompt_version=args.repair_prompt_version or None,
         )
+    solver_cfg = (
+        RigSolverConfig(
+            enabled=True,
+            budget_ms=args.rig_solver_budget_ms,
+            max_workers=args.rig_solver_workers,
+            wave_size=args.rig_solver_workers,
+            enable_compile_repair=not args.rig_solver_no_compile,
+            enable_semantic_search=not args.rig_solver_no_semantic,
+            harvest_path=args.rig_solver_harvest or None,
+        )
+        if args.rig_solver
+        else None
+    )
     label = args.label or f"{args.model}[grammar={args.grammar}]"
     report = run_benchmark_suite(
         tasks,
         worker,
-        config=HarnessConfig(rigc_bin=rigc_bin),
+        config=HarnessConfig(rigc_bin=rigc_bin, rig_solver=solver_cfg),
         label=label,
     )
     rendered = json.dumps(report, indent=2)
@@ -346,6 +360,12 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--only", default=None, help="Comma-separated task IDs or categories")
     p_bench.add_argument("--label", default=None)
     p_bench.add_argument("--out", default=None, help="Write full JSON report to this path")
+    p_bench.add_argument("--rig-solver", action="store_true", help="Enable RigSolver 2-stage SSA repair engine")
+    p_bench.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
+    p_bench.add_argument("--rig-solver-workers", type=int, default=8)
+    p_bench.add_argument("--rig-solver-harvest", default="", help="Optional JSONL path to log accepted minimal-diff repairs")
+    p_bench.add_argument("--rig-solver-no-compile", action="store_true")
+    p_bench.add_argument("--rig-solver-no-semantic", action="store_true")
     p_bench.set_defaults(func=_cmd_bench)
 
     p_cap = sub.add_parser("capacity", help="Report live VRAM/RAM fleet plan and concurrent slot limits for orchestrators")

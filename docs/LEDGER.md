@@ -149,6 +149,14 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `holdout_p2_rai2_7b_v52_q4km` | `holdout_v3` | `SEALED HOLDOUT P2 7B Champ: Rai2-7B-v5.2 COMPACT-32k Q4_K_M (3.9GB)` | 5991 MiB, 8192 MiB | 101/144 | 108/144 | 16/16 (0) | **0.702** | 323.0 | 77.9 ms | 771 ms | **measured** |
 | `holdout_p2_cascade_1.5b_rlvr_7b_v52` | `holdout_v3` | `SEALED HOLDOUT P2 DEFAULT CHAMPION: Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6856 MiB, 8192 MiB | 77/144 | 103/144 | 16/16 (0) | **0.773** | 415.3 | 33.3 ms | 447 ms | **measured** |
 | `holdout_p2_rai2_14b_v5_iq3xs` | `holdout_v3` | `SEALED HOLDOUT P2 14B Flagship: Rai2-14B-v5 COMPACT-32k Rig-imatrix IQ3_XS (5.3GB)` | 7613 MiB, 8192 MiB | 101/144 | 106/144 | 16/16 (2) | **0.356** | 146.5 | 166.0 ms | 1491 ms | **measured** |
+| `exp200a` | `dev_v3` | `Rai2-1.5B-v5.2 IQ4_XS + RigSolver(25ms)` | 2741 MiB, 8192 MiB | 101/144 | 106/144 | 16/16 (1) | **1.711** | 651.5 | 24.9 ms | 288 ms | **measured** |
+| `exp200b` | `dev_v3` | `Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms)` | 2736 MiB, 8192 MiB | 101/144 | 106/144 | 16/16 (1) | **1.706** | 650.1 | 24.8 ms | 287 ms | **measured** |
+| `exp200c` | `dev_v3` | `Rai2-1.5B-v5.2 IQ4_XS + RigSolver(150ms)` | 2698 MiB, 8192 MiB | 106/144 | 110/144 | 16/16 (1) | **1.753** | 639.6 | 24.5 ms | 291 ms | **measured** |
+| `exp200d` | `dev_v3` | `Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms-sw)` | 2847 MiB, 8192 MiB | 105/144 | 109/144 | 16/16 (1) | **1.742** | 627.0 | 25.0 ms | 295 ms | **measured** |
+| `exp201a` | `dev_v3` | `Rai2-7B-v5.2 Q4_K_M + RigSolver(50ms)` | 6124 MiB, 8192 MiB | 123/144 | 125/144 | 16/16 (0) | **0.945** | 282.3 | 77.3 ms | 645 ms | **measured** |
+| `exp201b` | `dev_v3` | `Rai2-7B-v5.2 Q4_K_M + Wave1(562dc91) + RigSolver(50ms)` | 6144 MiB, 8192 MiB | 124/144 | 124/144 | 16/16 (0) | **0.950** | 280.2 | 77.0 ms | 626 ms | **measured** |
+| `exp202a` | `dev_v3` | `1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2` | 6983 MiB, 8192 MiB | 107/144 | 128/144 | 16/16 (0) | **1.378** | 438.5 | 30.6 ms | 379 ms | **measured** |
+| `exp202b` | `dev_v3` | `1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2 + Wave1(562dc91)` | 6963 MiB, 8192 MiB | 107/144 | 128/144 | 16/16 (0) | **1.387** | 439.1 | 28.9 ms | 376 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1302,4 +1310,68 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/holdout_v3/holdout_p2_rai2_14b_v5_iq3xs.json`
 - **Analysis:** compile_errs=34, oracle_errs=37, scope_errs=5, runtime_errs=2.
+- **Next lead:** 
+
+### `exp200a` — Rai2-1.5B-v5.2 IQ4_XS + RigSolver(25ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:46:39Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.1 of 16 cores, gpu draws 15 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Phase 3A RigSolver empirical budget sweep (25ms, 8 cores) on 1.5B-v5.2 dev_v3
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 25.0, "rig_solver_rescues": 7}`
+- **Artifact:** `results/dev_v3/exp200a.json`
+- **Analysis:** compile_errs=33, oracle_errs=44, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp200b` — Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:47:47Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.2 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Phase 3A RigSolver empirical budget sweep (50ms, 8 cores) on 1.5B-v5.2 dev_v3
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 7}`
+- **Artifact:** `results/dev_v3/exp200b.json`
+- **Analysis:** compile_errs=33, oracle_errs=44, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp200c` — Rai2-1.5B-v5.2 IQ4_XS + RigSolver(150ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:48:56Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.1 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Phase 3A RigSolver empirical budget sweep (150ms, 8 cores) on 1.5B-v5.2 dev_v3
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 150.0, "rig_solver_rescues": 12}`
+- **Artifact:** `results/dev_v3/exp200c.json`
+- **Analysis:** compile_errs=33, oracle_errs=35, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp200d` — Rai2-1.5B-v5.2 IQ4_XS + RigSolver(50ms-sw) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:52:00Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 10 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Non-blocking sliding-window 8-core RigSolver (50ms, 20ms s1 timeout) on 1.5B-v5.2 dev_v3
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 11}`
+- **Artifact:** `results/dev_v3/exp200d.json`
+- **Analysis:** compile_errs=33, oracle_errs=37, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp201a` — Rai2-7B-v5.2 Q4_K_M + RigSolver(50ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:54:21Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.6 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RigSolver (50ms, 8 cores) on Rai2-7B-v5.2 Q4_K_M dev_v3 (pinned f51bb95)
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 6}`
+- **Artifact:** `results/dev_v3/exp201a.json`
+- **Analysis:** compile_errs=18, oracle_errs=16, scope_errs=2, runtime_errs=4.
+- **Next lead:** 
+
+### `exp201b` — Rai2-7B-v5.2 Q4_K_M + Wave1(562dc91) + RigSolver(50ms) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:56:40Z` | **Commit:** `4624529` | **rigc:** `562dc91` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Co-Evolution Wave 1 rigc@562dc91 rich diagnostics + RigSolver (50ms) on 7B-v5.2 dev_v3
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 6}`
+- **Artifact:** `results/dev_v3/exp201b.json`
+- **Analysis:** compile_errs=19, oracle_errs=15, scope_errs=2, runtime_errs=4.
+- **Next lead:** 
+
+### `exp202a` — 1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2 (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T17:58:25Z` | **Commit:** `4624529` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 3-stage hybrid resident cascade (1.5B-RLVR -> RigSolver 50ms -> 7B-v5.2 -> RigSolver 50ms) on dev_v3 (pinned f51bb95)
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 14}`
+- **Artifact:** `results/dev_v3/exp202a.json`
+- **Analysis:** pre_route=none skip=0/160 esc=37; compile_errs=27, oracle_errs=24, scope_errs=1, runtime_errs=1.
+- **Next lead:** 
+
+### `exp202b` — 1.5B-RLVR -> RigSolver(50ms) -> 7B-v5.2 + Wave1(562dc91) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T18:00:09Z` | **Commit:** `4624529` | **rigc:** `562dc91` | **Load:** `quiet: cpu 0.1 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 3-stage hybrid resident cascade + Co-Evolution Wave 1 rigc@562dc91 on dev_v3
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2, "rig_solver": true, "rig_solver_budget_ms": 50.0, "rig_solver_rescues": 14}`
+- **Artifact:** `results/dev_v3/exp202b.json`
+- **Analysis:** pre_route=none skip=0/160 esc=37; compile_errs=27, oracle_errs=24, scope_errs=1, runtime_errs=1.
 - **Next lead:** 

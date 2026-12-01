@@ -28,6 +28,13 @@ from rigai.protocol import (
     WorkerContext,
 )
 from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line
+from rigai.rig_solver import (
+    RigSolverConfig,
+    RigSolverOutcome,
+    solve_compile_failure,
+    solve_scope_failure,
+    solve_semantic_failure,
+)
 from rigai.rig_source import (
     RigSourceError,
     make_unified_diff,
@@ -42,6 +49,7 @@ from rigai.workers import WorkerBackend
 class HarnessConfig:
     rigc_bin: Path | None = None
     verify_compiler_revision: bool = True
+    rig_solver: RigSolverConfig | None = None
 
 
 def run_work_order(
@@ -272,6 +280,50 @@ def run_work_order(
                 clarification=candidate.question or "Specification is ambiguous.",
             )
 
+        solver_cfg = cfg.rig_solver if (cfg.rig_solver and cfg.rig_solver.enabled) else None
+
+        def _return_solver_rescue(
+            s_out: RigSolverOutcome,
+            base_compile_ms: float = 0.0,
+            base_oracle_ms: float = 0.0,
+        ) -> WorkResult:
+            for chk in ("rig_solver", "rigc_compile", "rigc_map_scope", f"oracle:{order.acceptance.check_name}"):
+                if chk not in checks_run:
+                    checks_run.append(chk)
+            rec = s_out.repair_record
+            attempts.append(
+                AttemptRecord(
+                    attempt=attempt_idx,
+                    candidate_kind="patch",
+                    outcome="passed",
+                    elapsed_ms=(time.perf_counter() - a_start) * 1000.0,
+                    worker_ms=worker_ms,
+                    compile_ms=base_compile_ms + s_out.compile_ms,
+                    oracle_ms=base_oracle_ms + s_out.oracle_ms,
+                    tokens=candidate.usage,
+                    rig_solver_ms=s_out.elapsed_ms,
+                    rig_solver_rescued=True,
+                    rig_solver_phase=rec.repair_phase if rec else None,
+                    rig_solver_ops=rec.mutation_ops if rec else (),
+                    rig_solver_stage1_tested=s_out.stage1_tested,
+                    rig_solver_stage1_survivors=s_out.stage1_survivors,
+                )
+            )
+            assert s_out.verified_body is not None and s_out.patched_source is not None
+            return WorkResult(
+                order_id=order.order_id,
+                status=Status.PASSED,
+                source_revision=order.source.repo_revision,
+                compiler_revision=actual_compiler_rev,
+                source_digest=actual_digest,
+                checks_run=tuple(checks_run),
+                attempts=tuple(attempts),
+                elapsed_ms=_elapsed(),
+                patched_body=s_out.verified_body,
+                patched_source=s_out.patched_source,
+                unified_diff=make_unified_diff(original_source, s_out.patched_source, target_path.name),
+            )
+
         # Scope & syntactic patch validation.
         if "scope" not in checks_run:
             checks_run.append("scope")
@@ -280,6 +332,27 @@ def run_work_order(
                 original_source, fn_name, candidate.body or ""
             )
         except RigSourceError as exc:
+            rs_ms = 0.0
+            rs_s1_t = 0
+            rs_s1_s = 0
+            if solver_cfg is not None:
+                s_out = solve_scope_failure(
+                    rigc_bin=rigc_bin,
+                    order=order,
+                    original_source=original_source,
+                    raw_candidate_body=candidate.body or "",
+                    fn_header=target_fn.header,
+                    helper_sigs=helper_sigs,
+                    target_filename=target_path.name,
+                    baseline_fn_names=baseline_fn_names,
+                    compiler_revision=actual_compiler_rev,
+                    cfg=solver_cfg,
+                )
+                rs_ms = s_out.elapsed_ms
+                rs_s1_t = s_out.stage1_tested
+                rs_s1_s = s_out.stage1_survivors
+                if s_out.rescued:
+                    return _return_solver_rescue(s_out)
             feedback = RepairFeedback(
                 kind="scope_error",
                 summary=str(exc),
@@ -294,6 +367,9 @@ def run_work_order(
                     worker_ms=worker_ms,
                     tokens=candidate.usage,
                     feedback=feedback,
+                    rig_solver_ms=rs_ms,
+                    rig_solver_stage1_tested=rs_s1_t,
+                    rig_solver_stage1_survivors=rs_s1_s,
                 )
             )
             continue
@@ -312,6 +388,28 @@ def run_work_order(
                 comp = compile_rig(rigc_bin, entry_path, out_bin, stack_guard=True)
                 if not comp.ok:
                     diag = comp.diagnostic
+                    rs_ms = 0.0
+                    rs_s1_t = 0
+                    rs_s1_s = 0
+                    if solver_cfg is not None:
+                        s_out = solve_compile_failure(
+                            rigc_bin=rigc_bin,
+                            order=order,
+                            original_source=original_source,
+                            failed_body=norm_body,
+                            diagnostic=diag,
+                            fn_header=target_fn.header,
+                            helper_sigs=helper_sigs,
+                            target_filename=target_path.name,
+                            baseline_fn_names=baseline_fn_names,
+                            compiler_revision=actual_compiler_rev,
+                            cfg=solver_cfg,
+                        )
+                        rs_ms = s_out.elapsed_ms
+                        rs_s1_t = s_out.stage1_tested
+                        rs_s1_s = s_out.stage1_survivors
+                        if s_out.rescued:
+                            return _return_solver_rescue(s_out, base_compile_ms=comp.elapsed_ms)
                     summary = (
                         f"rigc rejected patch with '{diag.get('err')}' at line {diag.get('line')}"
                         if diag
@@ -339,6 +437,9 @@ def run_work_order(
                             compile_ms=comp.elapsed_ms,
                             tokens=candidate.usage,
                             feedback=feedback,
+                            rig_solver_ms=rs_ms,
+                            rig_solver_stage1_tested=rs_s1_t,
+                            rig_solver_stage1_survivors=rs_s1_s,
                         )
                     )
                     continue
@@ -392,6 +493,31 @@ def run_work_order(
             )
 
         if not oracle_res.passed:
+            rs_ms = 0.0
+            rs_s1_t = 0
+            rs_s1_s = 0
+            if solver_cfg is not None:
+                s_out = solve_semantic_failure(
+                    rigc_bin=rigc_bin,
+                    order=order,
+                    original_source=original_source,
+                    failed_body=norm_body,
+                    fn_header=target_fn.header,
+                    target_filename=target_path.name,
+                    baseline_fn_names=baseline_fn_names,
+                    failing_oracle=oracle_res,
+                    compiler_revision=actual_compiler_rev,
+                    cfg=solver_cfg,
+                )
+                rs_ms = s_out.elapsed_ms
+                rs_s1_t = s_out.stage1_tested
+                rs_s1_s = s_out.stage1_survivors
+                if s_out.rescued:
+                    return _return_solver_rescue(
+                        s_out,
+                        base_compile_ms=comp.elapsed_ms,
+                        base_oracle_ms=oracle_res.elapsed_ms,
+                    )
             fb_kind = (
                 "runtime_error"
                 if oracle_res.failure_kind == "runtime_error"
@@ -416,6 +542,9 @@ def run_work_order(
                     oracle_ms=oracle_res.elapsed_ms,
                     tokens=candidate.usage,
                     feedback=feedback,
+                    rig_solver_ms=rs_ms,
+                    rig_solver_stage1_tested=rs_s1_t,
+                    rig_solver_stage1_survivors=rs_s1_s,
                 )
             )
             continue

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import resource
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -13,6 +14,8 @@ from typing import Any
 
 from rigai.protocol import ScopeSpec
 from rigai.rig_source import extract_source_excerpt, parse_functions
+
+_PRLIMIT_BIN = shutil.which("prlimit")
 
 
 class VerifierInfraError(RuntimeError):
@@ -256,18 +259,38 @@ def run_sandboxed_binary(
     fsize_limit_mb: int = 4,
     nofile_limit: int = 16,
 ) -> SandboxRunResult:
-    """Run a compiled native binary with strict resource and environment isolation."""
+    """Run a compiled native binary with strict resource and environment isolation.
+
+    Uses Linux `prlimit` when available so subprocess launch uses fast, thread-safe
+    `posix_spawn` (no `fork` + `preexec_fn` deadlock hazard under multithreaded pools).
+    """
     cpu_s = max(1, int(timeout_s) + 1)
-    preexec = _make_rlimit_preexec(
-        cpu_seconds=cpu_s,
-        mem_limit_bytes=mem_limit_mb * 1024 * 1024,
-        fsize_limit_bytes=fsize_limit_mb * 1024 * 1024,
-        nofile_limit=nofile_limit,
-    )
+    mem_bytes = mem_limit_mb * 1024 * 1024
+    fsize_bytes = fsize_limit_mb * 1024 * 1024
+    if _PRLIMIT_BIN is not None:
+        cmd = [
+            _PRLIMIT_BIN,
+            f"--cpu={cpu_s}",
+            f"--as={mem_bytes}",
+            f"--fsize={fsize_bytes}",
+            f"--nofile={nofile_limit}",
+            "--core=0",
+            "--",
+            str(binary_path),
+        ]
+        preexec = None
+    else:
+        cmd = [str(binary_path)]
+        preexec = _make_rlimit_preexec(
+            cpu_seconds=cpu_s,
+            mem_limit_bytes=mem_bytes,
+            fsize_limit_bytes=fsize_bytes,
+            nofile_limit=nofile_limit,
+        )
     t0 = time.perf_counter()
     try:
         proc = subprocess.run(
-            [str(binary_path)],
+            cmd,
             cwd=str(sandbox_cwd),
             env={},
             capture_output=True,

@@ -119,6 +119,12 @@ class AttemptRecord:
     oracle_ms: float = 0.0
     tokens: TokenUsage = field(default_factory=TokenUsage)
     feedback: RepairFeedback | None = None
+    rig_solver_ms: float = 0.0
+    rig_solver_rescued: bool = False
+    rig_solver_phase: str | None = None
+    rig_solver_ops: tuple[str, ...] = ()
+    rig_solver_stage1_tested: int = 0
+    rig_solver_stage1_survivors: int = 0
 
 
 @dataclass(frozen=True)
