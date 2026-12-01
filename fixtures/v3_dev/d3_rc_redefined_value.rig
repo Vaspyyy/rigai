@@ -1,0 +1,14 @@
+fn d3_rc_redefined_value(%n: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %small: bool = lt.i64 %n, 2:i64
+  br %small, done(0:i64), loop(2:i64, 0:i64)
+loop(%k: i64, %acc: i64):
+  %acc: i64 = add.i64 %acc, %k
+  %k: i64 = add.i64 %k, 2:i64
+  %more: bool = le.i64 %k, %n
+  br %more, loop(%k, %acc), done(%acc)
+done(%r: i64):
+  ret %r
+}

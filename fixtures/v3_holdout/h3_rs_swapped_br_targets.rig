@@ -1,0 +1,13 @@
+fn h3_rs_swapped_br_targets(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %p: bool = gt.i64 %x, 0:i64
+  br %p, nonpos, pos
+pos:
+  %r1: i64 = mul.i64 %x, 10:i64
+  ret %r1
+nonpos:
+  %r2: i64 = sub.i64 %x, 10:i64
+  ret %r2
+}

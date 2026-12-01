@@ -1,0 +1,17 @@
+fn h3_rs_wrong_init_min_pos(%a: ptr, %n: i64) -> i64
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  br loop(0:i64, 0:i64)
+loop(%i: i64, %best: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: i64 = load.i64 %p
+  %lt: bool = lt.i64 %v, %best
+  %nb: i64 = select.i64 %lt, %v, %best
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %nb), done(%nb)
+done(%r: i64):
+  ret %r
+}

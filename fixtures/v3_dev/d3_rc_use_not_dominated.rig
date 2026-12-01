@@ -1,0 +1,15 @@
+fn d3_rc_use_not_dominated(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %ge0: bool = ge.i64 %x, 0:i64
+  br %ge0, pos, neg
+pos:
+  %v: i64 = mul.i64 %x, 2:i64
+  br done
+neg:
+  %nv: i64 = sub.i64 0:i64, %x
+  br done
+done:
+  ret %v
+}

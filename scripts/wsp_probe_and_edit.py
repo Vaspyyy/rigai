@@ -37,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
+from rigai.eval_guard import FORBIDDEN_EVAL_NAMES_V3  # noqa: E402
 from rigai.synth import (  # noqa: E402
-    FORBIDDEN_EVAL_NAMES,
     SynthSpec,
     _CLARIFY_TEMPLATES,
     _default_stub,
@@ -52,20 +52,25 @@ from rigai.synth import (  # noqa: E402
 from rigai.workers import build_worker_messages  # noqa: E402
 
 
-def build_synthetic_probes(seed: int = 9001, n_clarify: int = 20, n_code: int = 24) -> dict[str, list[dict[str, Any]]]:
+def build_synthetic_probes(
+    seed: int = 9001,
+    n_clarify: int = 20,
+    n_code: int = 24,
+    prompt_version: str = "v3_compact",
+) -> dict[str, list[dict[str, Any]]]:
     """Generate strictly synthetic practice probes (0% overlap with train/dev/holdout)."""
     rng = random.Random(seed)
     clarify_probes: list[dict[str, Any]] = []
     for i in range(n_clarify):
         tag, params, ret, contract, question = _CLARIFY_TEMPLATES[i % len(_CLARIFY_TEMPLATES)]
         fn_name = f"wsp_clar_{tag}_{90000 + i}"
-        assert fn_name not in FORBIDDEN_EVAL_NAMES
+        assert fn_name not in FORBIDDEN_EVAL_NAMES_V3
         spec = SynthSpec(
             f"clarify_{tag}", fn_name, params, ret, ("pure",), contract,
             f"CLARIFY: {question}", _default_stub(ret),
         )
         ctx = _make_worker_context(spec, spec.stub_body, attempt=1)
-        msgs = build_worker_messages(ctx, raw_output=False, prompt_version="nano")
+        msgs = build_worker_messages(ctx, raw_output=False, prompt_version=prompt_version)
         clarify_probes.append({
             "id": f"probe_clarify_{i}",
             "family": spec.family,
@@ -77,9 +82,9 @@ def build_synthetic_probes(seed: int = 9001, n_clarify: int = 20, n_code: int = 
     code_probes: list[dict[str, Any]] = []
     for i in range(n_code):
         spec = gens[i % len(gens)](rng, 95000 + i)
-        assert spec.fn_name not in FORBIDDEN_EVAL_NAMES
+        assert spec.fn_name not in FORBIDDEN_EVAL_NAMES_V3
         ctx = _make_worker_context(spec, spec.stub_body, attempt=1)
-        msgs = build_worker_messages(ctx, raw_output=False, prompt_version="nano")
+        msgs = build_worker_messages(ctx, raw_output=False, prompt_version=prompt_version)
         code_probes.append({
             "id": f"probe_code_{i}",
             "family": spec.family,
@@ -90,16 +95,22 @@ def build_synthetic_probes(seed: int = 9001, n_clarify: int = 20, n_code: int = 
     return {"clarify": clarify_probes, "code": code_probes}
 
 
-def _tokenize_probes(probes: dict[str, list[dict[str, Any]]], tokenizer: Any) -> dict[str, list[dict[str, Any]]]:
+def _tokenize_probes(
+    probes: dict[str, list[dict[str, Any]]],
+    tokenizer: Any,
+    no_think: bool = False,
+) -> dict[str, list[dict[str, Any]]]:
     out: dict[str, list[dict[str, Any]]] = {}
+    extra: dict[str, Any] = {"enable_thinking": False} if no_think else {}
     for group, items in probes.items():
         tok_items = []
         for it in items:
-            p_txt = tokenizer.apply_chat_template(it["messages"], tokenize=False, add_generation_prompt=True)
+            p_txt = tokenizer.apply_chat_template(it["messages"], tokenize=False, add_generation_prompt=True, **extra)
             f_txt = tokenizer.apply_chat_template(
                 it["messages"] + [{"role": "assistant", "content": it["target"]}],
                 tokenize=False,
                 add_generation_prompt=False,
+                **extra,
             )
             p_ids = tokenizer(p_txt, add_special_tokens=False)["input_ids"]
             f_ids = tokenizer(f_txt, add_special_tokens=False)["input_ids"]
@@ -178,7 +189,11 @@ def run_causal_graft(args: argparse.Namespace) -> dict[str, Any]:
     device = torch.device("cuda")
     tok = AutoTokenizer.from_pretrained(args.host_model, trust_remote_code=False)
     clar_id, code_id = _get_decision_token_ids(tok)
-    probes = _tokenize_probes(build_synthetic_probes(seed=args.seed, n_clarify=16, n_code=16), tok)
+    probes = _tokenize_probes(
+        build_synthetic_probes(seed=args.seed, n_clarify=16, n_code=16, prompt_version=args.prompt_version),
+        tok,
+        no_think=args.no_think,
+    )
 
     print(f"Loading Donor: {args.donor_model} ...", flush=True)
     donor = AutoModelForCausalLM.from_pretrained(args.donor_model, dtype=torch.bfloat16, device_map={"": 0})
@@ -375,7 +390,11 @@ def run_surgical_dir_edit(args: argparse.Namespace) -> dict[str, Any]:
     device = torch.device("cuda")
     tok = AutoTokenizer.from_pretrained(args.host_model, trust_remote_code=False)
     clar_id, code_id = _get_decision_token_ids(tok)
-    probes = _tokenize_probes(build_synthetic_probes(seed=args.seed, n_clarify=20, n_code=20), tok)
+    probes = _tokenize_probes(
+        build_synthetic_probes(seed=args.seed, n_clarify=20, n_code=20, prompt_version=args.prompt_version),
+        tok,
+        no_think=args.no_think,
+    )
 
     host = AutoModelForCausalLM.from_pretrained(args.host_model, dtype=torch.bfloat16, device_map={"": 0})
     host.eval()
@@ -528,6 +547,8 @@ def run_surgical_dir_edit(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _export_pruned_gguf(merged_dir: Path, out_dir: Path, args: argparse.Namespace) -> dict[str, str]:
+    if getattr(args, "skip_gguf", False):
+        return {}
     from scripts.train_sft_fast import export_gguf
     src = merged_dir
     slug = args.slug
@@ -567,9 +588,12 @@ def main() -> int:
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--prune-vocab", type=int, default=32768)
-    ap.add_argument("--prune-corpus", default="data/rig_sft_v4_complete.jsonl")
+    ap.add_argument("--prune-corpus", default="data/rig_sft_v5.jsonl")
     ap.add_argument("--quants", default="Q4_K_M")
     ap.add_argument("--quantize-bin", default="llama-quantize")
+    ap.add_argument("--prompt-version", default="v3_compact")
+    ap.add_argument("--no-think", action="store_true")
+    ap.add_argument("--skip-gguf", action="store_true")
     ap.add_argument("--seed", type=int, default=9001)
     args = ap.parse_args()
 

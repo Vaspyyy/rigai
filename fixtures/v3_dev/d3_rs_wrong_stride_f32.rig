@@ -1,0 +1,17 @@
+fn d3_rs_wrong_stride_f32(%a: ptr, %n: i64) -> f32
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done(0.0:f32), loop(0:i64, 0.0:f32)
+loop(%i: i64, %acc: f32):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: f32 = load.f32 %p
+  %acc2: f32 = add.f32 %acc, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %acc2), done(%acc2)
+done(%r: f32):
+  ret %r
+}

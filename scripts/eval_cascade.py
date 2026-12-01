@@ -20,6 +20,8 @@ from rigai.harness import HarnessConfig  # noqa: E402
 from rigai.ledger import LedgerEntry, append_ledger, utc_now_iso  # noqa: E402
 from rigai.tasks import build_milestone1_suite  # noqa: E402
 from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite  # noqa: E402
+from rigai.tasks_v3_dev import build_dev_v3_suite  # noqa: E402
+from rigai.tasks_v3_holdout import build_holdout_v3_suite  # noqa: E402
 from rigai.workers import CascadedWorker, OpenAICompatWorker  # noqa: E402
 
 
@@ -68,6 +70,7 @@ def _spawn_server(
     lookup_cache: str,
     draft_max: int,
     log_path: Path,
+    no_think: bool = False,
 ) -> tuple[subprocess.Popen[str], object]:
     cmd = [
         "llama-server",
@@ -90,6 +93,8 @@ def _spawn_server(
             cmd.extend(["--spec-ngram-simple-size-m", str(draft_max)])
     if lookup_cache:
         cmd.extend(["--lookup-cache-static", str(Path(lookup_cache).resolve())])
+    if no_think:
+        cmd.extend(["--reasoning", "off", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}'])
     fh = log_path.open("w", encoding="utf-8")
     proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT, text=True)
     return proc, fh
@@ -100,16 +105,20 @@ def main() -> int:
     ap.add_argument("--exp-id", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--hypothesis", required=True)
-    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout"), default="dev")
+    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3"), default="dev")
     ap.add_argument("--fast-model", required=True)
     ap.add_argument("--strong-model", required=True)
-    ap.add_argument("--fast-prompt", choices=("v1", "v2", "nano"), default="nano")
-    ap.add_argument("--strong-prompt", choices=("v1", "v2", "nano"), default="v2")
+    ap.add_argument("--fast-prompt", choices=("v1", "v2", "nano", "v3_compact"), default="nano")
+    ap.add_argument("--strong-prompt", choices=("v1", "v2", "nano", "v3_compact"), default="v2")
     ap.add_argument("--fast-ctx", type=int, default=2048)
     ap.add_argument("--strong-ctx", type=int, default=3072)
     ap.add_argument("--kv-type", default="q8_0")
     ap.add_argument("--spec-type", default="ngram-simple,ngram-cache")
     ap.add_argument("--lookup-cache-static", default="data/rig_ngram_v32k.bin")
+    ap.add_argument("--fast-lookup-cache", default="")
+    ap.add_argument("--strong-lookup-cache", default="")
+    ap.add_argument("--fast-no-think", action="store_true")
+    ap.add_argument("--strong-no-think", action="store_true")
     ap.add_argument("--draft-max", type=int, default=16)
     ap.add_argument("--fast-port", type=int, default=8081)
     ap.add_argument("--strong-port", type=int, default=8082)
@@ -125,9 +134,11 @@ def main() -> int:
     fast_log = out_dir / f"{args.exp_id}.fast.log"
     strong_log = out_dir / f"{args.exp_id}.strong.log"
 
+    fast_cache = args.fast_lookup_cache or args.lookup_cache_static
+    strong_cache = args.strong_lookup_cache or args.lookup_cache_static
     p_fast, fh_fast = _spawn_server(
         args.fast_model, args.fast_port, args.fast_ctx, args.kv_type, args.kv_type,
-        args.spec_type, args.lookup_cache_static, args.draft_max, fast_log,
+        args.spec_type, fast_cache, args.draft_max, fast_log, no_think=args.fast_no_think,
     )
     p_strong = None
     fh_strong = None
@@ -135,7 +146,7 @@ def main() -> int:
         _wait_health(args.fast_port, p_fast, fast_log)
         p_strong, fh_strong = _spawn_server(
             args.strong_model, args.strong_port, args.strong_ctx, args.kv_type, args.kv_type,
-            args.spec_type, args.lookup_cache_static, args.draft_max, strong_log,
+            args.spec_type, strong_cache, args.draft_max, strong_log, no_think=args.strong_no_think,
         )
         _wait_health(args.strong_port, p_strong, strong_log)
         vram = _query_vram()
@@ -147,8 +158,12 @@ def main() -> int:
             tasks = build_milestone1_suite(rev, max_attempts=2, wall_clock_s=30.0)
         elif args.suite == "dev":
             tasks = build_dev_v2_suite(rev, max_attempts=2, wall_clock_s=30.0)
-        else:
+        elif args.suite == "holdout":
             tasks = build_holdout_v2_suite(rev, max_attempts=2, wall_clock_s=30.0)
+        elif args.suite == "dev_v3":
+            tasks = build_dev_v3_suite(rev, max_attempts=2, wall_clock_s=30.0)
+        else:
+            tasks = build_holdout_v3_suite(rev, max_attempts=2, wall_clock_s=30.0)
 
         w_fast = OpenAICompatWorker(
             base_url=f"http://127.0.0.1:{args.fast_port}",
@@ -179,6 +194,8 @@ def main() -> int:
             f"med={s['median_task_ms']}ms | VRAM={vram}",
             flush=True,
         )
+        if s.get("stratum_pass_rates"):
+            print(f"[{args.exp_id}] strata: {json.dumps(s['stratum_pass_rates'])}", flush=True)
 
         if not args.no_ledger:
             git_rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True).strip()

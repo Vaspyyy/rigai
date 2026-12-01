@@ -1,0 +1,15 @@
+fn h3_rs_store_width_byte(%p: ptr, %n: i64, %fill: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %bp: ptr = ptradd.ptr %p, %i
+  store.i64 %bp, %fill
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}

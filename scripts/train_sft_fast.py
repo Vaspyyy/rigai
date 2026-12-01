@@ -111,18 +111,29 @@ def encode_examples(
     records: list[dict[str, Any]],
     tokenizer: Any,
     max_seq_len: int,
+    *,
+    no_think: bool = False,
 ) -> list[tuple[list[int], int]]:
     encoded: list[tuple[list[int], int]] = []
     skipped = 0
+    extra_kw: dict[str, Any] = {"enable_thinking": False} if no_think else {}
     for rec in records:
         msgs = rec["messages"]
         prompt_msgs = msgs[:-1]
-        full_text = tokenizer.apply_chat_template(
-            msgs, tokenize=False, add_generation_prompt=False
-        )
-        prompt_text = tokenizer.apply_chat_template(
-            prompt_msgs, tokenize=False, add_generation_prompt=True
-        )
+        try:
+            full_text = tokenizer.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=False, **extra_kw
+            )
+            prompt_text = tokenizer.apply_chat_template(
+                prompt_msgs, tokenize=False, add_generation_prompt=True, **extra_kw
+            )
+        except TypeError:
+            full_text = tokenizer.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=False
+            )
+            prompt_text = tokenizer.apply_chat_template(
+                prompt_msgs, tokenize=False, add_generation_prompt=True
+            )
         full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
         prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
         if len(full_ids) > max_seq_len or len(prompt_ids) >= len(full_ids):
@@ -237,7 +248,8 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--adam-lr", type=float, default=5e-5)
     ap.add_argument("--weight-decay", type=float, default=0.01)
-    ap.add_argument("--max-seq-len", type=int, default=1024)
+    ap.add_argument("--max-seq-len", type=int, default=1536)
+    ap.add_argument("--no-think", action="store_true", help="Pass enable_thinking=False to chat template (for Qwen3)")
     ap.add_argument("--grad-ckpt", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--quants", default="Q4_K_M")
@@ -268,8 +280,8 @@ def main() -> int:
         tokenizer.pad_token = tokenizer.eos_token
     pad_id = int(tokenizer.pad_token_id)
 
-    train_data = encode_examples(train_records, tokenizer, args.max_seq_len)
-    val_data = encode_examples(val_records, tokenizer, args.max_seq_len)
+    train_data = encode_examples(train_records, tokenizer, args.max_seq_len, no_think=args.no_think)
+    val_data = encode_examples(val_records, tokenizer, args.max_seq_len, no_think=args.no_think)
 
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()

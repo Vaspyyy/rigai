@@ -1,0 +1,16 @@
+fn helper_inc(%v: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %r: i64 = add.i64 %v, 1:i64
+  ret %r
+}
+
+fn d3_rc_effect_violation_leaf(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %y: i64 = call helper_inc(%x)
+  %r: i64 = mul.i64 %y, 4:i64
+  ret %r
+}

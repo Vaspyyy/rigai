@@ -1,0 +1,11 @@
+fn d3_rc_effect_violation_store(%a: i64, %b: i64) -> i64
+  effects [pure, no_alloc, leaf]
+{
+entry:
+  %tmp: ptr = alloca 8:i64
+  %t: i64 = mul.i64 %a, 5:i64
+  %s: i64 = add.i64 %t, %b
+  store.i64 %tmp, %s
+  %r: i64 = load.i64 %tmp
+  ret %r
+}

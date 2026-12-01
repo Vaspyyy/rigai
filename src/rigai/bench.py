@@ -34,6 +34,7 @@ class TaskRunSummary:
     cached_tokens_total: int
     error_detail: str | None = None
     clarification: str | None = None
+    stratum: str = ""
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -97,6 +98,7 @@ def run_benchmark_suite(
                 cached_tokens_total=sum(a.tokens.cached_tokens for a in res.attempts),
                 error_detail=res.error_detail,
                 clarification=res.clarification,
+                stratum=task.stratum or task.category,
             )
         )
 
@@ -105,6 +107,16 @@ def run_benchmark_suite(
     impl_tasks = [r for r in results if r.category == "implement"]
     repair_tasks = [r for r in results if r.category == "repair"]
     clarify_tasks = [r for r in results if r.category == "clarify"]
+
+    stratum_pass: dict[str, str] = {}
+    strata_seen: list[str] = []
+    for r in results:
+        if r.stratum and r.stratum not in strata_seen:
+            strata_seen.append(r.stratum)
+    for st in strata_seen:
+        st_rows = [r for r in results if r.stratum == st]
+        st_ok = sum(1 for r in st_rows if r.matched_expectation)
+        stratum_pass[st] = f"{st_ok}/{len(st_rows)}"
 
     all_latencies = [r.elapsed_ms for r in results]
     all_decodes = [d for r in results for d in r.decode_tok_s_list]
@@ -148,6 +160,7 @@ def run_benchmark_suite(
         "mean_decode_tok_s": round(statistics.mean(all_decodes), 2) if all_decodes else None,
         "median_ttft_ms": round(statistics.median(all_ttfts), 2) if all_ttfts else None,
         "total_elapsed_ms": round(total_elapsed_ms, 2),
+        "stratum_pass_rates": stratum_pass,
     }
 
     return {

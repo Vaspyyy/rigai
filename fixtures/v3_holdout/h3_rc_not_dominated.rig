@@ -1,0 +1,15 @@
+fn h3_rc_not_dominated(%x: i64, %y: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %gt: bool = gt.i64 %x, %y
+  br %gt, b1, b2
+b1:
+  %d1: i64 = sub.i64 %x, %y
+  br done
+b2:
+  %d2: i64 = sub.i64 %y, %x
+  br done
+done:
+  ret %d1
+}

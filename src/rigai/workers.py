@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, Literal, Protocol
 
-PromptVersion = Literal["v1", "v2", "nano"]
+PromptVersion = Literal["v1", "v2", "nano", "v3_compact"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
@@ -145,6 +145,26 @@ Never repeat the `fn` header, outer braces, or comments. Every value is single-a
 If a required semantic choice is genuinely unspecified, output ONLY one line: CLARIFY: <question>."""
 
 
+_SYSTEM_PROMPT_V3_COMPACT = """You are Rai Nano 2, a specialized Rig typed-SSA worker (`rigc`).
+
+RIG ISA & RULES:
+- Single-assignment SSA: define each `%v` once; no infix/inference/comments; `:` and `,` attach to word before with space after; labels at col 0 (`entry:`), instructions indented 2 spaces.
+- Typed literals: `0:i64`, `0:i32`, `0.0:f32`, `0.0:f64`, `1:bool`. Bare `ret` for `-> void`.
+- Int (`i64`/`i32`): `add sub mul div rem and or xor shl shr`(logical) `sar`(arith) `eq ne lt le gt ge`; unsigned `ult ule ugt uge udiv urem`; bit64 `popcnt.i64 tzcnt.i64 lzcnt.i64 bswap.i64`. No `min/max.i64`: use `lt/gt` + `select.i64`.
+- Bool: `and.bool or.bool xor.bool` (not = `xor.bool %b, 1:bool`). Select: `select.T %c, %t, %f`.
+- Casts: `zext.i64`(bool/i32), `sext.i64`(i32), `trunc.i32`(i64), `sitofp.f32/f64`, `fptosi.i64/i32`, `fpext.f64`, `fptrunc.f32`.
+- Float (`f32`/`f64`): `add sub mul div min max fma sqrt abs floor ceil round trunc` + compares.
+- SIMD `f32x4`: `add sub mul div min max fma abs floor dot3.f32 dot4.f32 cross3.f32x4 length3.f32 normalize3.f32x4 splat.f32x4 vec4.f32x4 swizzle.f32x4 extract.f32 insert.f32x4 loadu/storeu.f32x4`; `f32x8`: `splat/loadu/storeu/add/sub/mul/fma/min/max/abs.f32x8`.
+- Memory: `ptradd.ptr %p, %bytes` (stride: `i64`/`f64`=8, `i32`/`f32`=4, `f32x4`=16, byte=1); `load/store.{i64,i32,f32,f64}`, `load8/store8.i64`.
+- Calls/Effects: `%r: T = call f(...)` / `call f(...)`; respect `pure`(no store), `no_alloc`(no `alloca`), `leaf`(no `call`).
+- GPU `kernel fn`: `%i: i64 = global_id 0:i64` (or `1:i64` for y); always bounds-check `ge.i64 %i, %n` before load/store.
+- Control flow: block params `loop(%i: i64, %acc: i64):`, `br %cond, t(...), f(...)`, dominating values only.
+
+OUTPUT:
+- If all required semantics are specified (including caller preconditions/`require`), output ONLY the replacement body (starting with `entry:`, no `fn` header or `{}`) in a ```rig block.
+- ONLY if a required semantic choice is genuinely unspecified (missing empty sentinel, rounding, layout/order, overflow/tie/boundary rule), output ONE line: CLARIFY: <concise question>"""
+
+
 def build_worker_messages(
     context: WorkerContext,
     *,
@@ -187,6 +207,8 @@ def build_worker_messages(
 
     if raw_output:
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
+    elif prompt_version == "v3_compact":
+        sys_prompt = _SYSTEM_PROMPT_V3_COMPACT
     elif prompt_version == "nano":
         sys_prompt = _SYSTEM_PROMPT_NANO
     elif prompt_version == "v2":
@@ -200,8 +222,12 @@ def build_worker_messages(
     ]
 
 
+_THINK_RE = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
+
+
 def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
-    clarify_m = _CLARIFY_RE.match(text.strip())
+    cleaned = _THINK_RE.sub("", text).strip()
+    clarify_m = _CLARIFY_RE.match(cleaned)
     if clarify_m:
         return WorkerCandidate(
             kind="clarify",
@@ -210,8 +236,8 @@ def parse_worker_text(text: str, usage: TokenUsage) -> WorkerCandidate:
             raw_text=text,
         )
 
-    fence_m = _FENCE_RE.search(text)
-    body = fence_m.group(1) if fence_m else text.strip()
+    fence_m = _FENCE_RE.search(cleaned)
+    body = fence_m.group(1) if fence_m else cleaned
     return WorkerCandidate(
         kind="patch",
         body=body,

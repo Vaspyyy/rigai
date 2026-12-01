@@ -1,0 +1,9 @@
+fn h3_rc_syntax_comment(%x: i64, %y: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  ; compute xor then add 1
+  %t: i64 = xor.i64 %x, %y
+  %r: i64 = add.i64 %t, 1:i64 // increment
+  ret %r
+}

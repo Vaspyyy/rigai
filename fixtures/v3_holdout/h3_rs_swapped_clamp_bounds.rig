@@ -1,0 +1,10 @@
+fn h3_rs_swapped_clamp_bounds(%x: i64, %lo: i64, %hi: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %lt: bool = lt.i64 %x, %lo
+  %t: i64 = select.i64 %lt, %hi, %x
+  %gt: bool = gt.i64 %t, %hi
+  %r: i64 = select.i64 %gt, %lo, %t
+  ret %r
+}

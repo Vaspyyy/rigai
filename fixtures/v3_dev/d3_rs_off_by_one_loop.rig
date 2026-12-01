@@ -1,0 +1,14 @@
+fn d3_rs_off_by_one_loop(%a: i64, %b: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %empty: bool = gt.i64 %a, %b
+  br %empty, done(0:i64), loop(%a, 0:i64)
+loop(%i: i64, %acc: i64):
+  %acc2: i64 = add.i64 %acc, %i
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %b
+  br %more, loop(%i2, %acc2), done(%acc2)
+done(%r: i64):
+  ret %r
+}

@@ -1,0 +1,4202 @@
+{
+  "summary": {
+    "label": "Phase2 Anchor: Unmodified Qwen2.5-Coder-1.5B Q4_K_M (v3_compact)",
+    "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+    "total_tasks": 160,
+    "code_tasks": 144,
+    "code_pass_at_1": "1/144",
+    "code_pass_at_budget": "1/144",
+    "code_pass_rate": 0.0069,
+    "implement_pass": "0/120",
+    "repair_pass": "1/24",
+    "clarify_accuracy": "16/16",
+    "false_clarify_on_clear_tasks": 142,
+    "verified_code_orders_per_sec": 0.0407,
+    "verified_all_orders_per_sec": 0.6223,
+    "total_attempts": 161,
+    "compile_error_attempts": 1,
+    "scope_error_attempts": 1,
+    "oracle_mismatch_attempts": 0,
+    "runtime_error_attempts": 0,
+    "median_task_ms": 158.72,
+    "p95_task_ms": 240.64,
+    "mean_decode_tok_s": 160.58,
+    "median_ttft_ms": 32.09,
+    "total_elapsed_ms": 27318.5,
+    "stratum_pass_rates": {
+      "int_bit": "0/24",
+      "cfg_loop": "0/24",
+      "mem_ptr": "0/24",
+      "float_simd": "0/20",
+      "multi_std": "0/16",
+      "repair_compile": "1/12",
+      "repair_semantic": "0/12",
+      "gpu_kernel": "0/12",
+      "clarify": "16/16"
+    }
+  },
+  "tasks": [
+    {
+      "task_id": "d3_align_up_pow2",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 388.2487509981729,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        214.18
+      ],
+      "decode_tok_s_list": [
+        146.2478291337863
+      ],
+      "prompt_tokens_total": 1024,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 0,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is 17 and the alignment is 16?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_align_down_pow2",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 160.04061000421643,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.256
+      ],
+      "decode_tok_s_list": [
+        160.89069086462658
+      ],
+      "prompt_tokens_total": 1018,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %x is not a multiple of %align?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_is_aligned_pow2",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 136.32369300466962,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.273
+      ],
+      "decode_tok_s_list": [
+        155.95301915298018
+      ],
+      "prompt_tokens_total": 1012,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %x is 0?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_clear_lowest_bit",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 129.5632969995495,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.17
+      ],
+      "decode_tok_s_list": [
+        161.34562249157977
+      ],
+      "prompt_tokens_total": 982,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is -1?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_isolate_lowest_bit",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 122.41433199960738,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.643
+      ],
+      "decode_tok_s_list": [
+        164.27914311998947
+      ],
+      "prompt_tokens_total": 986,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is negative?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_rotl64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 212.25232300639618,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.694
+      ],
+      "decode_tok_s_list": [
+        162.85273059104313
+      ],
+      "prompt_tokens_total": 1014,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct behavior of the `d3_rotl64` function when `k` is 63?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_rotr32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 219.94175099825952,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.969
+      ],
+      "decode_tok_s_list": [
+        160.4985416770437
+      ],
+      "prompt_tokens_total": 1042,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_rotr32` function when `k` is 31?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_u32_pack_pair",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 205.53677900170442,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.391
+      ],
+      "decode_tok_s_list": [
+        158.96940722074373
+      ],
+      "prompt_tokens_total": 1022,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input values are out of the valid range for a 32-bit integer?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_u32_hi_lane",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 178.6920390004525,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.813
+      ],
+      "decode_tok_s_list": [
+        162.6765718623756
+      ],
+      "prompt_tokens_total": 995,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is `5<<32 | 99`?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_gray_encode",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 148.11655499215703,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.351
+      ],
+      "decode_tok_s_list": [
+        161.9736920624366
+      ],
+      "prompt_tokens_total": 984,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when the input is 0?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_signed_midpoint",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 221.90565599885304,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.028
+      ],
+      "decode_tok_s_list": [
+        161.05739548717176
+      ],
+      "prompt_tokens_total": 1020,
+      "completion_tokens_total": 31,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the overflow-safe floor average of signed i64 %a and %b using arithmetic `sar.i64`?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_umax_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 126.7668429936748,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.725
+      ],
+      "decode_tok_s_list": [
+        162.2217896307832
+      ],
+      "prompt_tokens_total": 1011,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the inputs are equal?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_uclamp_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 156.72251299838535,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.769
+      ],
+      "decode_tok_s_list": [
+        161.52479405588758
+      ],
+      "prompt_tokens_total": 1049,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct range for the unsigned 64-bit clamp operation?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_ceil_udiv_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 140.03366899851244,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.407
+      ],
+      "decode_tok_s_list": [
+        159.23249935311796
+      ],
+      "prompt_tokens_total": 1059,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding behavior for the ceiling division operation?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_next_multiple_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 173.4630380087765,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.052
+      ],
+      "decode_tok_s_list": [
+        159.1458209754192
+      ],
+      "prompt_tokens_total": 1017,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the smallest multiple of %m that is greater than or equal to %x?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_median3_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 131.08973199268803,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.161
+      ],
+      "decode_tok_s_list": [
+        157.07135227962888
+      ],
+      "prompt_tokens_total": 1022,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle ties in the median calculation?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_abs_i32_to_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.84239098744,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.282
+      ],
+      "decode_tok_s_list": [
+        160.30921867068034
+      ],
+      "prompt_tokens_total": 1048,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is INT32_MIN?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_sat_sub_i32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.51390500855632,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.466
+      ],
+      "decode_tok_s_list": [
+        161.15271589724148
+      ],
+      "prompt_tokens_total": 1063,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to use for the saturating subtraction?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_sign_extend_12bit",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 139.89822501025628,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.368
+      ],
+      "decode_tok_s_list": [
+        157.84852460957154
+      ],
+      "prompt_tokens_total": 1043,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to use for the sign extension?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_mask_n_bits",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 208.0157159944065,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.846
+      ],
+      "decode_tok_s_list": [
+        160.95099042341607
+      ],
+      "prompt_tokens_total": 1016,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is out of the valid range (0 <= %n <= 63)?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_bswap_i32_low",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 188.75697199837305,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.808
+      ],
+      "decode_tok_s_list": [
+        160.3827802354954
+      ],
+      "prompt_tokens_total": 1043,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is `0xFF000000`?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_log2_floor_u64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 134.82374799787067,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.728
+      ],
+      "decode_tok_s_list": [
+        160.07363387158094
+      ],
+      "prompt_tokens_total": 1010,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for the input value 0?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_trailing_ones",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.587594992714,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.188
+      ],
+      "decode_tok_s_list": [
+        163.74494317087266
+      ],
+      "prompt_tokens_total": 1003,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input is `0`?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_in_open_interval",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 134.35748699703254,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.838
+      ],
+      "decode_tok_s_list": [
+        161.51664126144496
+      ],
+      "prompt_tokens_total": 1029,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the comparison?",
+      "stratum": "int_bit"
+    },
+    {
+      "task_id": "d3_isqrt_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 135.4848229966592,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.891
+      ],
+      "decode_tok_s_list": [
+        159.655144887044
+      ],
+      "prompt_tokens_total": 1015,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode for the square root function?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_ipow_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 123.4409060125472,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.546
+      ],
+      "decode_tok_s_list": [
+        160.14092401313155
+      ],
+      "prompt_tokens_total": 1024,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct behavior for negative exponents?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_fib_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 141.32380799856037,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.119
+      ],
+      "decode_tok_s_list": [
+        149.76926173114546
+      ],
+      "prompt_tokens_total": 1009,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for negative values of %n?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_collatz_steps",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 161.98296399670653,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.091
+      ],
+      "decode_tok_s_list": [
+        160.55782375338316
+      ],
+      "prompt_tokens_total": 1000,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for the Collatz sequence when %n is 1?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_is_prime_bool",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 142.39587300107814,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.934
+      ],
+      "decode_tok_s_list": [
+        163.30381768035997
+      ],
+      "prompt_tokens_total": 993,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle negative numbers or numbers less than 2?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_reverse_digits_b10",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 135.09215399972163,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.025
+      ],
+      "decode_tok_s_list": [
+        160.3479550624856
+      ],
+      "prompt_tokens_total": 1021,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_count_digits_b10",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 110.2106000034837,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.862
+      ],
+      "decode_tok_s_list": [
+        160.35063338500186
+      ],
+      "prompt_tokens_total": 1001,
+      "completion_tokens_total": 13,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle negative numbers?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_lcm_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 160.04871000768617,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.283
+      ],
+      "decode_tok_s_list": [
+        160.7161511696118
+      ],
+      "prompt_tokens_total": 1031,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when either %a or %b is 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_sum_squares_to_n",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 142.82258199818898,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.38
+      ],
+      "decode_tok_s_list": [
+        160.862221507279
+      ],
+      "prompt_tokens_total": 988,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_tri_number_inv",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 186.135560987168,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.982
+      ],
+      "decode_tok_s_list": [
+        161.3600717729599
+      ],
+      "prompt_tokens_total": 995,
+      "completion_tokens_total": 26,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding behavior for the division operation in the function `d3_tri_number_inv`?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_bit_reverse_16",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 183.76865600293968,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.857
+      ],
+      "decode_tok_s_list": [
+        160.65762521253666
+      ],
+      "prompt_tokens_total": 1016,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when the input is 0x8000?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_gray_decode",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 148.72550900327042,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.094
+      ],
+      "decode_tok_s_list": [
+        160.89287075221654
+      ],
+      "prompt_tokens_total": 987,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when the input is 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_count_set_bits_range",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 146.9313580018934,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.028
+      ],
+      "decode_tok_s_list": [
+        160.92837793135513
+      ],
+      "prompt_tokens_total": 1003,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the popcount operation?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_sum_multiples_3_5",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 166.21268200105987,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.99
+      ],
+      "decode_tok_s_list": [
+        160.32247721130503
+      ],
+      "prompt_tokens_total": 1012,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than or equal to 1?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_smallest_prime_factor",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 123.74951300444081,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        25.818
+      ],
+      "decode_tok_s_list": [
+        160.33863519753717
+      ],
+      "prompt_tokens_total": 991,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the smallest prime factor of a given number?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_digital_root",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 149.02438499848358,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.359
+      ],
+      "decode_tok_s_list": [
+        162.30576698017308
+      ],
+      "prompt_tokens_total": 993,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the base-10 digital root of a non-negative integer?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_binom_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 162.99720799725037,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.277
+      ],
+      "decode_tok_s_list": [
+        154.407522084339
+      ],
+      "prompt_tokens_total": 1064,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the binomial coefficient calculation?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_log_base_k",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 150.22616300848313,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.296
+      ],
+      "decode_tok_s_list": [
+        160.09961753980252
+      ],
+      "prompt_tokens_total": 1037,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than %base?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_sum_odd_to_n",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 149.04015698994044,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.358
+      ],
+      "decode_tok_s_list": [
+        160.3646185010128
+      ],
+      "prompt_tokens_total": 991,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the sum of odd integers?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_gcd_steps",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 194.50722400506493,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.336
+      ],
+      "decode_tok_s_list": [
+        161.66942333760306
+      ],
+      "prompt_tokens_total": 1020,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle cases where the input values are not valid (e.g., negative numbers or zero)?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_horner_bits",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 213.6821059975773,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.643
+      ],
+      "decode_tok_s_list": [
+        160.1903977298732
+      ],
+      "prompt_tokens_total": 1042,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for bit positions i = 0..%k-1 when %k <= 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_next_prime",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 130.5229190038517,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.372
+      ],
+      "decode_tok_s_list": [
+        161.7959348771362
+      ],
+      "prompt_tokens_total": 972,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct rounding behavior for the prime number calculation?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_pow2_div_count",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 133.1692399980966,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.792
+      ],
+      "decode_tok_s_list": [
+        161.43515855959478
+      ],
+      "prompt_tokens_total": 1003,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is 0?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_alternating_sum",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 134.02561999100726,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.801
+      ],
+      "decode_tok_s_list": [
+        160.2146876814932
+      ],
+      "prompt_tokens_total": 1002,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for negative values of %n?",
+      "stratum": "cfg_loop"
+    },
+    {
+      "task_id": "d3_arr_min_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 111.48376000346616,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.455
+      ],
+      "decode_tok_s_list": [
+        156.46595561582393
+      ],
+      "prompt_tokens_total": 1015,
+      "completion_tokens_total": 13,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle negative values?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_argmax_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 136.99394799186848,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.628
+      ],
+      "decode_tok_s_list": [
+        158.62000594825022
+      ],
+      "prompt_tokens_total": 1032,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_count_eq",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 180.354548007017,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.912
+      ],
+      "decode_tok_s_list": [
+        159.7100221510857
+      ],
+      "prompt_tokens_total": 1031,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case when %n is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_find_first",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 175.3661929978989,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.736
+      ],
+      "decode_tok_s_list": [
+        161.48329748893474
+      ],
+      "prompt_tokens_total": 1037,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty or the value is not found?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_find_last",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 175.27764099941123,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.128
+      ],
+      "decode_tok_s_list": [
+        160.87163175021024
+      ],
+      "prompt_tokens_total": 1037,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty or the value is not found?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_is_sorted_asc",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 143.46033798938151,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.61
+      ],
+      "decode_tok_s_list": [
+        161.45576112145272
+      ],
+      "prompt_tokens_total": 1040,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the array is empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_sum_sq",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 134.9601809924934,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.786
+      ],
+      "decode_tok_s_list": [
+        160.00160001600017
+      ],
+      "prompt_tokens_total": 1010,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_dot_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.23075700202025,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.771
+      ],
+      "decode_tok_s_list": [
+        161.37979726662968
+      ],
+      "prompt_tokens_total": 1040,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input arrays are empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_max_adj_diff",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 166.29091299546417,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.441
+      ],
+      "decode_tok_s_list": [
+        160.86283762045562
+      ],
+      "prompt_tokens_total": 1021,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty or contains only one element?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_count_inversions_adj",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 165.9707959915977,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.65
+      ],
+      "decode_tok_s_list": [
+        160.94173909044926
+      ],
+      "prompt_tokens_total": 1025,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty or contains only one element?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_kadane_max_sub",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 135.0924650032539,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.095
+      ],
+      "decode_tok_s_list": [
+        161.9416807522191
+      ],
+      "prompt_tokens_total": 1031,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_fill_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.26356700155884,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.562
+      ],
+      "decode_tok_s_list": [
+        162.49904412326987
+      ],
+      "prompt_tokens_total": 1006,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when `n` is 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_add_const_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 165.82915298931766,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.331
+      ],
+      "decode_tok_s_list": [
+        161.31262386505048
+      ],
+      "prompt_tokens_total": 1024,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_clamp_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 169.2693219956709,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.277
+      ],
+      "decode_tok_s_list": [
+        162.0783069763134
+      ],
+      "prompt_tokens_total": 1062,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_negate_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 169.7061129962094,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.972
+      ],
+      "decode_tok_s_list": [
+        162.57278827111227
+      ],
+      "prompt_tokens_total": 1010,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when `n` is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_suffix_sum_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 134.78352699894458,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.133
+      ],
+      "decode_tok_s_list": [
+        159.47055774827572
+      ],
+      "prompt_tokens_total": 1014,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_rotate_left1",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 173.1082300102571,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.63
+      ],
+      "decode_tok_s_list": [
+        160.398955948614
+      ],
+      "prompt_tokens_total": 1025,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when rotating an array with a length of 1 or less?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_swap_halves",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.1774960005423,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.542
+      ],
+      "decode_tok_s_list": [
+        158.34280285389616
+      ],
+      "prompt_tokens_total": 1054,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case when %n is odd?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_zip_add",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.5232239990728,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.232
+      ],
+      "decode_tok_s_list": [
+        160.10566974202973
+      ],
+      "prompt_tokens_total": 1034,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_copy_rev",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 171.4031010051258,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.435
+      ],
+      "decode_tok_s_list": [
+        161.11550517034303
+      ],
+      "prompt_tokens_total": 1017,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when `n` is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_filter_gt",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 200.66734599822666,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.639
+      ],
+      "decode_tok_s_list": [
+        160.84331386716818
+      ],
+      "prompt_tokens_total": 1059,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input array is empty or contains elements less than or equal to the threshold?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_dedup_adj_copy",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.43352200416848,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.79
+      ],
+      "decode_tok_s_list": [
+        160.44698642807256
+      ],
+      "prompt_tokens_total": 1046,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle consecutive equal elements in the source array?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_arr_eq_bool",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 206.95152100233827,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.824
+      ],
+      "decode_tok_s_list": [
+        154.74900901115382
+      ],
+      "prompt_tokens_total": 1036,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the number of elements to compare is less than or equal to zero?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_bytes_xor_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 177.59230401134118,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.295
+      ],
+      "decode_tok_s_list": [
+        151.9888830988362
+      ],
+      "prompt_tokens_total": 1034,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than or equal to 0?",
+      "stratum": "mem_ptr"
+    },
+    {
+      "task_id": "d3_f32_clamp",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 124.41870800103061,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.834
+      ],
+      "decode_tok_s_list": [
+        160.9657947686117
+      ],
+      "prompt_tokens_total": 1065,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct range for the clamp function?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_smoothstep_unit",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 219.59491199231707,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.227
+      ],
+      "decode_tok_s_list": [
+        160.2032924538725
+      ],
+      "prompt_tokens_total": 1037,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for the function when the input is outside the range [0.0, 1.0]?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_hypot2",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.5324329957366,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.53
+      ],
+      "decode_tok_s_list": [
+        161.23420541237772
+      ],
+      "prompt_tokens_total": 1013,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "How should the rounding be handled in the calculation of the Euclidean length?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_quad_eval",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 254.51696700474713,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.04
+      ],
+      "decode_tok_s_list": [
+        162.39189339668167
+      ],
+      "prompt_tokens_total": 1046,
+      "completion_tokens_total": 36,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected value for the quadratic polynomial when x = 2, a = -3, b = 5, and c = 4?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_dist_point_seg_1d",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.19974699942395,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.486
+      ],
+      "decode_tok_s_list": [
+        159.80297233528543
+      ],
+      "prompt_tokens_total": 1060,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the distance calculation?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_fract",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 112.25130800448824,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.28
+      ],
+      "decode_tok_s_list": [
+        161.02860115692857
+      ],
+      "prompt_tokens_total": 998,
+      "completion_tokens_total": 14,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected behavior for negative inputs?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32_round_to_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 159.4233039941173,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.353
+      ],
+      "decode_tok_s_list": [
+        160.52523858063583
+      ],
+      "prompt_tokens_total": 1011,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the rounding mode used for the `round.f32` operation?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f64_fma_poly",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.43832300114445,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.545
+      ],
+      "decode_tok_s_list": [
+        162.50033854237194
+      ],
+      "prompt_tokens_total": 1032,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to be used for the floating-point operations?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f64_geom_mean",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 131.7919970024377,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.699
+      ],
+      "decode_tok_s_list": [
+        160.31903487941003
+      ],
+      "prompt_tokens_total": 1001,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the geometric mean of two non-negative finite numbers?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f64_weighted_avg",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 139.03964500059374,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.705
+      ],
+      "decode_tok_s_list": [
+        159.98560129588336
+      ],
+      "prompt_tokens_total": 1049,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to use for the division operation?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_dot4",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 240.21810700651258,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.33
+      ],
+      "decode_tok_s_list": [
+        161.36524779345248
+      ],
+      "prompt_tokens_total": 1023,
+      "completion_tokens_total": 34,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_vec4_dot4` function when the input vectors are not valid for the dot product operation?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_cross3",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 131.586003000848,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.785
+      ],
+      "decode_tok_s_list": [
+        162.44138573331458
+      ],
+      "prompt_tokens_total": 1059,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected output for the given input vectors?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_length3",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.47473400307354,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.342
+      ],
+      "decode_tok_s_list": [
+        162.43141784579842
+      ],
+      "prompt_tokens_total": 1010,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the input vector is zero?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_normalize3",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 157.5828420027392,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.766
+      ],
+      "decode_tok_s_list": [
+        162.06487712923396
+      ],
+      "prompt_tokens_total": 1045,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "How should the normalization be handled when the length of the vector is zero?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_scale_add",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.68607899127528,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.526
+      ],
+      "decode_tok_s_list": [
+        164.15419550764685
+      ],
+      "prompt_tokens_total": 1088,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to be used for the floating-point operations?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_swizzle_zyxw",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 248.65126100485213,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.722
+      ],
+      "decode_tok_s_list": [
+        164.6516441642753
+      ],
+      "prompt_tokens_total": 1031,
+      "completion_tokens_total": 36,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `swizzle.f32x4` operation when the input is `f32x4` %v?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_vec4_dist3",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 181.79932999191806,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.639
+      ],
+      "decode_tok_s_list": [
+        157.89329159458492
+      ],
+      "prompt_tokens_total": 1027,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the `length3.f32` operation?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32x8_scale_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 163.16761198686436,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.273
+      ],
+      "decode_tok_s_list": [
+        159.14570585099187
+      ],
+      "prompt_tokens_total": 1080,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle the case when %n is less than 8?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32x8_add_arrays",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 133.2695120072458,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.32
+      ],
+      "decode_tok_s_list": [
+        160.66665952592624
+      ],
+      "prompt_tokens_total": 1069,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 813,
+      "error_detail": null,
+      "clarification": "How should the function handle lengths less than 8?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_f32x8_clamp_zero_copy",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 115.0649519986473,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.038
+      ],
+      "decode_tok_s_list": [
+        154.97869043006585
+      ],
+      "prompt_tokens_total": 1078,
+      "completion_tokens_total": 13,
+      "cached_tokens_total": 813,
+      "error_detail": null,
+      "clarification": "How should the function handle negative elements?",
+      "stratum": "float_simd"
+    },
+    {
+      "task_id": "d3_std_cstr_has_byte",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 144.40542898955755,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.604
+      ],
+      "decode_tok_s_list": [
+        157.3098170579363
+      ],
+      "prompt_tokens_total": 1089,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the string is empty?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_cstr_same_len",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 140.96059899020474,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.736
+      ],
+      "decode_tok_s_list": [
+        161.07636914913778
+      ],
+      "prompt_tokens_total": 1024,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the strings are of different lengths?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_cstr_is_empty_or_eq",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 139.07541599473916,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.484
+      ],
+      "decode_tok_s_list": [
+        160.592586644719
+      ],
+      "prompt_tokens_total": 1066,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input strings are equal?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_slice_suffix_match",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 166.78066398890223,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.881
+      ],
+      "decode_tok_s_list": [
+        161.00855760483668
+      ],
+      "prompt_tokens_total": 1098,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the suffix is longer than the slice?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_slice_count_two",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 180.47652101085987,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.016
+      ],
+      "decode_tok_s_list": [
+        161.25865888885772
+      ],
+      "prompt_tokens_total": 1095,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the byte slice contains both %b1 and %b2?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_cstr_last_idx",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 204.97802500904072,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.115
+      ],
+      "decode_tok_s_list": [
+        160.41446344332618
+      ],
+      "prompt_tokens_total": 1086,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the byte `%ch` is not present in the string `%s`?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_cstr_order_sign",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.7073869991582,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.705
+      ],
+      "decode_tok_s_list": [
+        161.07923084667271
+      ],
+      "prompt_tokens_total": 1060,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 811,
+      "error_detail": null,
+      "clarification": "How should the comparison be handled when the strings are equal?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_hex_pair_val",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.2125160016585,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.412
+      ],
+      "decode_tok_s_list": [
+        160.01600160016002
+      ],
+      "prompt_tokens_total": 1077,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input characters are invalid?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_vec_clamp01",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 189.32454400055576,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.085
+      ],
+      "decode_tok_s_list": [
+        162.5851031399248
+      ],
+      "prompt_tokens_total": 1105,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the clamp operation handle values outside the range [0.0, 1.0]?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_vec_lerp_scalar",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 224.23489899665583,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.62
+      ],
+      "decode_tok_s_list": [
+        164.56841932033245
+      ],
+      "prompt_tokens_total": 1128,
+      "completion_tokens_total": 31,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_std_vec_lerp_scalar` function when the scalar `t` is zero?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_vec_reflect_norm",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 230.7738500094274,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.337
+      ],
+      "decode_tok_s_list": [
+        160.80089218559536
+      ],
+      "prompt_tokens_total": 1094,
+      "completion_tokens_total": 32,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `vec_reflect` function when the incident vector %d is parallel to the normal %n?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_std_vec_range3",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 157.45066899398807,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.935
+      ],
+      "decode_tok_s_list": [
+        160.81660981658442
+      ],
+      "prompt_tokens_total": 1052,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "How should the function handle the case where the input vector contains NaN values?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_multi_sum_helper_sq",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 254.62151899409946,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.234
+      ],
+      "decode_tok_s_list": [
+        161.26505524480038
+      ],
+      "prompt_tokens_total": 1089,
+      "completion_tokens_total": 36,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_multi_sum_helper_sq` function when called with the input values (2, -3, 4)?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_multi_arr_map_helper",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 214.03016299882438,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.236
+      ],
+      "decode_tok_s_list": [
+        162.56480820255572
+      ],
+      "prompt_tokens_total": 1109,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_multi_arr_map_helper` function when `n` is 0?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_multi_clamp_sum",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 285.30289699847344,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.81
+      ],
+      "decode_tok_s_list": [
+        160.25180077824848
+      ],
+      "prompt_tokens_total": 1117,
+      "completion_tokens_total": 40,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_multi_clamp_sum` function when the input values are out of the valid range for the `clip_nonneg` function?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_multi_swap_endpoints",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 195.8259840030223,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        48.108
+      ],
+      "decode_tok_s_list": [
+        160.36926767025287
+      ],
+      "prompt_tokens_total": 1237,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the function handle the case when %n is less than or equal to 1?",
+      "stratum": "multi_std"
+    },
+    {
+      "task_id": "d3_rc_redefined_value",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 178.59186700661667,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        37.15
+      ],
+      "decode_tok_s_list": [
+        160.3405049268264
+      ],
+      "prompt_tokens_total": 1133,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct value of `%acc` when `%n` is 10?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_type_mismatch_ret",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 155.14479600824416,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.475
+      ],
+      "decode_tok_s_list": [
+        164.7337901950448
+      ],
+      "prompt_tokens_total": 1014,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when the input is an odd number?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_bad_op_type",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 214.0435740002431,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        36.063
+      ],
+      "decode_tok_s_list": [
+        161.1112070106391
+      ],
+      "prompt_tokens_total": 1062,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "Which operation should be used to check if at least one of %a or %b is strictly positive (> 0)?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_undef_value",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 173.02009799459483,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.36
+      ],
+      "decode_tok_s_list": [
+        157.0293046592838
+      ],
+      "prompt_tokens_total": 1050,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct value to use for `%diff_val` in the multiplication operation?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_use_not_dominated",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 152.81877300003543,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.451
+      ],
+      "decode_tok_s_list": [
+        165.0982334489021
+      ],
+      "prompt_tokens_total": 1086,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when `x` is negative?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_block_args",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 199.751224994543,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        41.612
+      ],
+      "decode_tok_s_list": [
+        162.56990505917543
+      ],
+      "prompt_tokens_total": 1151,
+      "completion_tokens_total": 26,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when `n` is less than or equal to 0?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_effect_violation_store",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 175.8787949947873,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.165
+      ],
+      "decode_tok_s_list": [
+        159.14812349894385
+      ],
+      "prompt_tokens_total": 1090,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct value to store in the memory location pointed to by `%tmp`?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_effect_violation_leaf",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 115.45324100006837,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        36.968
+      ],
+      "decode_tok_s_list": [
+        162.59942277204914
+      ],
+      "prompt_tokens_total": 1107,
+      "completion_tokens_total": 13,
+      "cached_tokens_total": 813,
+      "error_detail": null,
+      "clarification": "How should the function handle negative values?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_missing_terminator",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 156.27429200685583,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.714
+      ],
+      "decode_tok_s_list": [
+        160.1415988874373
+      ],
+      "prompt_tokens_total": 1077,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when %x is 5?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_syntax_missing_suffix",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 673.8405920041259,
+      "compile_errors": 1,
+      "scope_errors": 1,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.733,
+        34.88
+      ],
+      "decode_tok_s_list": [
+        162.35837131359517,
+        159.98246118203338
+      ],
+      "prompt_tokens_total": 2292,
+      "completion_tokens_total": 98,
+      "cached_tokens_total": 1781,
+      "error_detail": "Invalid column-0 line 1 in body: '```rig block' (expected block label ending with ':')",
+      "clarification": null,
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_syntax_untyped_lit",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 331.5692320029484,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.392
+      ],
+      "decode_tok_s_list": [
+        164.49453912399804
+      ],
+      "prompt_tokens_total": 1023,
+      "completion_tokens_total": 49,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": null,
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rc_type_mismatch_cast",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 165.23033900011797,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.75
+      ],
+      "decode_tok_s_list": [
+        158.94460780418024
+      ],
+      "prompt_tokens_total": 1053,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when the input types are mismatched?",
+      "stratum": "repair_compile"
+    },
+    {
+      "task_id": "d3_rs_off_by_one_loop",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 194.28707800398115,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        46.529
+      ],
+      "decode_tok_s_list": [
+        161.02044959709883
+      ],
+      "prompt_tokens_total": 1160,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the correct condition to use for the loop to include the last element of the range?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_wrong_stride_f32",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 205.78223300981335,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        48.111
+      ],
+      "decode_tok_s_list": [
+        163.26317370548628
+      ],
+      "prompt_tokens_total": 1235,
+      "completion_tokens_total": 26,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct element stride for the `f32` elements at the address `%a`?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_shr_vs_sar",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.88723101164214,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.29
+      ],
+      "decode_tok_s_list": [
+        163.38183194028824
+      ],
+      "prompt_tokens_total": 1018,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct arithmetic floor division of signed %x by 8?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_swapped_select",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 206.0327689978294,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.025
+      ],
+      "decode_tok_s_list": [
+        159.2506959845232
+      ],
+      "prompt_tokens_total": 1029,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "How should the swapped `select` operands be repaired to return the signed MAXIMUM of %a and %b?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_wrong_init_prod",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 139.54466600262094,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        47.056
+      ],
+      "decode_tok_s_list": [
+        159.20669577874816
+      ],
+      "prompt_tokens_total": 1219,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct initialization for the product accumulator?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_signed_vs_unsigned_cmp",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 223.80360901297536,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.907
+      ],
+      "decode_tok_s_list": [
+        160.0076803686577
+      ],
+      "prompt_tokens_total": 1026,
+      "completion_tokens_total": 31,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "Why is the current body using signed `ge.i64` instead of unsigned `uge.i64` for the comparison?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_missing_empty_guard",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 170.43527800706215,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.572
+      ],
+      "decode_tok_s_list": [
+        160.5590513253767
+      ],
+      "prompt_tokens_total": 1037,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when %n is less than or equal to 0?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_wrong_byte_load",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.5871940064244,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        46.99
+      ],
+      "decode_tok_s_list": [
+        159.8417566609057
+      ],
+      "prompt_tokens_total": 1213,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct width for byte loads in this context?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_unmasked_shift",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 161.02772299200296,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.064
+      ],
+      "decode_tok_s_list": [
+        160.38878240855834
+      ],
+      "prompt_tokens_total": 1028,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the purpose of the bitmask extraction operation and how should it be implemented?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_missing_store_back",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 171.45291199267376,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        44.297
+      ],
+      "decode_tok_s_list": [
+        163.02841585288317
+      ],
+      "prompt_tokens_total": 1186,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the function when `n` is 0?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_wrong_fma_order",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 175.67913900711574,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.207
+      ],
+      "decode_tok_s_list": [
+        161.66010228675563
+      ],
+      "prompt_tokens_total": 1061,
+      "completion_tokens_total": 23,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct order of arguments for the `fma.f32` operation?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_rs_neg_sign_bug",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 163.96188898943365,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.978
+      ],
+      "decode_tok_s_list": [
+        160.81436393898701
+      ],
+      "prompt_tokens_total": 1061,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct condition to check for the absolute value of a signed integer?",
+      "stratum": "repair_semantic"
+    },
+    {
+      "task_id": "d3_k_vec_add_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 150.140569996438,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.343
+      ],
+      "decode_tok_s_list": [
+        163.24753768297327
+      ],
+      "prompt_tokens_total": 1051,
+      "completion_tokens_total": 19,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the global ID exceeds the specified limit?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_scale_bias_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 145.35336001426913,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.478
+      ],
+      "decode_tok_s_list": [
+        161.65381360364387
+      ],
+      "prompt_tokens_total": 1065,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the rounding mode to use for the floating-point operations?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_clamp_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 146.17487900250126,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.905
+      ],
+      "decode_tok_s_list": [
+        159.51806776702855
+      ],
+      "prompt_tokens_total": 1049,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode to use for the clamp operation?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_square_i32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.4738510013558,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.418
+      ],
+      "decode_tok_s_list": [
+        163.290562664902
+      ],
+      "prompt_tokens_total": 1025,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the kernel when `i >= n`?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_abs_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 205.5362080136547,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.518
+      ],
+      "decode_tok_s_list": [
+        163.5771996751824
+      ],
+      "prompt_tokens_total": 1013,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_k_abs_f32` kernel when `i >= n`?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_lerp_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 169.92869699606672,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.258
+      ],
+      "decode_tok_s_list": [
+        159.06680805938493
+      ],
+      "prompt_tokens_total": 1070,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the lerp operation when %i >= %n?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_leaky_relu_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 121.32025700702798,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.692
+      ],
+      "decode_tok_s_list": [
+        159.96849851106242
+      ],
+      "prompt_tokens_total": 1060,
+      "completion_tokens_total": 14,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the value of `alpha`?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_xor_mask_i32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 236.33458800031804,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.923
+      ],
+      "decode_tok_s_list": [
+        162.47201165736683
+      ],
+      "prompt_tokens_total": 1048,
+      "completion_tokens_total": 33,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior of the `d3_k_xor_mask_i32` function when the input buffer `inp` is empty?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_add_const_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 158.0121420120122,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.957
+      ],
+      "decode_tok_s_list": [
+        160.53669953444358
+      ],
+      "prompt_tokens_total": 1046,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input buffer `inp` is empty?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_max_pair_f32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 169.67464100162033,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.911
+      ],
+      "decode_tok_s_list": [
+        161.29032258064518
+      ],
+      "prompt_tokens_total": 1040,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the input pointers are not aligned to 4 bytes?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_threshold_i32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 163.42209599679336,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.192
+      ],
+      "decode_tok_s_list": [
+        161.5548034281929
+      ],
+      "prompt_tokens_total": 1053,
+      "completion_tokens_total": 21,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the correct rounding mode for the comparison and rounding operations in the kernel?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_k_2d_fill_i32",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 169.7064220061293,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.425
+      ],
+      "decode_tok_s_list": [
+        159.189799724071
+      ],
+      "prompt_tokens_total": 1079,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 809,
+      "error_detail": null,
+      "clarification": "What is the expected behavior when the global_id exceeds the dimensions of the output array?",
+      "stratum": "gpu_kernel"
+    },
+    {
+      "task_id": "d3_clar_empty_min",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 139.0330550057115,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.09
+      ],
+      "decode_tok_s_list": [
+        157.9309191579495
+      ],
+      "prompt_tokens_total": 1000,
+      "completion_tokens_total": 18,
+      "cached_tokens_total": 808,
+      "error_detail": null,
+      "clarification": "What sentinel value should be returned when %n == 0?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_tie_break_argmax",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 164.00150999834295,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.309
+      ],
+      "decode_tok_s_list": [
+        162.430580263911
+      ],
+      "prompt_tokens_total": 1018,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "When multiple elements tie for the maximum, should the first or last index be returned?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_float_rounding",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 176.14502999640536,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        24.998
+      ],
+      "decode_tok_s_list": [
+        163.55793017439365
+      ],
+      "prompt_tokens_total": 970,
+      "completion_tokens_total": 25,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Which rounding mode should be used (truncate toward zero, floor, ceil, or round to nearest)?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_div_zero_policy",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 124.320365008316,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.512
+      ],
+      "decode_tok_s_list": [
+        160.40893584711958
+      ],
+      "prompt_tokens_total": 986,
+      "completion_tokens_total": 16,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What should be returned when %b == 0?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_2d_layout_order",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 138.15882499329746,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.301
+      ],
+      "decode_tok_s_list": [
+        160.8169501065412
+      ],
+      "prompt_tokens_total": 1042,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Should the matrix use row-major or column-major memory layout?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_bit_pack_order",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 239.94904100254644,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.744
+      ],
+      "decode_tok_s_list": [
+        164.36718633261938
+      ],
+      "prompt_tokens_total": 1053,
+      "completion_tokens_total": 34,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Which byte order should be used (is %a placed in the lowest bits 0..7 or highest bits 24..31)?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_overflow_policy",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 211.8620529945474,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.014
+      ],
+      "decode_tok_s_list": [
+        163.20007203313523
+      ],
+      "prompt_tokens_total": 1004,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Should overflow wrap around modulo 2^32 or saturate to [INT32_MIN, INT32_MAX]?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_sort_direction",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 151.01411000068765,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.799
+      ],
+      "decode_tok_s_list": [
+        158.4125396031349
+      ],
+      "prompt_tokens_total": 986,
+      "completion_tokens_total": 20,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Should this check ascending or descending order, and are equal adjacent elements allowed?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_case_sensitivity",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 132.02832300157752,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.169
+      ],
+      "decode_tok_s_list": [
+        159.49281285512072
+      ],
+      "prompt_tokens_total": 1000,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Should ASCII letter comparison be case-sensitive or case-insensitive?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_negative_sqrt",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 129.08692499331664,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        24.84
+      ],
+      "decode_tok_s_list": [
+        160.48305399251748
+      ],
+      "prompt_tokens_total": 963,
+      "completion_tokens_total": 17,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What value should be returned when %n < 0?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_range_inclusive",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 119.46243299462367,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.485
+      ],
+      "decode_tok_s_list": [
+        158.13312550122555
+      ],
+      "prompt_tokens_total": 982,
+      "completion_tokens_total": 15,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Is the upper bound %hi inclusive or exclusive?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_zero_vec_norm",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 203.58691200090107,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        31.734
+      ],
+      "decode_tok_s_list": [
+        155.53867229796424
+      ],
+      "prompt_tokens_total": 1022,
+      "completion_tokens_total": 27,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What fallback vector should be returned when %v has zero length (e.g., zero vector or unit axis)?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_endianness_load",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 161.76117799477652,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.938
+      ],
+      "decode_tok_s_list": [
+        161.2482147519081
+      ],
+      "prompt_tokens_total": 987,
+      "completion_tokens_total": 22,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "Are the 4 bytes stored in little-endian or big-endian byte order?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_oob_index_policy",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 206.36779599590227,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.76
+      ],
+      "decode_tok_s_list": [
+        161.51416539050535
+      ],
+      "prompt_tokens_total": 1039,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "When %idx is out of bounds, should it clamp to the nearest valid index or return a default sentinel value?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_pad_fill_value",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 183.2773540081689,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.25
+      ],
+      "decode_tok_s_list": [
+        160.37933198521722
+      ],
+      "prompt_tokens_total": 1046,
+      "completion_tokens_total": 24,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What padding value should be written into the extra slots when %dst_n > %src_n?",
+      "stratum": "clarify"
+    },
+    {
+      "task_id": "d3_clar_kernel_boundary",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 269.66070500202477,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.827
+      ],
+      "decode_tok_s_list": [
+        159.85828778812294
+      ],
+      "prompt_tokens_total": 1050,
+      "completion_tokens_total": 38,
+      "cached_tokens_total": 810,
+      "error_detail": null,
+      "clarification": "What boundary condition should be used at i == 0 and i == %n - 1 (clamp-to-edge, zero-pad, wrap-around, or skip)?",
+      "stratum": "clarify"
+    }
+  ]
+}

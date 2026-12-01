@@ -1,0 +1,12 @@
+fn h3_rc_missing_term(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %is_neg: bool = lt.i64 %x, 0:i64
+  br %is_neg, neg, nonneg
+neg:
+  %z: i64 = add.i64 0:i64, 0:i64
+nonneg:
+  %r: i64 = mul.i64 %x, %x
+  ret %r
+}

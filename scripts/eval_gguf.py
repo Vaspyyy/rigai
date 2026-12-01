@@ -55,7 +55,7 @@ def main() -> int:
     ap.add_argument("--exp-id", required=True)
     ap.add_argument("--label", required=True)
     ap.add_argument("--hypothesis", required=True)
-    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout"), default="dev")
+    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout", "dev_v3", "holdout_v3"), default="dev")
     ap.add_argument("--hf", default=None, help="HF GGUF repo:quant for llama-server -hf")
     ap.add_argument("--model-path", default=None, help="Local GGUF path for llama-server -m")
     ap.add_argument("--draft-model", default=None, help="Draft GGUF path for --model-draft")
@@ -68,12 +68,13 @@ def main() -> int:
     ap.add_argument("--ctk", default="f16")
     ap.add_argument("--ctv", default="f16")
     ap.add_argument("--cache-reuse", type=int, default=64)
-    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="v2")
-    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano"), default="")
+    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact"), default="v2")
+    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact"), default="")
     ap.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--max-tokens", type=int, default=448)
     ap.add_argument("--temp", type=float, default=0.0)
+    ap.add_argument("--no-think", action="store_true", help="Disable reasoning/thinking for Qwen3 models")
     ap.add_argument("--parallel-k", type=int, default=1)
     ap.add_argument("--adaptive-k", action="store_true")
     ap.add_argument("--sample-temp", type=float, default=0.4)
@@ -130,6 +131,8 @@ def main() -> int:
         cmd.extend(["--lookup-cache-static", str(Path(args.lookup_cache_static).resolve())])
     if args.draft_model:
         cmd.extend(["--spec-draft-model", str(Path(args.draft_model).resolve()), "-ngld", str(args.draft_ngl)])
+    if args.no_think:
+        cmd.extend(["--reasoning", "off", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}'])
 
     out_dir = ROOT / "results" / args.suite
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -181,6 +184,8 @@ def main() -> int:
             f"| tok/s={s['mean_decode_tok_s']} | ttft={s['median_ttft_ms']}ms | med={s['median_task_ms']}ms | VRAM={vram}",
             flush=True,
         )
+        if s.get("stratum_pass_rates"):
+            print(f"[{args.exp_id}] strata: {json.dumps(s['stratum_pass_rates'])}", flush=True)
 
         if not args.no_ledger:
             append_ledger(

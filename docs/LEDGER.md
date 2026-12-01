@@ -88,6 +88,12 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp018_holdout_05_rai_7b_compact_v2` | `holdout` | `SEALED HOLDOUT Strong Single: Rai-7B-Compact Q4_K_M (cached ISA prompt-v2) + ngram-cache` | 5934 MiB, 8192 MiB | 7/14 | 8/14 | 2/2 (0) | **0.402** | 284.6 | 93.1 ms | 862 ms | **measured** |
 | `exp018_holdout_06_cascade_0.5b_to_3b` | `holdout` | `SEALED HOLDOUT Speed Champ: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR` | 4152 MiB, 8192 MiB | 3/14 | 8/14 | 2/2 (0) | **0.773** | 563.2 | 22.7 ms | 554 ms | **measured** |
 | `exp018_holdout_07_cascade_3b_to_7b` | `holdout` | `SEALED HOLDOUT Accuracy Champ: Clean-Cascade Rai-3B-RLVR -> rigc -> Rai-7B-Compact IQ4_XS (v2)` | 7328 MiB, 8192 MiB | 8/14 | 8/14 | 1/2 (0) | **0.413** | 276.3 | 64.1 ms | 532 ms | **measured** |
+| `exp100a_v3_unmod_1.5b` | `dev_v3` | `Phase2 Anchor: Unmodified Qwen2.5-Coder-1.5B Q4_K_M (v3_compact)` | 3019 MiB, 8192 MiB | 1/144 | 1/144 | 16/16 (142) | **0.041** | 160.6 | 32.1 ms | 159 ms | **baseline** |
+| `exp100b_v3_unmod_7b` | `dev_v3` | `Phase2 Anchor: Unmodified Qwen2.5-Coder-7B Q4_K_M (v3_compact)` | 6321 MiB, 8192 MiB | 3/144 | 18/144 | 16/16 (0) | **0.027** | 56.2 | 77.7 ms | 3574 ms | **baseline** |
+| `exp100c_v3_p1_wsp_1.5b` | `dev_v3` | `Phase1 Champ on v3: WSP-1.5B-v32k Rig-imatrix IQ4_XS + ngram-cache` | 2889 MiB, 8192 MiB | 59/144 | 60/144 | 16/16 (0) | **0.799** | 647.1 | 30.7 ms | 388 ms | **baseline** |
+| `exp100d_v3_p1_rai_3b_rlvr` | `dev_v3` | `Phase1 Champ on v3: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M + ngram-cache` | 3780 MiB, 8192 MiB | 63/144 | 63/144 | 16/16 (0) | **0.576** | 477.4 | 54.7 ms | 531 ms | **baseline** |
+| `exp100e_v3_p1_rai_7b_v2` | `dev_v3` | `Phase1 Champ on v3: Rai-7B-Compact Q4_K_M (v2) + ngram-cache` | 6125 MiB, 8192 MiB | 72/144 | 77/144 | 16/16 (1) | **0.441** | 275.6 | 103.5 ms | 889 ms | **baseline** |
+| `exp100f_v3_p1_cascade_0.5b_3b` | `dev_v3` | `Phase1 Champ on v3: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR` | 4189 MiB, 8192 MiB | 39/144 | 65/144 | 16/16 (5) | **0.647** | 543.7 | 21.7 ms | 477 ms | **measured** |
 
 ## Detailed Notes
 
@@ -753,4 +759,52 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-iq4_xs.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 2560, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/holdout/exp018_holdout_07_cascade_3b_to_7b.json`
 - **Analysis:** compile_errs=6, oracle_errs=6, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp100a_v3_unmod_1.5b` — Phase2 Anchor: Unmodified Qwen2.5-Coder-1.5B Q4_K_M (v3_compact) (`dev_v3`, `baseline`)
+- **Timestamp:** `2026-12-01T02:20:39Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish unmodified 1.5B anchor on 160-task eval_dev_v3 with aligned v3_compact prompt.
+- **Config:** `{"hf": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:Q4_K_M", "model_path": null, "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp100a_v3_unmod_1.5b.json`
+- **Analysis:** compile_errs=1, oracle_errs=0, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp100b_v3_unmod_7b` — Phase2 Anchor: Unmodified Qwen2.5-Coder-7B Q4_K_M (v3_compact) (`dev_v3`, `baseline`)
+- **Timestamp:** `2026-12-01T02:31:52Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish unmodified 7B anchor on 160-task eval_dev_v3 with aligned v3_compact prompt.
+- **Config:** `{"hf": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF:Q4_K_M", "model_path": null, "draft_model": null, "spec_type": "none", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp100b_v3_unmod_7b.json`
+- **Analysis:** compile_errs=76, oracle_errs=2, scope_errs=189, runtime_errs=0.
+- **Next lead:** 
+
+### `exp100c_v3_p1_wsp_1.5b` — Phase1 Champ on v3: WSP-1.5B-v32k Rig-imatrix IQ4_XS + ngram-cache (`dev_v3`, `baseline`)
+- **Timestamp:** `2026-12-01T02:33:13Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 52 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish Phase 1 1.5B champion baseline on 160-task eval_dev_v3.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp100c_v3_p1_wsp_1.5b.json`
+- **Analysis:** compile_errs=125, oracle_errs=33, scope_errs=1, runtime_errs=10.
+- **Next lead:** 
+
+### `exp100d_v3_p1_rai_3b_rlvr` — Phase1 Champ on v3: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M + ngram-cache (`dev_v3`, `baseline`)
+- **Timestamp:** `2026-12-01T02:35:09Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 41 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish Phase 1 3B RLVR champion baseline on 160-task eval_dev_v3.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp100d_v3_p1_rai_3b_rlvr.json`
+- **Analysis:** compile_errs=94, oracle_errs=53, scope_errs=2, runtime_errs=13.
+- **Next lead:** 
+
+### `exp100e_v3_p1_rai_7b_v2` — Phase1 Champ on v3: Rai-7B-Compact Q4_K_M (v2) + ngram-cache (`dev_v3`, `baseline`)
+- **Timestamp:** `2026-12-01T02:38:13Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 65 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish Phase 1 7B champion baseline on 160-task eval_dev_v3.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp100e_v3_p1_rai_7b_v2.json`
+- **Analysis:** compile_errs=96, oracle_errs=38, scope_errs=1, runtime_errs=2.
+- **Next lead:** 
+
+### `exp100f_v3_p1_cascade_0.5b_3b` — Phase1 Champ on v3: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T02:40:32Z` | **Commit:** `326395b` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Establish Phase 1 0.5B->3B cascade champion baseline on 160-task eval_dev_v3.
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp100f_v3_p1_cascade_0.5b_3b.json`
+- **Analysis:** compile_errs=107, oracle_errs=49, scope_errs=9, runtime_errs=9.
 - **Next lead:** 

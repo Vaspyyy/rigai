@@ -1,6 +1,7 @@
-"""Expanded evaluation suites strictly split by algorithm family:
-- eval_dev_v2 (24 tasks): hillclimbing, ablations, checkpoint selection
-- eval_holdout_v2 (16 SEALED tasks): distinct algorithm families + GPU kernels, evaluated ONLY on final Pareto champions
+"""Expanded Phase 1 evaluation suites split by algorithm family:
+- eval_dev_v2 (24 tasks): Phase 1 dev regression suite
+- eval_holdout_v2 (16 tasks): RETIRED / REGRESSION-ONLY (unsealed at the end of Phase 1 in Exp 018;
+  never claim sealed generalization on eval_holdout_v2 again — use SEALED eval_holdout_v3 instead!)
 """
 
 from __future__ import annotations

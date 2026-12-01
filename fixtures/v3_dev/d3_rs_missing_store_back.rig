@@ -1,0 +1,17 @@
+fn d3_rs_missing_store_back(%a: ptr, %n: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: i64 = load.i64 %p
+  %v2: i64 = mul.i64 %v, 2:i64
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}

@@ -1,0 +1,18 @@
+fn h3_rs_stride1_copy(%dst: ptr, %src: ptr, %n: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %ps: ptr = ptradd.ptr %src, %i
+  %pd: ptr = ptradd.ptr %dst, %i
+  %v: i64 = load.i64 %ps
+  %nv: i64 = add.i64 %v, 1:i64
+  store.i64 %pd, %nv
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}

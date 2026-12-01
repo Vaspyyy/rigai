@@ -1,0 +1,19 @@
+fn h3_rs_off_by_one_ge(%a: ptr, %n: i64, %thr: i64) -> i64
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done(0:i64), loop(0:i64, 0:i64)
+loop(%i: i64, %cnt: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: i64 = load.i64 %p
+  %ok: bool = gt.i64 %v, %thr
+  %inc: i64 = zext.i64 %ok
+  %cnt2: i64 = add.i64 %cnt, %inc
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %cnt2), done(%cnt2)
+done(%r: i64):
+  ret %r
+}

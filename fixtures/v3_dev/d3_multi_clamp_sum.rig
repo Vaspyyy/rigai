@@ -1,0 +1,15 @@
+fn clip_nonneg(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %neg: bool = lt.i64 %x, 0:i64
+  %r: i64 = select.i64 %neg, 0:i64, %x
+  ret %r
+}
+
+fn d3_multi_clamp_sum(%a: i64, %b: i64, %c: i64) -> i64
+  effects [pure]
+{
+entry:
+  ret 0:i64
+}

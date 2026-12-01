@@ -1,0 +1,17 @@
+fn d3_rs_wrong_init_prod(%a: ptr, %n: i64) -> i64
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done(1:i64), loop(0:i64, 0:i64)
+loop(%i: i64, %acc: i64):
+  %off: i64 = mul.i64 %i, 8:i64
+  %p: ptr = ptradd.ptr %a, %off
+  %v: i64 = load.i64 %p
+  %acc2: i64 = mul.i64 %acc, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %acc2), done(%acc2)
+done(%r: i64):
+  ret %r
+}

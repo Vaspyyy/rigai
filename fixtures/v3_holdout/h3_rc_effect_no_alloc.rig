@@ -1,0 +1,19 @@
+fn h3_rc_effect_no_alloc(%a: ptr, %n: i64) -> void
+  effects [no_syscall, no_alloc, leaf]
+{
+entry:
+  %small: bool = lt.i64 %n, 2:i64
+  br %small, done, do_swap
+do_swap:
+  %tmp: ptr = alloca 8:i64
+  %p1: ptr = ptradd.ptr %a, 8:i64
+  %v0: i64 = load.i64 %a
+  %v1: i64 = load.i64 %p1
+  store.i64 %tmp, %v0
+  store.i64 %a, %v1
+  %t: i64 = load.i64 %tmp
+  store.i64 %p1, %t
+  br done
+done:
+  ret
+}

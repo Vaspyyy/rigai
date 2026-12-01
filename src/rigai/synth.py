@@ -26,45 +26,11 @@ from rigai.protocol import (
 from rigai.rig_source import parse_functions, replace_function_body, sha256_text
 from rigai.workers import PromptVersion, build_worker_messages
 
-# Algorithm / function names reserved exclusively for eval_dev_v2 and eval_holdout_v2.
-FORBIDDEN_EVAL_NAMES = frozenset(
-    {
-        # dev_v2
-        "chunk_index",
-        "chunk_in_bounds",
-        "voxel_face_mask",
-        "mask_bit",
-        "clamp_i64",
-        "sum_range",
-        "pack_rgb24",
-        "dot_i64",
-        "count_pos3",
-        "popcount_i64",
-        "gcd_i64",
-        "array_max_i64",
-        "reverse_i64_inplace",
-        "prefix_sum_i64",
-        "f32_lerp",
-        "umin_i64",
-        "sum_i64_bad_stride",
-        "str_count_byte",
-        "mem_prefix_match",
-        # holdout_v2
-        "morton_2d_encode",
-        "binary_search_i64",
-        "is_power_of_two",
-        "rle_count_runs",
-        "sat_add_i32",
-        "manhattan_3d",
-        "vec3_dot_f32",
-        "copy_i64_slice",
-        "div_pow2_signed",
-        "double_add_one",
-        "count_down_sum",
-        "saxpy_f32",
-        "relu_f32",
-    }
-)
+from rigai.eval_guard import FORBIDDEN_EVAL_NAMES_V3
+
+# Algorithm / function names reserved exclusively for eval_dev_v2, eval_holdout_v2,
+# eval_dev_v3, and SEALED eval_holdout_v3.
+FORBIDDEN_EVAL_NAMES = FORBIDDEN_EVAL_NAMES_V3
 
 
 @dataclass(frozen=True)

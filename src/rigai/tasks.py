@@ -27,6 +27,7 @@ class BenchmarkTask:
     order: WorkOrder
     reference_body: str | None = None
     reference_clarification: str | None = None
+    stratum: str = ""
 
 
 def fixtures_root() -> Path:

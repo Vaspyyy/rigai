@@ -1,0 +1,9 @@
+fn h3_rc_type_mismatch_bool_add(%a: i64, %b: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %na: bool = lt.i64 %a, 0:i64
+  %nb: bool = lt.i64 %b, 0:i64
+  %r: i64 = add.i64 %na, %nb
+  ret %r
+}

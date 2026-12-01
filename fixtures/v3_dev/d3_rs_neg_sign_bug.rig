@@ -1,0 +1,9 @@
+fn d3_rs_neg_sign_bug(%x: i64) -> i64
+  effects [pure, leaf]
+{
+entry:
+  %neg: bool = gt.i64 %x, 0:i64
+  %nx: i64 = sub.i64 0:i64, %x
+  %r: i64 = select.i64 %neg, %nx, %x
+  ret %r
+}
