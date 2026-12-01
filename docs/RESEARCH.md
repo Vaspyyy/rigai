@@ -375,5 +375,83 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 4. **GA104 Concurrent Roofline Proof (`Exp 017`, `scripts/bench_concurrent.py`):** Because `C=1` with `ngram-simple,ngram-cache` (`m=16`) **already saturates GA104's ~22-token W4A16 compute ridge**, raising `-np` concurrent slots to `C=2/4/8` *decreased* aggregate `verified/s` (`0.845 → 0.680` on `1.5B`, `1.084 → 0.785` on `0.5B→3B`) by fragmenting prefix cache and overshooting the compute ridge. Spend 8 GB VRAM on a **`C=1` Compiler-Verified 2-Tier Cascade** (and `rigvk` headroom via `uv run rigai capacity`) rather than multi-slot batching.
 5. **Cleanly Falsified Hypotheses (Do Not Repeat):** Context-free GBNF on fenced SFT models (`exp009e` `TokDrift`, 20/20 false clarifies); unrotated `q4_0` KV cache (`exp008g`, `0/20` collapse); uncalibrated `Q2_K`/`Q3_K_M` on small Qwen2.5 models (`exp008d`/`exp010d`); aggressive full-weight SFT (`exp005b`/`005c` catastrophic forgetting); 267 MB CPU DuoDecoding (`exp007c`, spills 32 MiB L3 → 57 tok/s); `Adaptive-K4` on low-entropy SFT/RLVR models (`exp009f`/`010e`/`012d`/`013d`); mid-task system-prompt switching (`exp015c`, breaks KV prefix cache).
 
+---
+
+## Rai Nano 3.x Roadmap *(Modular Sub-Release Architecture)*
+
+> **Release philosophy:** Rai Nano 3 is **not** a single monolithic jump—it ships as a sequence of major, self-contained **sub-releases (`3.1`, `3.2`, `3.3`, …)**, each adding one transformative compiler, architectural, training, or silicon-level capability and gated by strict end-to-end `verified_code_orders_per_sec` + sealed holdout accuracy measurements on the **Ryzen 7 5800X + RTX 3070 8 GB (GA104)** workstation.
+>
+> Unlike general-purpose coding models locked into human-centric Python/Rust/CUDA, RigAI controls **the language & compiler (`rigc`)**, **the GPU runtime (`rigvk`)**, **the inference kernels**, and **the weights**—allowing full-stack co-design across every sub-release.
+
+### Summary of Planned Sub-Releases
+
+| Sub-Release | Codename / Focus | Primary Lever | Expected Impact | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| **Rai Nano 3.1** | **`rigc` ↔ `RigAI` Language & Compiler Co-Evolution** | Telemetry-driven canonical ops (`min/max/abs/neg/clamp/not.bool/elem_ptr`) + compiler-synthesized structured repair hints in `rigc` JSON errors | Cuts boilerplate tokens **15–30%**, deletes top `bad_op_type`/`type_mismatch`/`undef_value` failure modes, boosts Attempt-2 repair recovery | **`IN PROGRESS`** *(isolated `rigc` worktree)* |
+| **Rai Nano 3.2** | **`Rig-Wire` Neural-Native Binary/Token IR** | Machine-only 3-token-per-instruction canonical wire format (`[OP] [%slot1] [%slot2]`, implicit SSA IDs + inferred result type) + 0.05 ms `rigc` round-trip pretty-printer | **4–5× shorter sequences**, structurally zero syntax/`redefined_value` errors, targeting **5–15+ verified functions/sec** on RTX 3070 | `planned` |
+| **Rai Nano 3.3** | **Local "Brain-Surgeon CI" (Continuous `WSP`)** | Automated local RTX 3070 `<2 min` surgical weight-patching pipeline (`<0.05%` `mlp.down_proj`/`o_proj` edits from orchestrator failure telemetry + zero-regression gate) | Hot-fixes recurring real-world model blind spots locally in minutes without cloud retraining | `planned` |
+| **Rai Nano 3.4** | **Hardware-Timed Self-Play (`AZR` + `RLPF` + E-Graph Superopt)** | Zero-human-data Proposer/Solver arena timed on real 5800X ELF cycles (`--profile-json`) & live RTX 3070 `rigvk` SPIR-V runtime + e-graph equivalence rewrites | Models evolve provably correct AVX2 SIMD & Vulkan compute kernels faster than hand-written code | `planned` |
+| **Rai Nano 3.5** | **Bandwidth-Free "Parallel Universe" Compilation (`SMC` + CoW KV)** | Entropy-triggered branching into $K=8$ parallel candidates across GA104's free W4A16 compute ridge with 0.1 ms 5800X block-level type-inhabitation / `rigc` pruning | Makes a 3B–4B local model reason like a 30B+ tree-search program synthesizer at ~1× weight bandwidth | `planned` |
+| **Rai Nano 3.6** | **`AlphaEvolve` GA104 PTX/CUDA Kernel & Megakernel Sprint** | Evolutionary PTX/CUDA search on the 3070: **46-SM `Stream-K`**, **`QSpec` bit-plane self-speculation** (0 VRAM, 1.5–1.8× on novel tokens), **`TEAL` sparse-FFN**, **`Mirage MPK` persistent megakernels** | Breaks past `llama.cpp`'s generic CUDA floor across `3B`/`7B`/`14B` on 46-SM GA104 silicon | `planned` |
+| **Rai Nano 3.7** | **5.4 TB/s 3-Tier Silicon Hierarchy (L2 Coprocessor + 5800X L3 Drafter)** | Lock a ~2.5 MB `DFlash` / `Mixture-of-Recursions` drafter inside GA104's persisting 4 MiB L2 (**5,448.6 GB/s** measured = 15.5× GDDR6) + 20 MB AVX2 drafter in 5800X's 32 MiB L3 | Parallel neural drafting on brand-new non-repetitive algorithms where `ngram-cache` misses | `planned` |
+
+---
+
+### Detailed Sub-Release Specifications
+
+#### Rai Nano 3.1 — `rigc` ↔ `RigAI` Language & Compiler Co-Evolution (`IN PROGRESS`)
+* **Motivation (grounded in real `eval_dev_v3` telemetry across 4 Phase-1 champions, 311 failed task-runs):**
+  * Top `rigc` compile failures were `syntax` (60), `undef_value` (34), `bad_op_type` (30), `type_mismatch` (23), `missing_terminator` (18), `redefined_value` (13), `unknown_type` (6), `kernel_cfg` (4), `block_args` (3).
+  * Small models repeatedly burn extra tokens and trigger `bad_op_type` / stride bugs because Rig currently lacks direct scalar integer `min`/`max`/`umin`/`umax`/`abs`/`neg`/`clamp`, boolean `not.bool`, and typed scaled element indexing (`elem_ptr.T %base, %idx`), AND because `rigc`'s JSON error lines emit generic `expected` strings instead of compiler-synthesized live repair hints.
+* **Wave 1 (`rigc` compiler side, isolated worktree branched from `f51bb95` so active Nano 2 pinned evals stay untouched):**
+  1. **Canonical zero-overhead lowered ops (CPU x86-64 + SPIR-V GPU kernels + `cpu_dispatch` + Rule-0 `objdump` oracles):**
+     * Scalar integer `min.{i64,i32}`, `max.{i64,i32}`, `umin.{i64,i32}`, `umax.{i64,i32}` (`cmp + cmov*` on x86-64; `GLSL.std.450` `SMin`/`SMax`/`UMin`/`UMax` in SPIR-V).
+     * Scalar unary `abs.{i64,i32}`, `neg.{i64,i32,f32,f64}`, `not.bool` (`xor 1` on x86-64; `OpLogicalNot` in SPIR-V).
+     * Branchless `clamp.{i64,i32,f32,f64} %x, %lo, %hi` (and `uclamp.{i64,i32}`), plus typed scaled pointer indexing `elem_ptr.{i64,i32,f32,f64,f32x4,f32x8} %base, %idx` lowering straight to `lea [base + idx*scale]` (eliminating manual `mul %i, 4|8` + `ptradd.ptr` stride errors).
+  2. **Compiler-synthesized structured repair hints in `rigc` JSON diagnostics** (100% additive optional fields; zero overhead on passing compiles; all existing `tests/err/*.rig` stay green):
+     * `type_mismatch`: emit `"got_type"` + `"hint"` listing live dominating `%vals` of the expected type and/or exact cast op (`sext.i64`, `zext.i64`, `trunc.i32`, `sitofp.f32`).
+     * `undef_value`: emit closest live `%val` names + types in scope (`"hint":"live: %a:i64, ..."`).
+     * `bad_op_type`: emit valid types for that op or canonical alternative (`rem.i64` for `mod.i64`, etc.).
+     * `redefined_value` & `block_args`: emit first-definition line or exact expected target block parameter signature.
+* **Wave 2 (`rigai` model side — after `rigc` Wave 1 passes `make test` & `make bench` and pins new rev):**
+  * Update `Corpus v6` / `v4_coevo` ISA prompt, re-run `RFT` / `RLEF` / `COMPACT-32k` / `ngram-cache` / `WSP`, and measure direct A/B delta on token count/function, compile-error rate, Attempt-2 rescue rate, and `verified_code_orders_per_sec` vs. pinned `f51bb95`.
+
+#### Rai Nano 3.2 — `Rig-Wire` Neural-Native Binary/Token IR
+* **Core idea:** Co-design a compact canonical token stream for `rigc` where humans never touch raw wire syntax—every SSA instruction takes **~3 tokens** (`[OP.TYPE] [%slot_a] [%slot_b]`) with implicit sequential SSA result IDs, implicit result types from `OP.TYPE`, and deterministic block/branch markers.
+* **Tooling:** Add `rigc --from-wire` / `rigc --to-wire` (0.05 ms deterministic bijective translator to/from `.rig` source) and initialize wire op/slot tokens via `ZeTT` + `ALM` (§1.7) so a pretrained coder model adapts rapidly.
+* **Deciding experiment:** Compare tokens/function, wall-clock ms, `verified_code_orders_per_sec`, and sealed holdout pass@1 of ASCII `.rig` vs. `Rig-Wire` at identical model size (`1.5B` / `3B`) on RTX 3070.
+
+#### Rai Nano 3.3 — Automated Local "Brain-Surgeon CI" (Continuous `WSP`)
+* **Core idea:** Productionize Track 7 (`scripts/wsp_probe_and_edit.py`) into an autonomous local hot-patcher triggered whenever the Orchestrator logs a recurring failure pattern:
+  1. Cluster real-world failure diagnostics (strictly out-of-eval) and synthesize ~20 minimal contrast probes isolating the bad behavior.
+  2. Run causal activation patching locally on the RTX 3070 (`<60 s`), isolate the top 32–128 guilty `mlp.down_proj` / `o_proj` columns (`<0.05%` of weights), and project out / steer the offending direction.
+  3. Gate automatically through the full regression suite + clarify 0-FP check before hot-swapping the GGUF.
+* **Deciding experiment:** Measure bug-closure rate, zero-regression rate across 10 consecutive local hot-patches, and total wall time per patch (<2 min target on 8 GB RTX 3070).
+
+#### Rai Nano 3.4 — Infinite Hardware-Timed Self-Play (`AZR` + `RLPF` + E-Graph Superoptimization)
+* **Core idea:** Combine §6.3 (`AZR` Proposer/Solver self-play) with real physical hardware timing on this workstation:
+  * **CPU track:** Reward verified passing candidates by actual 5800X cycles & IPC from `rigc --profile-json` (plus e-graph equality saturation to discover provably equivalent branchless/SIMD/bit-hack rewrites).
+  * **GPU track:** Reward verified `kernel fn`s by actual warmed RTX 3070 dispatch latency via `rigvk` (under `pulse load == quiet` with VRAM budget guards).
+* **Deciding experiment:** Track speedup over baseline human/SFT Rig implementations on a held-out suite of AVX2 loops and SPIR-V compute kernels (strictly gated on bit-exact or ULP-bounded oracle correctness).
+
+#### Rai Nano 3.5 — Bandwidth-Free "Parallel Universe" Compilation (`SMC` + Copy-on-Write KV)
+* **Core idea:** Upgrade §3.6 (`genlm` SMC) with **entropy-triggered forking** (stay at $K=1$ + `ngram-cache` on confident boilerplate; fork to $K=8$ copy-on-write KV particles only at high-entropy algorithmic branch points) and **block-boundary `rigc`/type-inhabitation pruning** on the 5800X (<0.2 ms), assassinating invalid particles mid-function and cloning healthy ones.
+* **Deciding experiment:** Measure pass@1 and `verified_code_orders_per_sec` vs. $K=1$ greedy and 2-tier cascades on hard `cfg_loop`, `mem_ptr`, and `gpu_kernel` strata.
+
+#### Rai Nano 3.6 — `AlphaEvolve` GA104 PTX/CUDA Kernel & Persistent Megakernel Sprint
+* **Core idea:** Run an autonomous evolutionary kernel-search agent directly on the RTX 3070 (46 SMs, 4 MiB L2, 100 KB/SM shared memory), gating every mutated PTX/CUDA candidate on exact numerical equivalence (`max_abs_err < 1e-3`) + warmed `cudaEvent` latency under `pulse load == quiet`:
+  1. **46-SM `Stream-K` + `FastGEMV`** (§5.3) eliminating 46-SM wave-quantization tails.
+  2. **`QSpec` / `Any-Precision` zero-VRAM bit-plane self-speculation** (§2.6) for **1.5–1.8×** lossless speedup on novel tokens where `ngram-cache` misses (`7B` / `14B`).
+  3. **Fused `TEAL` sparse-FFN** (§2.2) skipping 40–50% zeroed activation columns per token in VRAM.
+  4. **Single-launch persistent decode megakernel** (`Mirage MPK`, §5.1) eliminating per-layer CUDA dispatch gaps on `0.5B`–`3B`.
+
+#### Rai Nano 3.7 — The 5.4 TB/s 3-Tier Silicon Hierarchy (GA104 Persisting L2 + 5800X L3)
+* **Core idea:** Exploit all three memory tiers of the workstation simultaneously:
+  1. **GA104 Persisting L2 (`5,448.6 GB/s` measured, `2.75 MiB` window, §4.2):** Pin a ~2.5 MB quantized `DFlash` block-diffusion drafter (§3.1) or `Mixture-of-Recursions` shared core via `cudaAccessPolicyWindow` inside a persistent kernel to draft 16 novel tokens in `<0.15 ms`.
+  2. **Ryzen 5800X Unified L3 (`32 MiB`, §3.5):** Run an overlapping ~20 MB AVX2 drafter (`PEARL` / `HeteroSpec`) strictly L3-resident (avoiding `exp007c`'s 267 MB DDR4 spill!).
+  3. **GA104 GDDR6 (`350.8 GB/s`):** Run full `3B`/`7B`/`14B` parallel verification over the drafted blocks.
+* **Deciding experiment:** Compare novel-algorithm (non-copy) decode tok/s and `verified_code_orders_per_sec` against `ngram-cache`-only verification on `eval_dev_v3` and `eval_holdout_v3`.
+
+
 
 

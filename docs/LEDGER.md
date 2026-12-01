@@ -94,6 +94,13 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp100d_v3_p1_rai_3b_rlvr` | `dev_v3` | `Phase1 Champ on v3: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M + ngram-cache` | 3780 MiB, 8192 MiB | 63/144 | 63/144 | 16/16 (0) | **0.576** | 477.4 | 54.7 ms | 531 ms | **baseline** |
 | `exp100e_v3_p1_rai_7b_v2` | `dev_v3` | `Phase1 Champ on v3: Rai-7B-Compact Q4_K_M (v2) + ngram-cache` | 6125 MiB, 8192 MiB | 72/144 | 77/144 | 16/16 (1) | **0.441** | 275.6 | 103.5 ms | 889 ms | **baseline** |
 | `exp100f_v3_p1_cascade_0.5b_3b` | `dev_v3` | `Phase1 Champ on v3: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR` | 4189 MiB, 8192 MiB | 39/144 | 65/144 | 16/16 (5) | **0.647** | 543.7 | 21.7 ms | 477 ms | **measured** |
+| `exp101a_factorspec_3b_off` | `dev_v3` | `MilestoneD A/B Base: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=off, fs=off)` | 3675 MiB, 8192 MiB | 65/144 | 65/144 | 16/16 (0) | **0.498** | 356.1 | 13.3 ms | 582 ms | **measured** |
+| `exp101b_factorspec_3b_on` | `dev_v3` | `MilestoneD A/B Full: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=on, fs=on)` | 3601 MiB, 8192 MiB | 67/144 | 67/144 | 16/16 (0) | **0.331** | 355.1 | 13.3 ms | 530 ms | **measured** |
+| `exp101c_factorspec_3b_v2_on` | `dev_v3` | `MilestoneD A/B v2: Rai-3B-RLVR FactorSpec-Server v2 (circuit-breaker + dyn-ngram + mask + fs)` | 3752 MiB, 8192 MiB | 66/144 | 66/144 | 16/16 (0) | **0.377** | 352.9 | 13.6 ms | 546 ms | **measured** |
+| `exp101d_factorspec_3b_fsonly` | `dev_v3` | `MilestoneD A/B FS-Only: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=off, fs=on, zero-copy)` | 3710 MiB, 8192 MiB | 65/144 | 65/144 | 16/16 (0) | **0.508** | 377.5 | 13.6 ms | 558 ms | **measured** |
+| `exp102_none_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (none): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6351 MiB, 8192 MiB | 39/144 | 72/144 | 16/16 (6) | **0.437** | 433.4 | 25.9 ms | 994 ms | **measured** |
+| `exp102_kernel_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (kernel): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6305 MiB, 8192 MiB | 41/144 | 73/144 | 16/16 (6) | **0.432** | 414.6 | 28.2 ms | 970 ms | **measured** |
+| `exp102_heavy_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (heavy): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6319 MiB, 8192 MiB | 46/144 | 70/144 | 16/16 (6) | **0.411** | 414.8 | 35.2 ms | 950 ms | **measured** |
 
 ## Detailed Notes
 
@@ -807,4 +814,60 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp100f_v3_p1_cascade_0.5b_3b.json`
 - **Analysis:** compile_errs=107, oracle_errs=49, scope_errs=9, runtime_errs=9.
+- **Next lead:** 
+
+### `exp101a_factorspec_3b_off` — MilestoneD A/B Base: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=off, fs=off) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:24:50Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 43 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Control baseline for C++20 FactorSpec server on eval_dev_v3 (160 tasks).
+- **Config:** `{"model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "mask": "off", "factorspec": "off", "spec": "on", "draft_max": 16, "prompt": "nano"}`
+- **Artifact:** `results/dev_v3/exp101a_factorspec_3b_off.json`
+- **Analysis:** mask_us=0.0us/step interv=0 forced=0 draft_acc=31.0%; compile_errs=96, oracle_errs=41.
+- **Next lead:** 
+
+### `exp101b_factorspec_3b_on` — MilestoneD A/B Full: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=on, fs=on) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:28:24Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 65 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Test 5800X CPU stateful incremental Rig SSA masker + FactorSpec forced-token injection on eval_dev_v3.
+- **Config:** `{"model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "mask": "on", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "nano"}`
+- **Artifact:** `results/dev_v3/exp101b_factorspec_3b_on.json`
+- **Analysis:** mask_us=1.5us/step interv=221 forced=1076 draft_acc=51.8%; compile_errs=46, oracle_errs=45.
+- **Next lead:** 
+
+### `exp101c_factorspec_3b_v2_on` — MilestoneD A/B v2: Rai-3B-RLVR FactorSpec-Server v2 (circuit-breaker + dyn-ngram + mask + fs) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:33:28Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Eliminate 512-token unterminated-block traps via 6-intervention circuit breaker and boost draft acceptance via online ngram-cache update + 2-gram fallback.
+- **Config:** `{"model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "mask": "on", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "nano"}`
+- **Artifact:** `results/dev_v3/exp101c_factorspec_3b_v2_on.json`
+- **Analysis:** mask_us=1.6us/step interv=168 forced=1051 draft_acc=49.8%; compile_errs=54, oracle_errs=45.
+- **Next lead:** 
+
+### `exp101d_factorspec_3b_fsonly` — MilestoneD A/B FS-Only: Rai-3B-RLVR FactorSpec-Server (spec=on, mask=off, fs=on, zero-copy) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:37:41Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Isolate FactorSpec forced-token injection + dynamic n-gram speedup without mask loop perturbations.
+- **Config:** `{"model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "mask": "off", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "nano"}`
+- **Artifact:** `results/dev_v3/exp101d_factorspec_3b_fsonly.json`
+- **Analysis:** mask_us=0.3us/step interv=0 forced=1097 draft_acc=30.8%; compile_errs=94, oracle_errs=39.
+- **Next lead:** 
+
+### `exp102_none_0.5b_7b` — Upgrade2 A/B (none): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:41:44Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 46 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Controlled A/B of Upgrade 2 deterministic signature pre-routing (--pre-route none) on 160-task eval_dev_v3.
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp102_none_0.5b_7b.json`
+- **Analysis:** pre_route=none skip=0/160 esc=100; compile_errs=112, oracle_errs=43, scope_errs=7, runtime_errs=4.
+- **Next lead:** 
+
+### `exp102_kernel_0.5b_7b` — Upgrade2 A/B (kernel): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:44:40Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.9 of 16 cores, gpu draws 58 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Controlled A/B of Upgrade 2 deterministic signature pre-routing (--pre-route kernel) on 160-task eval_dev_v3.
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "pre_route": "kernel", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp102_kernel_0.5b_7b.json`
+- **Analysis:** pre_route=kernel skip=13/160 esc=88; compile_errs=115, oracle_errs=43, scope_errs=1, runtime_errs=4.
+- **Next lead:** 
+
+### `exp102_heavy_0.5b_7b` — Upgrade2 A/B (heavy): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T03:47:38Z` | **Commit:** `f234043` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 54 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Controlled A/B of Upgrade 2 deterministic signature pre-routing (--pre-route heavy) on 160-task eval_dev_v3.
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "pre_route": "heavy", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp102_heavy_0.5b_7b.json`
+- **Analysis:** pre_route=heavy skip=31/160 esc=77; compile_errs=111, oracle_errs=43, scope_errs=1, runtime_errs=6.
 - **Next lead:** 

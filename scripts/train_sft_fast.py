@@ -25,8 +25,8 @@ from typing import Any
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from peft import LoraConfig, PeftModel, get_peft_model
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,29 +117,34 @@ def encode_examples(
     encoded: list[tuple[list[int], int]] = []
     skipped = 0
     extra_kw: dict[str, Any] = {"enable_thinking": False} if no_think else {}
+    full_texts: list[str] = []
+    prompt_texts: list[str] = []
+    use_extra = bool(extra_kw)
     for rec in records:
         msgs = rec["messages"]
         prompt_msgs = msgs[:-1]
-        try:
-            full_text = tokenizer.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=False, **extra_kw
-            )
-            prompt_text = tokenizer.apply_chat_template(
-                prompt_msgs, tokenize=False, add_generation_prompt=True, **extra_kw
-            )
-        except TypeError:
-            full_text = tokenizer.apply_chat_template(
-                msgs, tokenize=False, add_generation_prompt=False
-            )
-            prompt_text = tokenizer.apply_chat_template(
-                prompt_msgs, tokenize=False, add_generation_prompt=True
-            )
-        full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
-        prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
-        if len(full_ids) > max_seq_len or len(prompt_ids) >= len(full_ids):
-            skipped += 1
-            continue
-        encoded.append((full_ids, len(prompt_ids)))
+        if use_extra:
+            try:
+                ft = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=False, **extra_kw)
+                pt = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True, **extra_kw)
+            except TypeError:
+                use_extra = False
+                ft = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=False)
+                pt = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
+        else:
+            ft = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=False)
+            pt = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
+        full_texts.append(ft)
+        prompt_texts.append(pt)
+    # Batch Rust tokenization in chunks of 2048 (~30x faster than per-record Python calls!)
+    for i in range(0, len(full_texts), 2048):
+        f_batch = tokenizer(full_texts[i : i + 2048], add_special_tokens=False)["input_ids"]
+        p_batch = tokenizer(prompt_texts[i : i + 2048], add_special_tokens=False)["input_ids"]
+        for f_ids, p_ids in zip(f_batch, p_batch):
+            if len(f_ids) > max_seq_len or len(p_ids) >= len(f_ids):
+                skipped += 1
+                continue
+            encoded.append((f_ids, len(p_ids)))
     print(f"Encoded {len(encoded)} examples (skipped {skipped} > {max_seq_len})", flush=True)
     return encoded
 
@@ -148,7 +153,7 @@ def collate_batch(
     batch: list[tuple[list[int], int]],
     pad_id: int,
     device: torch.device,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int]:
     max_len = max(len(ids) for ids, _ in batch)
     # Pad to multiple of 8 for Tensor Core alignment
     max_len = ((max_len + 7) // 8) * 8
@@ -156,12 +161,16 @@ def collate_batch(
     input_ids = torch.full((bsz, max_len), pad_id, dtype=torch.long)
     attn_mask = torch.zeros((bsz, max_len), dtype=torch.long)
     labels = torch.full((bsz, max_len), -100, dtype=torch.long)
+    min_p_len = max_len
     for i, (ids, p_len) in enumerate(batch):
         n = len(ids)
         input_ids[i, :n] = torch.tensor(ids, dtype=torch.long)
         attn_mask[i, :n] = 1
         labels[i, p_len:n] = torch.tensor(ids[p_len:], dtype=torch.long)
-    return input_ids.to(device), attn_mask.to(device), labels.to(device)
+        if p_len < min_p_len:
+            min_p_len = p_len
+    first_col = max(0, min_p_len - 1)
+    return input_ids.to(device, non_blocking=True), attn_mask.to(device, non_blocking=True), labels.to(device, non_blocking=True), first_col
 
 
 def batch_loss(
@@ -169,18 +178,22 @@ def batch_loss(
     input_ids: torch.Tensor,
     attn_mask: torch.Tensor,
     labels: torch.Tensor,
+    first_col: int = 0,
 ) -> tuple[torch.Tensor, int]:
+    shift_labels = labels[:, 1:]
+    seq_len = input_ids.shape[1]
+    keep = max(2, seq_len - first_col)
+    sub_labels = shift_labels[:, first_col:].contiguous()
     with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-        out = model(input_ids=input_ids, attention_mask=attn_mask)
+        out = model(input_ids=input_ids, attention_mask=attn_mask, logits_to_keep=keep)
         shift_logits = out.logits[:, :-1, :].contiguous()
-        shift_labels = labels[:, 1:].contiguous()
-        valid = (shift_labels != -100)
-        n_tok = int(valid.sum().item())
         loss = F.cross_entropy(
-            shift_logits[valid].float(),
-            shift_labels[valid],
+            shift_logits.view(-1, shift_logits.size(-1)).float(),
+            sub_labels.view(-1),
+            ignore_index=-100,
             reduction="mean",
         )
+    n_tok = int((sub_labels != -100).sum().item()) if not model.training else 1
     return loss, n_tok
 
 
@@ -196,8 +209,8 @@ def eval_val(
     tot_loss = 0.0
     tot_tok = 0
     for i in range(0, len(val_data), batch_size):
-        inp, mask, lab = collate_batch(val_data[i : i + batch_size], pad_id, device)
-        loss, n_tok = batch_loss(model, inp, mask, lab)
+        inp, mask, lab, fc = collate_batch(val_data[i : i + batch_size], pad_id, device)
+        loss, n_tok = batch_loss(model, inp, mask, lab, fc)
         tot_loss += float(loss.item()) * n_tok
         tot_tok += n_tok
     model.train()
@@ -238,11 +251,14 @@ def main() -> int:
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
-    ap.add_argument("--mode", choices=("full-muon", "full-adamw", "lora-bf16"), default="full-muon")
+    ap.add_argument("--mode", choices=("full-muon", "full-adamw", "lora-bf16", "qlora-4bit"), default="full-muon")
     ap.add_argument("--lora-r", type=int, default=32)
     ap.add_argument("--lora-alpha", type=int, default=64)
+    ap.add_argument("--init-adapter", default="", help="Optional existing LoRA adapter dir to merge into base before training")
     ap.add_argument("--epochs", type=float, default=1.5)
     ap.add_argument("--max-steps", type=int, default=0)
+    ap.add_argument("--save-every", type=int, default=0, help="Optional intermediate LoRA adapter snapshot interval")
+    ap.add_argument("--sample-limit", type=int, default=0, help="Optional cap on training records after shuffle")
     ap.add_argument("--micro-batch", type=int, default=8)
     ap.add_argument("--grad-accum", type=int, default=2)
     ap.add_argument("--lr", type=float, default=3e-4)
@@ -271,9 +287,11 @@ def main() -> int:
     records = [json.loads(ln) for ln in Path(args.dataset).read_text(encoding="utf-8").splitlines() if ln.strip()]
     rng = random.Random(args.seed)
     rng.shuffle(records)
-    val_n = max(64, min(160, len(records) // 25))
+    val_n = max(48, min(64, len(records) // 25))
     val_records = records[:val_n]
     train_records = records[val_n:]
+    if args.sample_limit > 0 and len(train_records) > args.sample_limit:
+        train_records = train_records[: args.sample_limit]
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=False)
     if tokenizer.pad_token is None:
@@ -286,16 +304,22 @@ def main() -> int:
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()
 
-    model = AutoModelForCausalLM.from_pretrained(
-        args.base_model,
-        dtype=torch.bfloat16,
-        device_map={"": 0},
-    )
-    model.config.use_cache = False
-    if args.grad_ckpt:
-        model.gradient_checkpointing_enable()
-
-    if args.mode == "lora-bf16":
+    if args.mode == "qlora-4bit":
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            quantization_config=bnb_cfg,
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+            device_map={"": 0},
+        )
+        model.config.use_cache = False
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=args.grad_ckpt)
         lora_cfg = LoraConfig(
             r=args.lora_r,
             lora_alpha=args.lora_alpha,
@@ -310,24 +334,56 @@ def main() -> int:
             [p for p in model.parameters() if p.requires_grad],
             lr=args.lr,
             weight_decay=args.weight_decay,
-        )
-    elif args.mode == "full-muon":
-        muon_p, adam_p = [], []
-        for name, p in model.named_parameters():
-            if not p.requires_grad:
-                continue
-            if p.ndim == 2 and "embed" not in name and "lm_head" not in name:
-                muon_p.append(p)
-            else:
-                adam_p.append(p)
-        print(f"Muon 2D tensors: {len(muon_p)} | Aux Adam tensors: {len(adam_p)}", flush=True)
-        opt = MuonWithAuxAdam(
-            muon_p, adam_p, lr=args.lr, adam_lr=args.adam_lr, weight_decay=args.weight_decay
+            fused=True,
         )
     else:
-        opt = torch.optim.AdamW(
-            model.parameters(), lr=args.lr, weight_decay=args.weight_decay
+        model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+            device_map={"": 0},
         )
+        if args.init_adapter:
+            print(f"Merging init adapter {args.init_adapter} into base before training...", flush=True)
+            model = PeftModel.from_pretrained(model, args.init_adapter).merge_and_unload()
+        model.config.use_cache = False
+        if args.grad_ckpt:
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+
+        if args.mode == "lora-bf16":
+            lora_cfg = LoraConfig(
+                r=args.lora_r,
+                lora_alpha=args.lora_alpha,
+                lora_dropout=0.05,
+                bias="none",
+                task_type="CAUSAL_LM",
+                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+            model = get_peft_model(model, lora_cfg)
+            model.print_trainable_parameters()
+            opt = torch.optim.AdamW(
+                [p for p in model.parameters() if p.requires_grad],
+                lr=args.lr,
+                weight_decay=args.weight_decay,
+                fused=True,
+            )
+        elif args.mode == "full-muon":
+            muon_p, adam_p = [], []
+            for name, p in model.named_parameters():
+                if not p.requires_grad:
+                    continue
+                if p.ndim == 2 and "embed" not in name and "lm_head" not in name:
+                    muon_p.append(p)
+                else:
+                    adam_p.append(p)
+            print(f"Muon 2D tensors: {len(muon_p)} | Aux Adam tensors: {len(adam_p)}", flush=True)
+            opt = MuonWithAuxAdam(
+                muon_p, adam_p, lr=args.lr, adam_lr=args.adam_lr, weight_decay=args.weight_decay
+            )
+        else:
+            opt = torch.optim.AdamW(
+                model.parameters(), lr=args.lr, weight_decay=args.weight_decay
+            )
 
     eff_batch = args.micro_batch * args.grad_accum
     steps_per_epoch = max(1, len(train_data) // eff_batch)
@@ -369,10 +425,10 @@ def main() -> int:
         for b in batches:
             if opt_step >= total_opt_steps:
                 break
-            inp, mask, lab = collate_batch(b, pad_id, device)
-            raw_loss, _ = batch_loss(model, inp, mask, lab)
+            inp, mask, lab, fc = collate_batch(b, pad_id, device)
+            raw_loss, _ = batch_loss(model, inp, mask, lab, fc)
             (raw_loss / args.grad_accum).backward()
-            running_loss += float(raw_loss.item())
+            running_loss += float(raw_loss.detach().item())
             running_n += 1
             micro_in_accum += 1
 
@@ -394,13 +450,19 @@ def main() -> int:
                 opt.step()
                 opt.zero_grad(set_to_none=True)
 
+                if args.save_every > 0 and opt_step % args.save_every == 0 and opt_step < total_opt_steps and args.mode in ("lora-bf16", "qlora-4bit"):
+                    snap_dir = out_dir / f"adapter_step{opt_step}"
+                    model.save_pretrained(snap_dir)
+                    tokenizer.save_pretrained(snap_dir)
+                    print(f"  [SNAP] Saved intermediate adapter -> {snap_dir}", flush=True)
+
                 if opt_step % 25 == 0 or opt_step == total_opt_steps:
                     avg_tr = running_loss / max(1, running_n)
                     running_loss = 0.0
                     running_n = 0
                     peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
                     elapsed_s = time.perf_counter() - t0
-                    if opt_step % 50 == 0 or opt_step == total_opt_steps:
+                    if opt_step % 100 == 0 or opt_step == total_opt_steps:
                         vl = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch)
                         history.append({"step": opt_step, "train_loss": round(avg_tr, 4), "val_loss": round(vl, 4)})
                         print(
@@ -419,7 +481,21 @@ def main() -> int:
     train_elapsed_s = round(time.perf_counter() - t0, 2)
 
     merged_dir = out_dir / "merged_hf"
-    if args.mode == "lora-bf16":
+    if args.mode == "qlora-4bit":
+        adapter_dir = out_dir / "adapter"
+        model.save_pretrained(adapter_dir)
+        tokenizer.save_pretrained(adapter_dir)
+        del model
+        del opt
+        torch.cuda.empty_cache()
+        print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
+        cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
+        merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
+        merged.save_pretrained(merged_dir, safe_serialization=True)
+        tokenizer.save_pretrained(merged_dir)
+        del merged
+        del cpu_base
+    elif args.mode == "lora-bf16":
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
@@ -427,12 +503,15 @@ def main() -> int:
         merged.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
         del merged
+        del model
+        del opt
+        torch.cuda.empty_cache()
     else:
         model.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
-    del model
-    del opt
-    torch.cuda.empty_cache()
+        del model
+        del opt
+        torch.cuda.empty_cache()
 
     ggufs: dict[str, str] = {}
     if not args.skip_export:
