@@ -133,6 +133,7 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp118b_cascade_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Cascade (pre=none): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6591 MiB, 8192 MiB | 91/144 | 121/144 | 16/16 (1) | **1.092** | 421.6 | 27.1 ms | 371 ms | **measured** |
 | `exp118d_rai2_1.5b_v52_q4km` | `dev_v3` | `Rai2-1.5B-v5.2 (COMPACT-32k, Q4_K_M 793MB, Stage-2 RLEF+v5_hard, Upgrade-1)` | 2592 MiB, 8192 MiB | 91/144 | 96/144 | 16/16 (1) | **1.201** | 625.5 | 26.6 ms | 330 ms | **measured** |
 | `exp118c_kernel_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Cascade (pre=kernel): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6658 MiB, 8192 MiB | 93/144 | 121/144 | 16/16 (1) | **1.048** | 394.0 | 29.8 ms | 401 ms | **measured** |
+| `exp118e_vclar_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Champion Cascade (verify_clarify): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6607 MiB, 8192 MiB | 92/144 | 122/144 | 16/16 (0) | **1.081** | 410.8 | 33.3 ms | 409 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1158,4 +1159,12 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "kernel", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp118c_kernel_1.5b_v52_7b_v52.json`
 - **Analysis:** pre_route=kernel skip=13/160 esc=50; compile_errs=29, oracle_errs=39, scope_errs=2, runtime_errs=2.
+- **Next lead:** 
+
+### `exp118e_vclar_1.5b_v52_7b_v52` — Phase2 Stage-2 Champion Cascade (verify_clarify): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:37:26Z` | **Commit:** `22d50b4` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 18 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Tier-2 clarify verification eliminates Tier-1 1.5B's sole false clarify (d3_rc_undef_value), lifting our >1.0 ver/s cascade to 122/144 (84.7%), 24/24 repair, 16/16 clarify, 0 FP!
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp118e_vclar_1.5b_v52_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=52; compile_errs=30, oracle_errs=40, scope_errs=2, runtime_errs=2.
 - **Next lead:** 
