@@ -129,6 +129,8 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp116_none_0.5b_v52_14b_v5` | `dev_v3` | `Phase2 Ultra-Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-14B-v5 IQ3_XS` | 7719 MiB, 8192 MiB | 0/144 | 114/144 | 0/16 (1) | **0.201** | 218.1 | 45.3 ms | 3286 ms | **measured** |
 | `exp116c_hetero_cpu0.5b_gpu14b` | `dev_v3` | `Hetero Workstation Cascade: 5800X-CPU WSP-0.5B-v5.2 IQ4_XS -> RTX3070-GPU Rai2-14B-v5 IQ3_XS` | 7615 MiB, 8192 MiB | 68/144 | 116/144 | 14/16 (4) | **0.417** | 140.7 | 63.4 ms | 1197 ms | **measured** |
 | `exp117_rai2_qwen3_8b_v52_rlvr_q4km` | `dev_v3` | `Rai2-Qwen3-8B-v5.2-RLVR (AZR Dr.GRPO+EGCA+OG-OPSD, COMPACT-32k, Q4_K_M, no-think)` | 6133 MiB, 8192 MiB | 100/144 | 105/144 | 16/16 (1) | **0.691** | 275.9 | 91.5 ms | 792 ms | **measured** |
+| `exp118a_rai2_1.5b_v52_iq4xs` | `dev_v3` | `Rai2-1.5B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS 707MB, Stage-2 RLEF+v5_hard, Upgrade-1)` | 2603 MiB, 8192 MiB | 92/144 | 96/144 | 16/16 (1) | **1.651** | 678.4 | 25.3 ms | 303 ms | **measured** |
+| `exp118b_cascade_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Cascade (pre=none): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6591 MiB, 8192 MiB | 91/144 | 121/144 | 16/16 (1) | **1.092** | 421.6 | 27.1 ms | 371 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1122,4 +1124,20 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/rai2_qwen3_8b_v52_rlvr/gguf/rai2-qwen3-8b-v52-rlvr-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/dev_v3/exp117_rai2_qwen3_8b_v52_rlvr_q4km.json`
 - **Analysis:** compile_errs=34, oracle_errs=43, scope_errs=1, runtime_errs=3.
+- **Next lead:** 
+
+### `exp118a_rai2_1.5b_v52_iq4xs` — Rai2-1.5B-v5.2 (COMPACT-32k, Rig-imatrix IQ4_XS 707MB, Stage-2 RLEF+v5_hard, Upgrade-1) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:17:01Z` | **Commit:** `de8726c` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 13 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Stage-2 Corpus v5.2 (val=0.0117) jumps 1.5B from 85/144 (1.03 ver/s) toward 95-105/144 at ~1.15-1.3+ ver/s!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp118a_rai2_1.5b_v52_iq4xs.json`
+- **Analysis:** compile_errs=51, oracle_errs=45, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp118b_cascade_1.5b_v52_7b_v52` — Phase2 Stage-2 Cascade (pre=none): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:19:00Z` | **Commit:** `de8726c` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.3 of 16 cores, gpu draws 33 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Upgrading Tier-1 from 1.5B-v5 (85/144) to 1.5B-v5.2 slashes escalations to 7B-v5.2 and pushes our 80%+ resident cascade toward ~1.0+ ver/s!
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp118b_cascade_1.5b_v52_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=52; compile_errs=30, oracle_errs=40, scope_errs=2, runtime_errs=2.
 - **Next lead:** 
