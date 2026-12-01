@@ -98,6 +98,8 @@ def main() -> int:
     t0 = time.perf_counter()
     rigc_bin = default_rigc_bin()
     probs = load_bank(Path(args.bank))
+    import random
+    random.Random(args.seed).shuffle(probs)
     if args.limit > 0 and len(probs) > args.limit:
         probs = probs[: args.limit]
     known_sols = load_verified_solutions([Path(p) for p in args.ref_rft if p])

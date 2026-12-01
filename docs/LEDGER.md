@@ -108,6 +108,7 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp105_off_1.5b_v5` | `dev_v3` | `Milestone D v2 (off): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2779 MiB, 8192 MiB | 83/144 | 84/144 | 16/16 (1) | **0.880** | 460.4 | 5.5 ms | 456 ms | **measured** |
 | `exp105_fsonly_1.5b_v5` | `dev_v3` | `Milestone D v2 (fsonly): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2675 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.895** | 473.7 | 5.4 ms | 444 ms | **measured** |
 | `exp105_on_1.5b_v5` | `dev_v3` | `Milestone D v2 (on): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2694 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.885** | 469.6 | 5.9 ms | 475 ms | **measured** |
+| `exp106_rai2_7b_v5_q4km` | `dev_v3` | `Rai2-7B-v5-v32k Q4_K_M (v3_compact + aligned ngram_v5)` | 5960 MiB, 8192 MiB | 104/144 | 106/144 | 16/16 (0) | **0.603** | 219.4 | 115.7 ms | 992 ms | **measured** |
 
 ## Detailed Notes
 
@@ -933,4 +934,12 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "mask": "on", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "v3_compact"}`
 - **Artifact:** `results/dev_v3/exp105_on_1.5b_v5.json`
 - **Analysis:** mask_us=3.4us/step interv=97 forced=4190 draft_acc=36.0%; compile_errs=56, oracle_errs=45.
+- **Next lead:** 
+
+### `exp106_rai2_7b_v5_q4km` — Rai2-7B-v5-v32k Q4_K_M (v3_compact + aligned ngram_v5) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:38:43Z` | **Commit:** `55d3073` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.0 of 16 cores, gpu draws 58 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Phase 2 Corpus-v5 + Upgrade-1 7B flagship on 160-task eval_dev_v3 vs Phase 1 Rai-7B (77/144) and Rai2-1.5B-v5 (85/144).
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_7b_v5/gguf/rai2-7b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp106_rai2_7b_v5_q4km.json`
+- **Analysis:** compile_errs=35, oracle_errs=42, scope_errs=0, runtime_errs=1.
 - **Next lead:** 
