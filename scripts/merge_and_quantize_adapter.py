@@ -31,7 +31,7 @@ def main() -> int:
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--prune-vocab", type=int, default=32768)
-    ap.add_argument("--prune-corpus", default="data/rig_sft_v5.jsonl")
+    ap.add_argument("--prune-corpus", default="data/rig_ngram_corpus_v5.txt")
     ap.add_argument("--quants", default="Q4_K_M")
     ap.add_argument("--imatrix", default="", help="Optional precomputed imatrix.dat for IQ4_XS/IQ3_XS/IQ3_XXS")
     ap.add_argument("--force-pre-tokenizer", default="qwen2")

@@ -326,12 +326,20 @@ def run_rlvr(args: argparse.Namespace) -> int:
     tok.padding_side = "left"
     extra_chat: dict[str, Any] = {"enable_thinking": False} if args.no_think else {}
 
-    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map={"": 0})
+    base = AutoModelForCausalLM.from_pretrained(
+        args.model, dtype=torch.bfloat16, attn_implementation="sdpa", device_map={"": 0},
+    )
+    if args.init_adapter:
+        from peft import PeftModel
+        print(f"[RLVR-v5] Merging init adapter {args.init_adapter} into base...", flush=True)
+        base = PeftModel.from_pretrained(base, args.init_adapter).merge_and_unload()
     base.config.use_cache = False
     if args.full_bf16:
         model = base
-        model.gradient_checkpointing_enable()
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     else:
+        if args.grad_ckpt:
+            base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         lora_cfg = LoraConfig(
             r=args.lora_r,
             lora_alpha=args.lora_alpha,
@@ -342,7 +350,7 @@ def run_rlvr(args: argparse.Namespace) -> int:
         )
         model = get_peft_model(base, lora_cfg)
 
-    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.0)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.0, fused=True)
     device = torch.device("cuda")
 
     # Optional clarify anchor samples (prevent any clarify drift during RLVR!)
@@ -403,8 +411,9 @@ def run_rlvr(args: argparse.Namespace) -> int:
             comp_seqs.append(c_ids)
             raw_texts.append(tok.decode(c_ids, skip_special_tokens=True))
 
-        # Score all G rollouts against real rigc + native oracle
-        scores = [_score_bank_rollout(p, txt, rigc_bin, args.conciseness_weight) for txt in raw_texts]
+        # Score all G rollouts in parallel against real rigc + native oracle
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(args.group_size, 8)) as tex:
+            scores = list(tex.map(lambda txt: _score_bank_rollout(p, txt, rigc_bin, args.conciseness_weight), raw_texts))
         rewards = [s[0] for s in scores]
         err_lines = [s[1] for s in scores]
         tags = [s[2] for s in scores]
@@ -496,14 +505,19 @@ def run_rlvr(args: argparse.Namespace) -> int:
                 flush=True,
             )
 
-    # Save merged BF16 HF checkpoint!
+    # Save LoRA adapter (if LoRA) + merged BF16 HF checkpoint!
     merged_dir = out_dir / "merged_hf"
     if args.full_bf16:
         model.save_pretrained(merged_dir, safe_serialization=True)
     else:
-        merged = model.merge_and_unload()
-        merged.save_pretrained(merged_dir, safe_serialization=True)
-    tok.save_pretrained(merged_dir)
+        ad_dir = out_dir / "adapter"
+        model.save_pretrained(ad_dir)
+        tok.save_pretrained(ad_dir)
+        if not args.skip_merge:
+            merged = model.merge_and_unload()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+    if not args.skip_merge or args.full_bf16:
+        tok.save_pretrained(merged_dir)
 
     summary = {
         "model": args.model,
@@ -540,6 +554,9 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=1.5e-5)
     ap.add_argument("--lora-r", type=int, default=32)
     ap.add_argument("--lora-alpha", type=int, default=64)
+    ap.add_argument("--init-adapter", default="", help="Optional SFT LoRA adapter dir to merge before RLVR")
+    ap.add_argument("--grad-ckpt", action="store_true")
+    ap.add_argument("--skip-merge", action="store_true", help="Save only RLVR adapter (fast transfer)")
     ap.add_argument("--full-bf16", action="store_true")
     ap.add_argument("--max-new-tokens", type=int, default=320)
     ap.add_argument("--temperature", type=float, default=0.75)

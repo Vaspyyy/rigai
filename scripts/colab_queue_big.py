@@ -32,14 +32,14 @@ if vram_gb >= 60.0:
          ["--micro-batch", "2", "--grad-accum", "8", "--max-steps", "450", "--sample-limit", "24000", "--lr", "1.5e-4", "--grad-ckpt", "--save-every", "225"]),
     ]
 else:
-    # 24 GB L4 fallback
+    # 24 GB L4 fallback (micro-batch 1 -> pure FlashAttention2 zero-pad!)
     JOBS = [
         ("rai2_7b_v5", "Qwen/Qwen2.5-Coder-7B-Instruct", "lora-bf16",
-         ["--micro-batch", "2", "--grad-accum", "4", "--max-steps", "350", "--sample-limit", "12000", "--lr", "2e-4", "--grad-ckpt", "--save-every", "175"]),
+         ["--micro-batch", "1", "--grad-accum", "8", "--max-steps", "250", "--sample-limit", "12000", "--lr", "2.2e-4", "--grad-ckpt", "--save-every", "125"]),
         ("rai2_qwen3_8b_v5", "Qwen/Qwen3-8B", "lora-bf16",
-         ["--no-think", "--micro-batch", "2", "--grad-accum", "4", "--max-steps", "350", "--sample-limit", "12000", "--lr", "2e-4", "--grad-ckpt", "--save-every", "175"]),
+         ["--no-think", "--micro-batch", "1", "--grad-accum", "8", "--max-steps", "250", "--sample-limit", "12000", "--lr", "2.2e-4", "--grad-ckpt", "--save-every", "125"]),
         ("rai2_14b_v5", "Qwen/Qwen2.5-Coder-14B-Instruct", "qlora-4bit",
-         ["--micro-batch", "1", "--grad-accum", "8", "--max-steps", "300", "--sample-limit", "12000", "--lr", "1.5e-4", "--grad-ckpt", "--save-every", "150"]),
+         ["--micro-batch", "1", "--grad-accum", "8", "--max-steps", "220", "--sample-limit", "12000", "--lr", "1.8e-4", "--grad-ckpt", "--save-every", "110"]),
     ]
 
 env = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True")

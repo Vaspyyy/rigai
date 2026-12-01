@@ -101,6 +101,13 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp102_none_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (none): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6351 MiB, 8192 MiB | 39/144 | 72/144 | 16/16 (6) | **0.437** | 433.4 | 25.9 ms | 994 ms | **measured** |
 | `exp102_kernel_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (kernel): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6305 MiB, 8192 MiB | 41/144 | 73/144 | 16/16 (6) | **0.432** | 414.6 | 28.2 ms | 970 ms | **measured** |
 | `exp102_heavy_0.5b_7b` | `dev_v3` | `Upgrade2 A/B (heavy): WSP-0.5B-MLP64 -> rigc -> Rai-7B-Compact (v2)` | 6319 MiB, 8192 MiB | 46/144 | 70/144 | 16/16 (6) | **0.411** | 414.8 | 35.2 ms | 950 ms | **measured** |
+| `exp103_rai2_0.5b_v5` | `dev_v3` | `Rai2-0.5B-v5-v32k Q4_K_M (v3_compact + ngram_v5)` | 2194 MiB, 8192 MiB | 62/144 | 62/144 | 7/16 (0) | **0.921** | 921.9 | 19.3 ms | 264 ms | **measured** |
+| `exp104a_rai2_1.5b_v5_q4km` | `dev_v3` | `Rai2-1.5B-v5-v32k Q4_K_M (v3_compact + ngram_v5)` | 2906 MiB, 8192 MiB | 81/144 | 81/144 | 16/16 (1) | **0.905** | 521.9 | 39.1 ms | 472 ms | **measured** |
+| `exp104b_rai2_1.5b_v5_q4km_aligned` | `dev_v3` | `Rai2-1.5B-v5-v32k Q4_K_M (aligned ngram_v5)` | 2975 MiB, 8192 MiB | 81/144 | 81/144 | 16/16 (1) | **0.862** | 513.8 | 39.4 ms | 498 ms | **measured** |
+| `exp104c_rai2_1.5b_v5_iq4xs` | `dev_v3` | `Rai2-1.5B-v5-v32k Rig-imatrix IQ4_XS (aligned ngram_v5)` | 2747 MiB, 8192 MiB | 85/144 | 85/144 | 16/16 (1) | **1.029** | 544.3 | 36.1 ms | 432 ms | **measured** |
+| `exp105_off_1.5b_v5` | `dev_v3` | `Milestone D v2 (off): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2779 MiB, 8192 MiB | 83/144 | 84/144 | 16/16 (1) | **0.880** | 460.4 | 5.5 ms | 456 ms | **measured** |
+| `exp105_fsonly_1.5b_v5` | `dev_v3` | `Milestone D v2 (fsonly): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2675 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.895** | 473.7 | 5.4 ms | 444 ms | **measured** |
+| `exp105_on_1.5b_v5` | `dev_v3` | `Milestone D v2 (on): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec` | 2694 MiB, 8192 MiB | 82/144 | 82/144 | 16/16 (1) | **0.885** | 469.6 | 5.9 ms | 475 ms | **measured** |
 
 ## Detailed Notes
 
@@ -870,4 +877,60 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "pre_route": "heavy", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp102_heavy_0.5b_7b.json`
 - **Analysis:** pre_route=heavy skip=31/160 esc=77; compile_errs=111, oracle_errs=43, scope_errs=1, runtime_errs=6.
+- **Next lead:** 
+
+### `exp103_rai2_0.5b_v5` — Rai2-0.5B-v5-v32k Q4_K_M (v3_compact + ngram_v5) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:19:45Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.0 of 16 cores, gpu draws 42 of 240 W, no game, no memory pressure`
+- **Hypothesis:** First Phase 2 Corpus-v5 + Upgrade-1 model (0.5B, 265 MiB) on 160-task eval_dev_v3.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_0.5b_v5/gguf/rai2-0.5b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp103_rai2_0.5b_v5.json`
+- **Analysis:** compile_errs=74, oracle_errs=85, scope_errs=7, runtime_errs=7.
+- **Next lead:** 
+
+### `exp104a_rai2_1.5b_v5_q4km` — Rai2-1.5B-v5-v32k Q4_K_M (v3_compact + ngram_v5) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:23:09Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.7 of 16 cores, gpu draws 65 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Phase 2 Corpus-v5 + Upgrade-1 1.5B (Q4_K_M) vs Phase 1 WSP-1.5B (60/144) and Rai-7B (77/144) on eval_dev_v3.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp104a_rai2_1.5b_v5_q4km.json`
+- **Analysis:** compile_errs=64, oracle_errs=51, scope_errs=6, runtime_errs=3.
+- **Next lead:** 
+
+### `exp104b_rai2_1.5b_v5_q4km_aligned` — Rai2-1.5B-v5-v32k Q4_K_M (aligned ngram_v5) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:25:40Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 56 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Tokenizer-aligned v5 static n-gram cache boosts Rai2-1.5B-v5 decode throughput past 1.0 verified/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp104b_rai2_1.5b_v5_q4km_aligned.json`
+- **Analysis:** compile_errs=68, oracle_errs=49, scope_errs=4, runtime_errs=3.
+- **Next lead:** 
+
+### `exp104c_rai2_1.5b_v5_iq4xs` — Rai2-1.5B-v5-v32k Rig-imatrix IQ4_XS (aligned ngram_v5) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:27:10Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 58 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Rig-imatrix IQ4_XS on Rai2-1.5B-v5 matches or beats Q4_K_M accuracy with higher tok/s and lower VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp104c_rai2_1.5b_v5_iq4xs.json`
+- **Analysis:** compile_errs=68, oracle_errs=41, scope_errs=4, runtime_errs=3.
+- **Next lead:** 
+
+### `exp105_off_1.5b_v5` — Milestone D v2 (off): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:30:00Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 50 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Benchmark rebuilt C++20 Chained Markov + FactorSpec + Lazy SSA Masker (off) on Phase 2 Rai2-1.5B-v5 IQ4_XS (eval_dev_v3).
+- **Config:** `{"model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "mask": "off", "factorspec": "off", "spec": "on", "draft_max": 16, "prompt": "v3_compact"}`
+- **Artifact:** `results/dev_v3/exp105_off_1.5b_v5.json`
+- **Analysis:** mask_us=0.0us/step interv=0 forced=0 draft_acc=23.5%; compile_errs=61, oracle_errs=48.
+- **Next lead:** 
+
+### `exp105_fsonly_1.5b_v5` — Milestone D v2 (fsonly): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:31:43Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Benchmark rebuilt C++20 Chained Markov + FactorSpec + Lazy SSA Masker (fsonly) on Phase 2 Rai2-1.5B-v5 IQ4_XS (eval_dev_v3).
+- **Config:** `{"model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "mask": "off", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "v3_compact"}`
+- **Artifact:** `results/dev_v3/exp105_fsonly_1.5b_v5.json`
+- **Analysis:** mask_us=1.5us/step interv=0 forced=6639 draft_acc=26.2%; compile_errs=68, oracle_errs=46.
+- **Next lead:** 
+
+### `exp105_on_1.5b_v5` — Milestone D v2 (on): Rai2-1.5B-v5 IQ4_XS + Chained FactorSpec (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T04:33:30Z` | **Commit:** `7a33111` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Benchmark rebuilt C++20 Chained Markov + FactorSpec + Lazy SSA Masker (on) on Phase 2 Rai2-1.5B-v5 IQ4_XS (eval_dev_v3).
+- **Config:** `{"model_path": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "mask": "on", "factorspec": "on", "spec": "on", "draft_max": 16, "prompt": "v3_compact"}`
+- **Artifact:** `results/dev_v3/exp105_on_1.5b_v5.json`
+- **Analysis:** mask_us=3.4us/step interv=97 forced=4190 draft_acc=36.0%; compile_errs=56, oracle_errs=45.
 - **Next lead:** 

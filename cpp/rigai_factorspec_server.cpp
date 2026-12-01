@@ -711,10 +711,12 @@ struct RigSsaState {
 // ===========================================================================
 
 struct StaticNgramCache {
-    // 4-gram, 3-gram, and 2-gram hash -> most frequent continuation slice (up to 16 tokens)
-    std::unordered_map<uint64_t, std::vector<llama_token>> table4;
-    std::unordered_map<uint64_t, std::vector<llama_token>> table3;
-    std::unordered_map<uint64_t, std::vector<llama_token>> table2;
+    // Chained Markov 4-gram, 3-gram, and 2-gram hash -> (most frequent next token, count)
+    // Chaining beats raw slice copying from a single file because each step picks the highest-probability
+    // Rig continuation given the sliding window, and lets FactorSpec inject forced tokens mid-draft!
+    std::unordered_map<uint64_t, std::pair<llama_token, int>> next4;
+    std::unordered_map<uint64_t, std::pair<llama_token, int>> next3;
+    std::unordered_map<uint64_t, std::pair<llama_token, int>> next2;
 
     static inline uint64_t h4(llama_token a, llama_token b, llama_token c, llama_token d) {
         uint64_t x = static_cast<uint64_t>(static_cast<uint32_t>(a));
@@ -733,111 +735,102 @@ struct StaticNgramCache {
         return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b);
     }
 
-    void build_from_tokens(const std::vector<llama_token> & toks, int max_m = 16) {
-        std::unordered_map<uint64_t, std::pair<int, size_t>> best4, best3, best2;
+    void build_from_tokens(const std::vector<llama_token> & toks, int /*max_m*/ = 16) {
         std::unordered_map<uint64_t, int> freq4, freq3, freq2;
-        for (size_t i = 4; i + 1 < toks.size(); ++i) {
+        freq4.reserve(toks.size());
+        freq3.reserve(toks.size() / 2);
+        freq2.reserve(toks.size() / 4);
+        for (size_t i = 4; i < toks.size(); ++i) {
+            llama_token t = toks[i];
             uint64_t k4 = h4(toks[i - 4], toks[i - 3], toks[i - 2], toks[i - 1]);
-            int c4 = ++freq4[k4 * 1000003ULL ^ static_cast<uint32_t>(toks[i])];
-            auto & b4 = best4[k4];
-            if (c4 > b4.first) { b4 = {c4, i}; }
+            int c4 = ++freq4[k4 * 1000003ULL ^ static_cast<uint32_t>(t)];
+            auto & b4 = next4[k4];
+            if (c4 > b4.second) { b4 = {t, c4}; }
 
             uint64_t k3 = h3(toks[i - 3], toks[i - 2], toks[i - 1]);
-            int c3 = ++freq3[k3 * 1000003ULL ^ static_cast<uint32_t>(toks[i])];
-            auto & b3 = best3[k3];
-            if (c3 > b3.first) { b3 = {c3, i}; }
+            int c3 = ++freq3[k3 * 1000003ULL ^ static_cast<uint32_t>(t)];
+            auto & b3 = next3[k3];
+            if (c3 > b3.second) { b3 = {t, c3}; }
 
             uint64_t k2 = h2(toks[i - 2], toks[i - 1]);
-            int c2 = ++freq2[k2 * 1000003ULL ^ static_cast<uint32_t>(toks[i])];
-            auto & b2 = best2[k2];
-            if (c2 > b2.first) { b2 = {c2, i}; }
-        }
-        table4.reserve(best4.size());
-        for (const auto & [k, v] : best4) {
-            size_t len = std::min<size_t>(max_m, toks.size() - v.second);
-            table4[k].assign(toks.begin() + v.second, toks.begin() + v.second + len);
-        }
-        table3.reserve(best3.size());
-        for (const auto & [k, v] : best3) {
-            size_t len = std::min<size_t>(max_m, toks.size() - v.second);
-            table3[k].assign(toks.begin() + v.second, toks.begin() + v.second + len);
-        }
-        table2.reserve(best2.size());
-        for (const auto & [k, v] : best2) {
-            size_t len = std::min<size_t>(max_m, toks.size() - v.second);
-            table2[k].assign(toks.begin() + v.second, toks.begin() + v.second + len);
+            int c2 = ++freq2[k2 * 1000003ULL ^ static_cast<uint32_t>(t)];
+            auto & b2 = next2[k2];
+            if (c2 > b2.second) { b2 = {t, c2}; }
         }
     }
 
-    // Propose up to `max_m` draft tokens using live prompt/output ngram-simple first, then static cache.
-    // Zero-copy over (base_toks + extra_toks) so we never copy all_toks per step!
-    std::vector<llama_token> propose(
+    // Propose ONE next draft token (or full live ngram-simple span) given virtual sequence (base_toks + extra_toks).
+    // First tries live ngram-simple over the FULL prompt+output (captures ISA examples, helpers, & failed body!).
+    // Otherwise returns the chained static/online Markov 4->3->2-gram prediction.
+    bool propose_next(
         const std::vector<llama_token> & base_toks,
         const std::vector<llama_token> & extra_toks,
-        int max_m
+        std::vector<llama_token> & out_span,
+        int max_take
     ) const {
-        std::vector<llama_token> out;
+        out_span.clear();
         size_t nb = base_toks.size();
         size_t ne = extra_toks.size();
         size_t n = nb + ne;
-        if (n < 4 || max_m <= 0) return out;
+        if (n < 4 || max_take <= 0) return false;
         auto at = [&](size_t idx) -> llama_token {
             return (idx < nb) ? base_toks[idx] : extra_toks[idx - nb];
         };
 
-        // 1. Live ngram-simple scan (4-gram, then 3-gram) over recent window (last 1024 tokens)
-        size_t scan_lo = (n > 1024) ? (n - 1024) : 0;
+        // 1. Live ngram-simple scan (4-gram, then 3-gram) over ENTIRE prompt + output!
+        //    Fast (<3 us for n<=2048) and hits both ISA prompt examples AND Upgrade-1 failed_body lines!
         for (int ng : {4, 3}) {
             if (n <= static_cast<size_t>(ng + 1)) continue;
             llama_token tail[4];
             for (int k = 0; k < ng; ++k) tail[k] = at(n - ng + k);
-            for (int i = static_cast<int>(n) - ng - 1; i >= static_cast<int>(scan_lo); --i) {
+            for (int i = static_cast<int>(n) - ng - 1; i >= 0; --i) {
+                if (at(static_cast<size_t>(i)) != tail[0]) continue;
                 bool match = true;
-                for (int k = 0; k < ng; ++k) {
+                for (int k = 1; k < ng; ++k) {
                     if (at(static_cast<size_t>(i + k)) != tail[k]) { match = false; break; }
                 }
                 if (match) {
                     size_t avail = n - (static_cast<size_t>(i) + ng);
-                    size_t take = std::min<size_t>(max_m, avail);
-                    out.reserve(take);
-                    for (size_t j = 0; j < take; ++j) out.push_back(at(static_cast<size_t>(i) + ng + j));
-                    return out;
+                    size_t take = std::min<size_t>(static_cast<size_t>(max_take), avail);
+                    out_span.reserve(take);
+                    for (size_t j = 0; j < take; ++j) out_span.push_back(at(static_cast<size_t>(i) + ng + j));
+                    return !out_span.empty();
                 }
             }
         }
 
-        // 2. Static/online Rig n-gram cache (4-gram, 3-gram, then 2-gram fallback)
-        auto it4 = table4.find(h4(at(n - 4), at(n - 3), at(n - 2), at(n - 1)));
-        if (it4 != table4.end()) {
-            size_t take = std::min<size_t>(max_m, it4->second.size());
-            out.assign(it4->second.begin(), it4->second.begin() + take);
-            return out;
+        // 2. Chained static/online Rig Markov cache (4-gram -> 3-gram -> 2-gram)
+        auto it4 = next4.find(h4(at(n - 4), at(n - 3), at(n - 2), at(n - 1)));
+        if (it4 != next4.end()) {
+            out_span.push_back(it4->second.first);
+            return true;
         }
-        auto it3 = table3.find(h3(at(n - 3), at(n - 2), at(n - 1)));
-        if (it3 != table3.end()) {
-            size_t take = std::min<size_t>(max_m, it3->second.size());
-            out.assign(it3->second.begin(), it3->second.begin() + take);
-            return out;
+        auto it3 = next3.find(h3(at(n - 3), at(n - 2), at(n - 1)));
+        if (it3 != next3.end()) {
+            out_span.push_back(it3->second.first);
+            return true;
         }
-        auto it2 = table2.find(h2(at(n - 2), at(n - 1)));
-        if (it2 != table2.end()) {
-            size_t take = std::min<size_t>(max_m, it2->second.size());
-            out.assign(it2->second.begin(), it2->second.begin() + take);
-            return out;
+        auto it2 = next2.find(h2(at(n - 2), at(n - 1)));
+        if (it2 != next2.end()) {
+            out_span.push_back(it2->second.first);
+            return true;
         }
-        return out;
+        return false;
     }
 
-    // Dynamic online update from generated Rig tokens (matches llama-server ngram-cache!)
-    void update_dynamic(const std::vector<llama_token> & toks, int max_m = 16) {
+    // Dynamic online update from generated Rig tokens (only fills unseen or low-count n-grams!)
+    void update_dynamic(const std::vector<llama_token> & toks) {
         if (toks.size() < 6) return;
-        for (size_t i = 4; i + 1 < toks.size(); ++i) {
-            size_t len = std::min<size_t>(max_m, toks.size() - i);
+        for (size_t i = 4; i < toks.size(); ++i) {
+            llama_token t = toks[i];
             uint64_t k4 = h4(toks[i - 4], toks[i - 3], toks[i - 2], toks[i - 1]);
-            table4[k4].assign(toks.begin() + i, toks.begin() + i + len);
+            auto it4 = next4.find(k4);
+            if (it4 == next4.end() || it4->second.second <= 2) {
+                next4[k4] = {t, 2};
+            }
             uint64_t k3 = h3(toks[i - 3], toks[i - 2], toks[i - 1]);
-            if (table3.find(k3) == table3.end()) {
-                table3[k3].assign(toks.begin() + i, toks.begin() + i + len);
+            if (next3.find(k3) == next3.end()) {
+                next3[k3] = {t, 1};
             }
         }
     }
@@ -934,8 +927,8 @@ struct LlamaEngine {
                 ngram.build_from_tokens(toks, cfg.draft_max);
                 std::fprintf(
                     stderr,
-                    "[FactorSpec] Built static Rig n-gram cache from %zu tokens (4-grams=%zu, 3-grams=%zu)\n",
-                    toks.size(), ngram.table4.size(), ngram.table3.size()
+                    "[FactorSpec] Built chained static Rig n-gram cache from %zu tokens (4-grams=%zu, 3-grams=%zu, 2-grams=%zu)\n",
+                    toks.size(), ngram.next4.size(), ngram.next3.size(), ngram.next2.size()
                 );
             }
         }
@@ -1105,41 +1098,55 @@ struct LlamaEngine {
             if (res.completion_tokens >= req.max_tokens) break;
             if (cur_pos + cfg.draft_max + 2 >= cfg.n_ctx) break;
 
-            // Build speculative draft buffer (FactorSpec forced tokens + ngram-simple/cache)
+            // Build speculative draft buffer (interleaved FactorSpec forced tokens + chained ngram-simple/cache!)
             std::vector<llama_token> draft;
             if (cfg.enable_spec) {
                 int budget = std::min(cfg.draft_max, req.max_tokens - res.completion_tokens);
-                RigSsaState sim = ssa;
+                const bool need_sim = (cfg.enable_mask || cfg.enable_factorspec);
+                RigSsaState sim;
+                if (need_sim) sim = ssa;
+                std::vector<llama_token> span;
 
-                // 1. FactorSpec deterministic forced-token injection!
-                if (cfg.enable_factorspec && budget > 0) {
-                    auto tf0 = Clock::now();
-                    std::string forced = sim.forced_continuation();
-                    if (!forced.empty()) {
-                        auto ftoks = tokenize(forced, false);
-                        for (llama_token ft : ftoks) {
-                            if (static_cast<int>(draft.size()) >= budget) break;
-                            if (cfg.enable_mask && sim.mode == OutMode::RIG_BODY_ACTIVE && !sim.is_piece_allowed(pieces[ft])) break;
-                            draft.push_back(ft);
-                            sim.feed_piece(pieces[ft]);
-                            ++res.factorspec_forced;
+                while (static_cast<int>(draft.size()) < budget) {
+                    int rem = budget - static_cast<int>(draft.size());
+                    bool progressed = false;
+
+                    // 1. FactorSpec deterministic forced-token injection (fires at start AND mid-draft!)
+                    if (cfg.enable_factorspec) {
+                        auto tf0 = Clock::now();
+                        std::string forced = sim.forced_continuation();
+                        if (!forced.empty()) {
+                            auto ftoks = tokenize(forced, false);
+                            for (llama_token ft : ftoks) {
+                                if (static_cast<int>(draft.size()) >= budget) break;
+                                if (cfg.enable_mask && sim.mode == OutMode::RIG_BODY_ACTIVE && !sim.is_piece_allowed(pieces[ft])) break;
+                                draft.push_back(ft);
+                                sim.feed_piece(pieces[ft]);
+                                ++res.factorspec_forced;
+                                progressed = true;
+                            }
                         }
+                        res.mask_cpu_us_total += std::chrono::duration<double, std::micro>(Clock::now() - tf0).count();
+                        if (progressed) continue;
                     }
-                    res.mask_cpu_us_total += std::chrono::duration<double, std::micro>(Clock::now() - tf0).count();
-                }
 
-                // 2. Fill remaining draft budget up to m=16 with prompt ngram-simple + static/online Rig n-gram cache
-                int rem = budget - static_cast<int>(draft.size());
-                if (rem > 0) {
-                    auto ng = ngram.propose(all_toks, draft, rem);
-                    for (llama_token nt : ng) {
-                        if (llama_vocab_is_eog(vocab, nt)) break;
+                    // 2. Live prompt/output ngram-simple span OR chained Markov 4->3->2-gram step
+                    if (!ngram.propose_next(all_toks, draft, span, rem) || span.empty()) break;
+                    bool ok = false;
+                    for (llama_token nt : span) {
+                        if (static_cast<int>(draft.size()) >= budget) break;
+                        if (llama_vocab_is_eog(vocab, nt)) { ok = false; break; }
                         if (cfg.enable_mask && sim.mode == OutMode::RIG_BODY_ACTIVE && !sim.is_piece_allowed(pieces[nt])) {
+                            ok = false;
                             break;  // Never send an SSA-invalid draft token to GPU!
                         }
                         draft.push_back(nt);
-                        sim.feed_piece(pieces[nt]);
+                        if (need_sim) sim.feed_piece(pieces[nt]);
+                        ok = true;
+                        // Yield back to FactorSpec if a deterministic forced continuation just became available!
+                        if (cfg.enable_factorspec && !sim.forced_continuation().empty()) break;
                     }
+                    if (!ok) break;
                 }
             }
 
@@ -1189,7 +1196,7 @@ struct LlamaEngine {
         res.decode_ms = std::chrono::duration<double, std::milli>(Clock::now() - t_d0).count();
         if (all_toks.size() > prompt_toks.size() + 8) {
             std::vector<llama_token> gen_only(all_toks.begin() + prompt_toks.size(), all_toks.end());
-            ngram.update_dynamic(gen_only, cfg.draft_max);
+            ngram.update_dynamic(gen_only);
         }
         prev_kv_tokens = all_toks;
         return res;

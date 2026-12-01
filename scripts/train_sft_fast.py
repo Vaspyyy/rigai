@@ -153,30 +153,38 @@ def collate_batch(
     batch: list[tuple[list[int], int]],
     pad_id: int,
     device: torch.device,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int]:
-    max_len = max(len(ids) for ids, _ in batch)
-    # Pad to multiple of 8 for Tensor Core alignment
-    max_len = ((max_len + 7) // 8) * 8
+) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor, int]:
     bsz = len(batch)
+    raw_max = max(len(ids) for ids, _ in batch)
+    raw_min = min(len(ids) for ids, _ in batch)
+    # Zero padding -> attention_mask=None enables pure FlashAttention2 (is_causal=True, no 4D mask!)
+    has_pad = (raw_min < raw_max)
+    max_len = ((raw_max + 7) // 8) * 8 if has_pad else raw_max
     input_ids = torch.full((bsz, max_len), pad_id, dtype=torch.long)
-    attn_mask = torch.zeros((bsz, max_len), dtype=torch.long)
+    attn_mask = torch.zeros((bsz, max_len), dtype=torch.long) if has_pad else None
     labels = torch.full((bsz, max_len), -100, dtype=torch.long)
     min_p_len = max_len
     for i, (ids, p_len) in enumerate(batch):
         n = len(ids)
         input_ids[i, :n] = torch.tensor(ids, dtype=torch.long)
-        attn_mask[i, :n] = 1
+        if attn_mask is not None:
+            attn_mask[i, :n] = 1
         labels[i, p_len:n] = torch.tensor(ids[p_len:], dtype=torch.long)
         if p_len < min_p_len:
             min_p_len = p_len
     first_col = max(0, min_p_len - 1)
-    return input_ids.to(device, non_blocking=True), attn_mask.to(device, non_blocking=True), labels.to(device, non_blocking=True), first_col
+    return (
+        input_ids.to(device, non_blocking=True),
+        attn_mask.to(device, non_blocking=True) if attn_mask is not None else None,
+        labels.to(device, non_blocking=True),
+        first_col,
+    )
 
 
 def batch_loss(
     model: nn.Module,
     input_ids: torch.Tensor,
-    attn_mask: torch.Tensor,
+    attn_mask: torch.Tensor | None,
     labels: torch.Tensor,
     first_col: int = 0,
 ) -> tuple[torch.Tensor, int]:
@@ -185,7 +193,10 @@ def batch_loss(
     keep = max(2, seq_len - first_col)
     sub_labels = shift_labels[:, first_col:].contiguous()
     with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-        out = model(input_ids=input_ids, attention_mask=attn_mask, logits_to_keep=keep)
+        kw = {"input_ids": input_ids, "logits_to_keep": keep}
+        if attn_mask is not None:
+            kw["attention_mask"] = attn_mask
+        out = model(**kw)
         shift_logits = out.logits[:, :-1, :].contiguous()
         loss = F.cross_entropy(
             shift_logits.view(-1, shift_logits.size(-1)).float(),
