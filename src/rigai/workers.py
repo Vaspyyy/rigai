@@ -234,6 +234,7 @@ class OpenAICompatWorker:
         timeout_s: float = 30.0,
         grammar_mode: GrammarMode = "none",
         prompt_version: PromptVersion = "v1",
+        repair_prompt_version: PromptVersion | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -243,11 +244,17 @@ class OpenAICompatWorker:
         self.timeout_s = timeout_s
         self.grammar_mode: GrammarMode = grammar_mode
         self.prompt_version: PromptVersion = prompt_version
+        self.repair_prompt_version: PromptVersion | None = repair_prompt_version
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
         use_grammar = self.grammar_mode != "none"
+        pv = (
+            self.repair_prompt_version
+            if (context.attempt > 1 and self.repair_prompt_version is not None)
+            else self.prompt_version
+        )
         messages = build_worker_messages(
-            context, raw_output=use_grammar, prompt_version=self.prompt_version
+            context, raw_output=use_grammar, prompt_version=pv
         )
         body_obj: dict[str, object] = {
             "model": self.model,
@@ -323,3 +330,36 @@ class OpenAICompatWorker:
             decode_tok_s=decode_tok_s,
         )
         return parse_worker_text(text, usage)
+
+
+class CascadedWorker:
+    """Compiler-verified two-tier model cascade (`fast` attempt 1 -> `strong` fallback attempt 2+).
+
+    Exploits `rigc`'s 0.2 ms deterministic compiler + sandboxed oracle verification so no
+    learned router is needed: ordinary tasks finish on the fast nano tier, and only
+    compiler/oracle-rejected attempts escalate to the larger strong tier resident in VRAM.
+    When `clean_escalate=True`, the strong model receives the clean original work order
+    rather than debugging the weaker fast model's failed draft.
+    """
+
+    def __init__(
+        self,
+        fast: WorkerBackend,
+        strong: WorkerBackend,
+        *,
+        clean_escalate: bool = True,
+    ) -> None:
+        self.fast = fast
+        self.strong = strong
+        self.clean_escalate = clean_escalate
+        self._orig_contexts: dict[str, WorkerContext] = {}
+
+    def propose(self, context: WorkerContext) -> WorkerCandidate:
+        wo = context.work_order
+        wo_key = f"{wo.scope.function_name}:{hash(wo.contract)}"
+        if context.attempt <= 1:
+            self._orig_contexts[wo_key] = context
+            return self.fast.propose(context)
+        if self.clean_escalate and wo_key in self._orig_contexts:
+            return self.strong.propose(self._orig_contexts[wo_key])
+        return self.strong.propose(context)

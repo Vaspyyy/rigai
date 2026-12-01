@@ -38,9 +38,10 @@ from rigai.compiler import (  # noqa: E402
 )
 from rigai.oracles import _WRITE_BUF_BLOCKS, _make_i64_table_driver  # noqa: E402
 from rigai.rig_source import RigSourceError, replace_function_body  # noqa: E402
+from rigai.rl_tasks_v2 import RLTaskV2, make_rl_pool_v2  # noqa: E402
 from rigai.synth import SynthSpec, _build_file_text, _default_stub, _make_worker_context  # noqa: E402
 from rigai.workers import build_worker_messages, parse_worker_text  # noqa: E402
-from rigai.protocol import TokenUsage  # noqa: E402
+from rigai.protocol import RepairFeedback, TokenUsage  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ def _make_rl_pool(seed: int = 1234, n: int = 240) -> list[RLTask]:
     tasks: list[RLTask] = []
 
     for idx in range(n):
-        kind = idx % 8
+        kind = idx % 12
         if kind == 0:
             w = rng.choice([7, 9, 10, 12, 20, 24, 32, 50, 64])
             spec = SynthSpec(
@@ -120,7 +121,7 @@ def _make_rl_pool(seed: int = 1234, n: int = 240) -> list[RLTask]:
             )
             cases = [(5, 4), (0, 0), (1, 10), (-4, 8), (2, 14), (3, 3)]
             tasks.append(RLTask(spec, cases, lambda lo, hi, _s=step: sum(range(lo, hi + 1, _s)) if lo <= hi else 0))
-        else:
+        elif kind == 7:
             spec = SynthSpec(
                 "rl_fact", f"rl_fact_{idx}", [("%n", "i64")], "i64", ("pure",),
                 "Compute %n! (product 1..%n). Return 1:i64 if %n <= 1.",
@@ -128,12 +129,54 @@ def _make_rl_pool(seed: int = 1234, n: int = 240) -> list[RLTask]:
             )
             cases = [(-2,), (0,), (1,), (2,), (5,), (8,), (10,)]
             tasks.append(RLTask(spec, cases, lambda n: math.factorial(n) if n > 1 else 1))
+        elif kind == 8:
+            base = rng.choice([8, 10, 16])
+            spec = SynthSpec(
+                "rl_digsum", f"rl_digsum_{idx}", [("%n", "i64")], "i64", ("pure",),
+                f"Return the sum of base-{base} digits of %n (return 0:i64 if %n <= 0).",
+                "", _default_stub("i64"),
+            )
+            cases = [(-5,), (0,), (7,), (42,), (255,), (12345,), (99999,)]
+            def _dsum(x: int, _b: int = base) -> int:
+                if x <= 0:
+                    return 0
+                s = 0
+                while x > 0:
+                    s += x % _b
+                    x //= _b
+                return s
+            tasks.append(RLTask(spec, cases, _dsum))
+        elif kind == 9:
+            spec = SynthSpec(
+                "rl_hamming", f"rl_ham_{idx}", [("%a", "i64"), ("%b", "i64")], "i64", ("pure",),
+                "Return the Hamming distance (number of differing bit positions) between %a and %b.",
+                "", _default_stub("i64"),
+            )
+            cases = [(0, 0), (0, -1), (0x5555, 0xAAAA), (15, 7), (123456, 654321), (-1, -1)]
+            tasks.append(RLTask(spec, cases, lambda a, b: ((a ^ b) & 0xFFFFFFFFFFFFFFFF).bit_count()))
+        elif kind == 10:
+            t0, t1, t2 = rng.randint(-10, 0), rng.randint(5, 25), rng.randint(30, 80)
+            spec = SynthSpec(
+                "rl_flags", f"rl_flg_{idx}", [("%x", "i64")], "i64", ("pure",),
+                f"Return a 3-bit mask from %x: bit 0 iff %x < {t0}, bit 1 iff %x >= {t1}, bit 2 iff %x == {t2}.",
+                "", _default_stub("i64"),
+            )
+            cases = [(t0 - 1,), (t0,), (t1 - 1,), (t1,), (t2,), (t2 + 10,)]
+            tasks.append(RLTask(spec, cases, lambda x, _t0=t0, _t1=t1, _t2=t2: (1 if x < _t0 else 0) | (2 if x >= _t1 else 0) | (4 if x == _t2 else 0)))
+        else:
+            spec = SynthSpec(
+                "rl_modpow", f"rl_mpow_{idx}", [("%b", "i64"), ("%e", "i64"), ("%m", "i64")], "i64", ("pure",),
+                "Compute (%b ** %e) mod %m for %b >= 0, %e >= 0, %m > 0. Return 0:i64 if %m <= 1.",
+                "", _default_stub("i64"),
+            )
+            cases = [(2, 10, 1000), (3, 5, 13), (7, 0, 17), (5, 3, 1), (12, 7, 97), (2, 16, 257)]
+            tasks.append(RLTask(spec, cases, lambda b, e, m: 0 if m <= 1 else pow(b, e, m)))
 
     return tasks
 
 
 def score_rollout(
-    task: RLTask,
+    task: RLTask | RLTaskV2,
     raw_text: str,
     rigc_bin: Path,
     *,
@@ -144,7 +187,8 @@ def score_rollout(
     if cand.kind != "patch" or not cand.body:
         return 0.0, None, "non_patch"
 
-    orig_src = _build_file_text(task.spec, task.spec.stub_body)
+    init_body = task.initial_body if isinstance(task, RLTaskV2) else task.spec.stub_body
+    orig_src = _build_file_text(task.spec, init_body)
     try:
         patched_src, norm_body = replace_function_body(orig_src, task.spec.fn_name, cand.body)
     except RigSourceError:
@@ -182,9 +226,14 @@ def score_rollout(
         reward = 0.50  # compiles cleanly + exact interface/effects
 
         # Run independent native ELF execution oracle
-        driver_src = _make_i64_table_driver(
-            fname, task.spec.fn_name, len(task.spec.params), task.test_cases
-        )
+        if isinstance(task, RLTaskV2):
+            driver_src, expected_vals = task.build_driver(fname)
+        else:
+            driver_src = _make_i64_table_driver(
+                fname, task.spec.fn_name, len(task.spec.params), task.test_cases
+            )
+            expected_vals = [task.ref_fn(*args) for args in task.test_cases]
+
         drv_path = tmp_dir / "_drv.rig"
         drv_path.write_text(driver_src, encoding="utf-8")
         drv_bin = tmp_dir / "drv_bin"
@@ -195,20 +244,18 @@ def score_rollout(
         run_dir = tmp_dir / "r"
         run_dir.mkdir()
         run_res = run_sandboxed_binary(drv_bin, run_dir, timeout_s=0.5)
-        if run_res.timed_out or not run_res.ok or len(run_res.stdout) != len(task.test_cases) * 8:
+        if run_res.timed_out or not run_res.ok or len(run_res.stdout) != len(expected_vals) * 8:
             return reward, None, "runtime_err"
 
-        vals = struct.unpack(f"<{len(task.test_cases)}q", run_res.stdout)
-        passed = sum(
-            1 for idx, args in enumerate(task.test_cases) if vals[idx] == task.ref_fn(*args)
-        )
-        frac = passed / len(task.test_cases)
-        if passed < len(task.test_cases):
-            return 0.50 + 0.40 * frac, None, f"partial:{passed}/{len(task.test_cases)}"
+        vals = struct.unpack(f"<{len(expected_vals)}q", run_res.stdout)
+        passed = sum(1 for a, b in zip(vals, expected_vals) if a == b)
+        frac = passed / max(1, len(expected_vals))
+        if passed < len(expected_vals):
+            return 0.50 + 0.40 * frac, None, f"partial:{passed}/{len(expected_vals)}"
 
         # Full semantic pass! Apply conciseness bonus ONLY among passing solutions.
         n_lines = max(1, len([ln for ln in norm_body.splitlines() if ln.strip()]))
-        conciseness = max(0.0, min(1.0, (20.0 - n_lines) / 16.0))
+        conciseness = max(0.0, min(1.0, (24.0 - n_lines) / 18.0))
         return 1.50 + conciseness_weight * conciseness, None, "pass"
 
 
@@ -222,7 +269,7 @@ def _compute_egca_token_weights(
     n = len(comp_ids)
     if err_body_line is None or advantage >= 0.0:
         return [1.0] * n
-    # Decode incrementally to find which line of the fenced body each token belongs to
+    # Decode incrementally to find which 1-based line of the fenced body each token belongs to
     weights = [1.0] * n
     cur_line = 0
     in_fence = False
@@ -231,6 +278,8 @@ def _compute_egca_token_weights(
         if "```" in piece:
             in_fence = not in_fence
             weights[i] = 0.3
+            if in_fence and "\n" in piece:
+                cur_line += piece.count("\n")
             continue
         if in_fence:
             if cur_line == err_body_line:
@@ -239,8 +288,8 @@ def _compute_egca_token_weights(
                 weights[i] = 0.4
             else:
                 weights[i] = 0.15
-        if "\n" in piece and in_fence:
-            cur_line += piece.count("\n")
+            if "\n" in piece:
+                cur_line += piece.count("\n")
     return weights
 
 
@@ -250,11 +299,13 @@ def main() -> int:
     ap.add_argument("--adapter-dir", default="", help="Optional LoRA adapter dir to continue from")
     ap.add_argument("--init-model", default="", help="Optional merged HF checkpoint dir to start RLVR from")
     ap.add_argument("--full-bf16", action="store_true", help="Train full BF16 weights instead of 4-bit QLoRA")
-    ap.add_argument("--lora-r", type=int, default=32)
-    ap.add_argument("--lora-alpha", type=int, default=64)
+    ap.add_argument("--lora-bf16", action="store_true", help="Train BF16 LoRA (no bitsandbytes needed; ideal for Colab)")
+    ap.add_argument("--lora-r", type=int, default=16)
+    ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="nano")
+    ap.add_argument("--pool", choices=("v1", "v2"), default="v1")
     ap.add_argument("--rigc-bin", default="", help="Path to rigc binary (default: auto-detect)")
     ap.add_argument("--steps", type=int, default=80)
     ap.add_argument("--group-size", type=int, default=4)
@@ -265,6 +316,9 @@ def main() -> int:
     ap.add_argument("--conciseness-weight", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--quants", default="Q4_K_M")
+    ap.add_argument("--quantize-bin", default="llama-quantize")
+    ap.add_argument("--prune-vocab", type=int, default=0)
+    ap.add_argument("--prune-corpus", default="")
     ap.add_argument("--skip-export", action="store_true")
     args = ap.parse_args()
 
@@ -275,7 +329,10 @@ def main() -> int:
     rigc_bin = Path(args.rigc_bin) if args.rigc_bin else default_rigc_bin()
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    tasks = _make_rl_pool(seed=args.seed + 100, n=max(160, args.steps * 2))
+    if args.pool == "v2":
+        tasks: list[RLTask | RLTaskV2] = make_rl_pool_v2(seed=args.seed + 100, n=max(220, args.steps * 2))
+    else:
+        tasks = _make_rl_pool(seed=args.seed + 100, n=max(160, args.steps * 2))
 
     src_model = args.init_model or args.base_model
     tokenizer = AutoTokenizer.from_pretrained(src_model, trust_remote_code=False)
@@ -291,6 +348,31 @@ def main() -> int:
         model.config.use_cache = False
         model.gradient_checkpointing_enable()
         base = model
+        opt = torch.optim.AdamW(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=args.lr,
+            weight_decay=0.0,
+        )
+    elif args.lora_bf16:
+        base = AutoModelForCausalLM.from_pretrained(
+            src_model,
+            dtype=torch.bfloat16,
+            device_map={"": 0},
+        )
+        base.config.use_cache = False
+        if args.adapter_dir:
+            model = PeftModel.from_pretrained(base, args.adapter_dir, is_trainable=True)
+        else:
+            from peft import LoraConfig, get_peft_model
+            lora_cfg = LoraConfig(
+                r=args.lora_r,
+                lora_alpha=args.lora_alpha,
+                lora_dropout=0.0,
+                bias="none",
+                task_type="CAUSAL_LM",
+                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+            model = get_peft_model(base, lora_cfg)
         opt = torch.optim.AdamW(
             [p for p in model.parameters() if p.requires_grad],
             lr=args.lr,
@@ -342,7 +424,19 @@ def main() -> int:
 
     for step in range(1, args.steps + 1):
         task = tasks[(step - 1) % len(tasks)]
-        ctx = _make_worker_context(task.spec, task.spec.stub_body, attempt=1)
+        if isinstance(task, RLTaskV2):
+            fb = None
+            if task.prev_error:
+                fb_kind = "compile_error" if "rigc" in task.prev_error else "oracle_mismatch"
+                fb = RepairFeedback(kind=fb_kind, summary=task.prev_error)
+            ctx = _make_worker_context(
+                task.spec,
+                task.initial_body,
+                attempt=2 if fb is not None else 1,
+                feedback=fb,
+            )
+        else:
+            ctx = _make_worker_context(task.spec, task.spec.stub_body, attempt=1)
         msgs = build_worker_messages(ctx, raw_output=False, prompt_version=args.prompt_version)
         prompt_text = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         prompt_ids = tokenizer(prompt_text, return_tensors="pt", add_special_tokens=False)["input_ids"].to(device)
@@ -392,8 +486,8 @@ def main() -> int:
         if max(rewards) - min(rewards) < 1e-4:
             if step % 10 == 0 or step == args.steps:
                 print(
-                    f"  rl step {step:3d}/{args.steps} | task={task.spec.family:12s} | "
-                    f"mean_r={mean_r:.3f} | pass={pass_rate:.2f} | (zero-var skip)",
+                    f"  rl step {step:3d}/{args.steps} | task={task.spec.family:22s} | "
+                    f"mean_r={mean_r:.3f} | pass={pass_rate:.2f} | updated={updated_steps} | (zero-var skip)",
                     flush=True,
                 )
             continue
@@ -469,9 +563,29 @@ def main() -> int:
 
     ggufs: dict[str, str] = {}
     if not args.skip_export:
-        from scripts.train_sft import export_to_gguf
+        from scripts.train_sft_fast import export_gguf
         quants = [q.strip() for q in args.quants.split(",") if q.strip()]
-        ggufs = export_to_gguf(merged_dir, out_dir / "gguf", args.slug, quants)
+        if args.prune_vocab > 0:
+            pruned_dir = out_dir / f"pruned_v{args.prune_vocab}_hf"
+            p_cmd = [
+                sys.executable, str(ROOT / "scripts" / "prune_vocab.py"),
+                "--src", str(merged_dir), "--dst", str(pruned_dir),
+                "--target-vocab", str(args.prune_vocab),
+            ]
+            if args.prune_corpus:
+                p_cmd.extend(["--corpus", args.prune_corpus])
+            subprocess.run(p_cmd, check=True)
+            ggufs = export_gguf(
+                pruned_dir, out_dir / "gguf", f"{args.slug}-v{args.prune_vocab // 1024}k",
+                quants, quantize_bin=args.quantize_bin, force_pre_tokenizer="qwen2",
+            )
+        else:
+            ggufs = export_gguf(
+                merged_dir, out_dir / "gguf", args.slug, quants, quantize_bin=args.quantize_bin
+            )
+        if "f16" in ggufs and Path(ggufs["f16"]).is_file():
+            Path(ggufs["f16"]).unlink()
+            del ggufs["f16"]
 
     summary = {
         "base_model": args.base_model,

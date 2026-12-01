@@ -62,12 +62,14 @@ def main() -> int:
     ap.add_argument("--draft-ngl", type=int, default=99)
     ap.add_argument("--spec-type", default="none")
     ap.add_argument("--draft-max", type=int, default=8)
+    ap.add_argument("--spec-ngram-n", type=int, default=0, help="Optional lookup ngram size-n override")
     ap.add_argument("--lookup-cache-static", default=None)
     ap.add_argument("--ctx", type=int, default=4096)
     ap.add_argument("--ctk", default="f16")
     ap.add_argument("--ctv", default="f16")
     ap.add_argument("--cache-reuse", type=int, default=64)
     ap.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="v2")
+    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano"), default="")
     ap.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--max-tokens", type=int, default=448)
@@ -106,11 +108,28 @@ def main() -> int:
     if args.parallel_k > 1:
         cmd.extend(["-np", str(args.parallel_k)])
     if args.spec_type != "none":
-        cmd.extend(["--spec-type", args.spec_type, "--draft-max", str(args.draft_max)])
+        cmd.extend(["--spec-type", args.spec_type])
+        stypes = [s.strip() for s in args.spec_type.split(",")]
+        if any(s.startswith("draft-") for s in stypes):
+            cmd.extend(["--spec-draft-n-max", str(args.draft_max)])
+        if "ngram-mod" in stypes:
+            cmd.extend(["--spec-ngram-mod-n-max", str(args.draft_max)])
+        if "ngram-simple" in stypes:
+            cmd.extend(["--spec-ngram-simple-size-m", str(args.draft_max)])
+            if args.spec_ngram_n > 0:
+                cmd.extend(["--spec-ngram-simple-size-n", str(args.spec_ngram_n)])
+        if "ngram-map-k" in stypes:
+            cmd.extend(["--spec-ngram-map-k-size-m", str(args.draft_max)])
+            if args.spec_ngram_n > 0:
+                cmd.extend(["--spec-ngram-map-k-size-n", str(args.spec_ngram_n)])
+        if "ngram-map-k4v" in stypes:
+            cmd.extend(["--spec-ngram-map-k4v-size-m", str(args.draft_max)])
+            if args.spec_ngram_n > 0:
+                cmd.extend(["--spec-ngram-map-k4v-size-n", str(args.spec_ngram_n)])
     if args.lookup_cache_static:
         cmd.extend(["--lookup-cache-static", str(Path(args.lookup_cache_static).resolve())])
     if args.draft_model:
-        cmd.extend(["--model-draft", str(Path(args.draft_model).resolve()), "-ngld", str(args.draft_ngl)])
+        cmd.extend(["--spec-draft-model", str(Path(args.draft_model).resolve()), "-ngld", str(args.draft_ngl)])
 
     out_dir = ROOT / "results" / args.suite
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -130,6 +149,7 @@ def main() -> int:
             "--base-url", f"http://127.0.0.1:{args.port}",
             "--model", args.label,
             "--prompt-version", args.prompt_version,
+            "--repair-prompt-version", args.repair_prompt_version,
             "--grammar", args.grammar,
             "--max-attempts", str(args.max_attempts),
             "--max-tokens", str(args.max_tokens),

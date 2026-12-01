@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from rigai.bench import run_benchmark_suite
+from rigai.capacity import plan_fleet, probe_host_resources
 from rigai.compiler import VerifierInfraError, default_rigc_bin, get_rigc_git_revision
 from rigai.harness import HarnessConfig, run_work_order
 from rigai.protocol import (
@@ -198,6 +199,7 @@ def _cmd_run_chunk(args: argparse.Namespace) -> int:
             max_tokens=args.max_tokens,
             grammar_mode=args.grammar,
             prompt_version=args.prompt_version,
+            repair_prompt_version=args.repair_prompt_version or None,
         )
     res = run_work_order(order, worker, config=HarnessConfig(rigc_bin=rigc_bin))
     print(json.dumps(res.to_dict(), indent=2))
@@ -246,6 +248,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             max_tokens=args.max_tokens,
             grammar_mode=args.grammar,
             prompt_version=args.prompt_version,
+            repair_prompt_version=args.repair_prompt_version or None,
         )
     label = args.label or f"{args.model}[grammar={args.grammar}]"
     report = run_benchmark_suite(
@@ -260,6 +263,25 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
+    return 0
+
+
+def _cmd_capacity(args: argparse.Namespace) -> int:
+    res = probe_host_resources()
+    free_vram = args.vram_mib if args.vram_mib is not None else res["vram_free_mib"]
+    free_ram = args.ram_mib if args.ram_mib is not None else res["ram_avail_mib"]
+    plan = plan_fleet(
+        free_vram_mib=free_vram,
+        free_ram_mib=free_ram,
+        reserve_vram_mib=args.reserve_vram_mib,
+    )
+    payload = {
+        "host": res,
+        "effective_free_vram_mib": free_vram,
+        "reserve_vram_mib": args.reserve_vram_mib,
+        "profiles": plan,
+    }
+    print(json.dumps(payload, indent=2))
     return 0
 
 
@@ -288,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--max-tokens", type=int, default=512)
     p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     p_run.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="v1")
+    p_run.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano"), default="")
     p_run.add_argument("--parallel-k", type=int, default=1)
     p_run.add_argument("--adaptive-k", action="store_true")
     p_run.add_argument("--sample-temp", type=float, default=0.4)
@@ -306,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--max-tokens", type=int, default=512)
     p_bench.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     p_bench.add_argument("--prompt-version", choices=("v1", "v2", "nano"), default="v1")
+    p_bench.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano"), default="")
     p_bench.add_argument("--parallel-k", type=int, default=1)
     p_bench.add_argument("--adaptive-k", action="store_true")
     p_bench.add_argument("--sample-temp", type=float, default=0.4)
@@ -313,6 +337,12 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--label", default=None)
     p_bench.add_argument("--out", default=None, help="Write full JSON report to this path")
     p_bench.set_defaults(func=_cmd_bench)
+
+    p_cap = sub.add_parser("capacity", help="Report live VRAM/RAM fleet plan and concurrent slot limits for orchestrators")
+    p_cap.add_argument("--reserve-vram-mib", type=int, default=350, help="VRAM to reserve for desktop/rigvk Vulkan tests")
+    p_cap.add_argument("--vram-mib", type=int, default=None, help="Override detected free VRAM (MiB)")
+    p_cap.add_argument("--ram-mib", type=int, default=None, help="Override detected free RAM (MiB)")
+    p_cap.set_defaults(func=_cmd_capacity)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

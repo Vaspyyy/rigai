@@ -29,7 +29,7 @@ $$\text{Effective tok/s} = \underbrace{\frac{\text{Sustained BW}}{\text{Bytes mo
 Because Rig is an agent-only typed-SSA language with zero ambiguity, no comments, and one canonical layout, CPU-side compiler structure can eliminate work the GPU never needed to do.
 
 ### 1.1 Incremental Rig SSA Token Masker & Zero-Compute Forced-Token Skipper
-* **Status:** `untested` (candidate for Phase 1–2)
+* **Status:** `measured (context-free GBNF falsified in Exp 001 & Exp 009e; stateful SSA masker still open)`
 * **Idea:** Mirror `rigc`'s lexer, parser, and dominator table in a tiny C/Rust state machine running on the 5800X (<5–15 µs/step):
   1. **Forced-token skipping:** Whenever the Rig grammar leaves only one legal continuation (`  ` indentation, `: `, ` = `, `, `, `\n`, result type implied by `op.type`, closing delimiters), emit those bytes immediately and feed them as a batched prefill chunk on the next GPU step (or alongside speculative verification) rather than burning serial decode steps.
   2. **Type- & dominance-pruned `lm_head`:** On a 1.5B–3B model with a 50k–150k vocab, the final `lm_head` projection can account for **15–40% of decode memory bandwidth**. When predicting an op or SSA operand (e.g., `%x: i64 = add.i64 <OPND1>, <OPND2>`), restrict `lm_head` matvec to *only* legal ops or the ~5–30 currently-dominating `%vals` of matching type (plus `$CONST`s and literal prefixes).
@@ -67,7 +67,7 @@ Because Rig is an agent-only typed-SSA language with zero ambiguity, no comments
 * **Deciding experiment:** Compare held-out Rig pass@1 across unconstrained, naive jump-forward, BPE-canonical jump-forward, and $\Phi$/`ASAp`-corrected decoding.
 
 ### 1.7 Dead-Vocabulary Pruning (`COMPACT` / `VocabTrim`) + `ZeTT` / `ALM` Vocab Transplant
-* **Status:** `untested` *(Priority #1 low-effort speedup — directly explains Exp 001's 180 tok/s ceiling!)*
+* **Status:** `validated win (COMPACT-32k: +23% raw tok/s, -15-20% GGUF, drops ~850M dead params on 7B with exact 72/72 Rig fertility; 16k showed diminishing returns)`
 * **Source:** *COMPACT* ([arXiv:2509.06836](https://arxiv.org/abs/2509.06836)), *VocabTrim* ([arXiv:2506.22694](https://arxiv.org/abs/2506.22694)), *ZeTT* (NeurIPS 2024), *ALM* ([arXiv:2503.20083](https://arxiv.org/abs/2503.20083)).
 * **Idea:** Qwen2.5/3 carry a **151,936-token** multilingual vocabulary whose `embed_tokens` + `lm_head` consume **25–30% of a 1.5B model's weights & VRAM** (~350–700 MB!). Rai Nano only ever sees English work orders + ASCII Rig SSA:
   1. Prune ~120k dead multilingual/CJK/emoji rows down to ~24k–32k active tokens (always preserving all 256 byte-fallback tokens) → instant **4–5× smaller `lm_head` bandwidth** + **350–700 MB VRAM reclaimed**.
@@ -96,8 +96,8 @@ Because Rig is an agent-only typed-SSA language with zero ambiguity, no comments
 * **Idea:** Prefill on an 8k prompt is compute-bound, not memory-bound. Don't settle for 40.6 TFLOPS FP16 (FP32 acc) when GA104 has **162.6 TOPS INT8** and **325 TOPS INT4** (650 TOPS w/ 2:4 sparsity). Online Hadamard rotations (**QuaRot / SpinQuant**) suppress activation outliers so prefill GEMMs run cleanly in **W4A8** or **W4A4**.
 * **Deciding experiment:** Measure cold 2k/8k prefill latency and accuracy drift of W4A8 / W4A4 vs. FP16/W4A16 prefill on the RTX 3070.
 
-### 2.4 Entropy-Coded / Mixed-Bitwidth Weights (`DFloat11` / Layer Sensitivity)
-* **Status:** `untested`
+### 2.4 Entropy-Coded / Mixed-Bitwidth Weights (`DFloat11` / Layer Sensitivity / `Rig-imatrix IQ4_XS`)
+* **Status:** `validated win on 1.5B (Rig-imatrix IQ4_XS: 793->707 MB, lossless 8/20, +16.8% tok/s to 736.6±8.1 tok/s, +29.1% verified/s to 0.8445±0.0086 over 3 runs); size-dependent on 0.5B/3B (Q4_K_M kept for 0.5B & 3B; 7B IQ4_XS testing)`
 * **Idea:** Keep high-sensitivity layers (first/last layer, attention QKV, router) at 4-bit and FFN projections at 1.58–2-bit; also test GPU-parallel lossless entropy/bit-plane decompression in SRAM for high-precision sensitive tensors.
 * **Deciding experiment:** Compare Pareto frontier of (average bits/weight, sustained decode tok/s, held-out Rig pass rate).
 
@@ -147,13 +147,13 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
   2. Runtime **MoE-Spec** (hard per-layer expert budget $B$ across the verification block) + **EcoSpec** (score draft branches by marginal expert-loading bandwidth cost, not just token probability).
 * **Deciding experiment:** Measure unique experts loaded per 8-token and 16-token verification block on Rig outputs, and compare net tok/s vs. an iso-latency dense model.
 
-### 3.4 Zero-VRAM CPU Suffix-Array / N-Gram Prompt Lookup
-* **Status:** `untested` (easy Milestone 1–2 win)
+### 3.4 Zero-VRAM CPU Suffix-Array / N-Gram Prompt Lookup (`ngram-simple,ngram-cache`)
+* **Status:** `massive validated win (144 KB training-only static Rig lookup cache + prompt ngram-simple at n=4, m=16 gives 3.6-5.4x decode speedup at 0 extra VRAM: 0.5B 1,220 tok/s, 1.5B 737 tok/s, 3B 547-565 tok/s, 7B 301.5 tok/s; beats 0.5B GPU neural draft 1.9x on 7B)`
 * **Idea:** Maintain a fast CPU suffix automaton over the work-order context (target file, neighboring functions, `--map` signatures, previous repair attempt). Draft repeated identifiers and unchanged SSA blocks in <5 µs with zero VRAM cost; compose with DFlash when no exact match exists.
 * **Deciding experiment:** Measure hit rate and accepted tokens/step on Rig repair & edit tasks.
 
 ### 3.5 Heterogeneous CPU-L3 + GPU Zero-Wait Speculation (`DuoDecoding` + `PEARL` + `HeteroSpec`)
-* **Status:** `untested` *(unique 5800X + RTX 3070 synergy)*
+* **Status:** `falsified for 0.5B (267 MB spills 5800X 32 MiB L3 into DDR4 -> 57.1 tok/s, 3.5x slower in Exp 007c); requires <=25 MB L3-resident draft`
 * **Source:** *DuoDecoding* ([arXiv:2503.00784](https://arxiv.org/abs/2503.00784)), *PEARL* ([arXiv:2408.11850](https://arxiv.org/abs/2408.11850)), *HeteroSpec* ([arXiv:2505.13254](https://arxiv.org/abs/2505.13254)).
 * **Idea:** The Ryzen 7 5800X has a **32 MiB unified L3 cache (~300–500 GB/s)** sitting 95% idle during GPU decode. Park a tiny 30M–50M 4-bit Rig drafter (~15–25 MB) **100% resident inside 5800X L3** drafting over AVX2 concurrently while the RTX 3070 verifies (`PEARL` post-verify overlap, **0 MB GPU VRAM**), paired with `HeteroSpec` zero-retraining entropy-adaptive verification lengths.
 * **Deciding experiment:** Benchmark a 30M–50M Q4 model resident in 5800X L3 alongside RTX 3070 verify; check whether CPU draft throughput (>800 tok/s) and PCIe sync (<25 µs) outrun pure GPU drafting.
@@ -227,8 +227,8 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 
 ## Track 6: Cheap Full-Weight RLVR & Quantized Training (`PocketRL`)
 
-### 6.1 `PocketRL` (`ActGRA` + BF16/4-bit Remainder) for Rig RLVR
-* **Status:** `untested` (Phase 1)
+### 6.1 `PocketRL` (`ActGRA` + BF16/4-bit Remainder) & On-Policy Dr. GRPO for Rig RLVR
+* **Status:** `validated win (on-policy Dr. GRPO with real rigc --stack-guard + native ELF oracle + conciseness shaping lifted 3B SFT 8/20 -> 10/20, 4/4 clarify 0 FP, +35% verified/s 0.581 -> 0.785 in Exp 013a/013c; 3B/7B RLVR-v2 active)`
 * **Reference:** [arXiv:2611.37942](https://arxiv.org/abs/2611.37942) — 84% persistent training memory reduction (113 GiB → 18 GiB at 7B; ~$1–$5/run on 1× rented RTX 5090), full-weight updates with zero LoRA inference tax.
 * **Rig-specific synergy:** `rigc`'s **0.14–0.22 ms** compile speed + `--stack-guard` + `require`/`ensure` contracts + `cpu_dispatch` + `--profile-json` enable a tiered, high-throughput verifiable reward ladder:
   1. Lex/parse + canonical layout valid
@@ -265,10 +265,26 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
 * **Deciding experiment:** After light Rig SFT on 1.5B, compare 5k steps of SFT vs. GRPO vs. `OG-OPSD` on held-out Rig pass@1 and convergence wall-time.
 
 ### 6.6 Matrix-Orthogonalized & SGD-Memory Optimizers (`Muon` + `APOLLO-Mini`)
-* **Status:** `untested`
+* **Status:** `measured (partial)` *(Full-weight Muon beat Full-weight AdamW 5/20 vs 3/20 in Exp 005b/005c, but both full-weight SFT runs suffered catastrophic forgetting of clarify/generalization compared to LoRA.)*
 * **Source:** *Muon* ([arXiv:2502.16982](https://arxiv.org/abs/2502.16982)), *APOLLO* (MLSys 2025, [arXiv:2412.05270](https://arxiv.org/abs/2412.05270)).
 * **Idea:** Apply **Muon** (5-step Newton-Schulz orthogonalized momentum: 50% less optimizer memory, ~2× sample efficiency vs. AdamW) to 2D hidden matrices and **APOLLO-Mini** (rank-1 random projection channel scaling, SGD-level memory, zero SVD cost) to embeddings/`lm_head`—stacking cleanly with PocketRL for fast Colab runs and local 8 GB experiments.
 * **Deciding experiment:** Compare peak VRAM, step time, and held-out Rig loss of AdamW vs. `Muon` (2D) + `APOLLO-Mini` (1D/embed/`lm_head`) on 1.5B SFT/RLVR.
+
+---
+
+## Track 7 — Weight-Space Programming (WSP), Causal Activation Patching & Surgical Weight Editing
+
+* **Status:** `validated win (Exp 011a-011d)`
+  * **§7.1 Causal Module Grafting (`exp011a`):** Grafting ONLY 5 causally localized `(layer, component)` modules (`4.10%` of weights: `L23/17/22/04.self_attn` + `L02.mlp`) from `SFT-v1` into `LoRA-v4` strictly beat BOTH parents and naive 50/50 Model Soup (`exp009a`, `7/20`), reaching **`8/20` pass@1 with ZERO regressions**.
+  * **§7.3 Surgical <0.05% MLP Column Editing (`exp011b`):** Editing ONLY **57,344 / 494,032,768 parameters (`0.01161%` of weights)** across 64 selective columns of `L23.mlp.down_proj` (localized strictly on synthetic practice probes!) recovered **100% of lost ambiguity detection (`0/4 → 4/4` clarify, `0 FP` across 3/3 repeats!)** on ultra-fast `0.5B-v32k` (`1,220 tok/s`, `260–278 ms` median latency), decisively outperforming coarse layer-swap grafting (`exp011c`, `7.9%` weights, `0/4` clarify).
+* **Source:** *Sparks of Weight-Space Programming: LLMs can natively read & write neural network weights* (Takehi, Teoh, Zhang, Khattab, MIT CSAIL, Nov 2026 — `https://rikiyat.github.io/blog/weight-space-programming/`).
+* **Core insight:** Treat neural network weights as an editable program rather than a black box changed only by global gradient descent or uniform weight averaging. Using a small budget of forward passes on **strictly synthetic practice prompts** (never eval tasks), an analyst/LLM inspects activations, attention patterns, and weight deltas, performs **causal activation patching** to localize exact layers/heads/MLP directions behind a failure or capability delta, and applies **surgical weight edits** (often modifying <0.1% of parameters, e.g., subtracting a failure direction from targeted `mlp.down_proj` columns or grafting only specific `(layer, submodule)` weight blocks).
+* **Empirical scope boundary (from Takehi et al. Exp 8):** Surgical editing excels at **removing obstacles that hide an existing ability** (e.g., Qwen3.5-0.8B reasoning loops: editing 0.016% of weights lifted MATH-500 `7.9% → 48.1%` and IFEval `21% → 62%`), **recovering capabilities lost to catastrophic forgetting**, and **grafting complementary circuits between checkpoints** — whereas it does *not* invent brand-new language knowledge from scratch (that stays SFT/RLVR's job).
+* **Concrete RigAI hypotheses to test:**
+  1. **§7.1 Causal Layer/Module Grafting (`SFT-v1` ⊕ `LoRA-v4`):** Naive 50/50 linear Model Soup (`exp009a`) stayed at `7/20` despite the two 1.5B checkpoints having a `10/20` union on `eval_dev_v2`. Localize via causal activation patching on synthetic practice tasks (arithmetic, loops, stdlib, repairs, clarify) which layers/submodules (`attn` vs `mlp`) carry each checkpoint's advantage, and graft selectively per `(layer, component)` rather than averaging globally.
+  2. **§7.2 Surgical Capability Recovery (`0.5B LoRA-v4` & `1.5B Full-Muon`):** Recover lost ambiguity/clarification detection (`0/4 → 3–4/4`) in ultra-fast `0.5B LoRA-v4` (`965 tok/s`, `267 MB`) and `1.5B Full-Muon` (`4/6` repair, `0/4` clarify) by localizing the exact middle/late attention/MLP layers where `Base`/`LoRA` diverges on synthetic ambiguous vs. unambiguous contracts and transplanting/steering ONLY those causal directions/layers.
+  3. **§7.3 Surgical Failure-Direction Ablation (`mlp.down_proj` / `o_proj`):** Contrast activations on synthetic Rig practice rollouts that fail with recurring errors (false clarify on clear repairs, `redefined_value`/`type_mismatch`, dead blocks) vs. compiling passes; verify causal improvement via activation patching first, then permanently project out the offending direction from the top-contributing `mlp.down_proj` columns (<0.1% weights touched).
+* **Deciding experiments:** Implement `scripts/wsp_probe_and_edit.py` (strictly synthetic practice probes, 0% eval overlap), export edited checkpoints through `COMPACT-32k` + `Q4_K_M`, and benchmark end-to-end on RTX 3070 against unedited checkpoints and naive Model Soup (`exp009a`).
 
 ---
 
@@ -316,5 +332,48 @@ GA104's W4A16 roofline gives ~22–45 tokens of near-free parallel verification 
   * **Exp 004c (§1.7 `COMPACT-32k` exact BPE-closure pruning, `151,665 → 32,768`):** GGUF shrank `941 → 793 MiB`, decode jumped **`159.7 → 196.5 tok/s` (+23.0%)** (`199.1 tok/s` with repair-ctx fix), pass rate stayed **`7/20`** (`4/4` clarify, exact `72/72` Rig token fertility), lifting **`verified_code_orders_per_sec` `0.230 → 0.263` (+14.1% end-to-end!)**. Status: **VALIDATED WIN**.
   * **Exp 004b (§3.6 `ParallelRigVerifiedWorker`, `K=4`):** aggregate decode hit **`425.1 tok/s`** (2.66× batching) and pass rate jumped **`7/20 → 8/20`** (`pass@1` `6/20 → 7/20`), but running `K=4` on all attempts raised median latency `955 → 1,423 ms` (`0.164 verified/s`). **Next lead:** Adaptive `K` (`K=1` on attempt 1, `K=4` only on attempt-2 repair).
   * **Exp 005a/005b (§6.6 Aggressive Full-Weight `Muon` at `lr=1e-4`–`1.5e-4`):** Full-weight Muon with `lr=1e-4` over 1.5 epochs caused catastrophic forgetting of instruction-following & ambiguity reasoning (`0/4` clarify, `1/14` impl on 1.5B vs `4/4` clarify, `4/14` impl on LoRA!). **Implication:** Preserve pretrained reasoning subspace via **BF16 LoRA** or gentle low-LR full-weight updates.
+
+---
+
+### Exp 006–018 — Corpus v4, Static Rig N-Gram Cache, Weight-Space Programming (WSP), Rig-imatrix `IQ4_XS`, On-Policy RLVR, Compiler-Verified Cascading & Sealed Holdout (`2026-12-01`)
+
+* **Hardware:** Ryzen 7 5800X + RTX 3070 8 GB (GA104) with live KDE desktop (~0.9–1.9 GiB desktop VRAM); `rigc` `f51bb95`. All latency runs serialized under `pulse load == quiet`. Cloud BF16 LoRA & RLVR ran on Colab `G4` (NVIDIA RTX PRO 6000 Blackwell 96 GB; ~17 CU total spent).
+* **Zero-leakage discipline:** Training corpus (`data/rig_sft_v4_complete.jsonl`, 6,940 `rigc`-verified examples), static n-gram lookup cache (`data/rig_ngram_v32k.bin`, 144 KB built strictly from 6,700 training bodies), Rig-domain `llama-imatrix` calibration text, RLVR v1/v2 native ELF oracle suites, and WSP synthetic practice probes (`seed=9001`) all assert `FORBIDDEN_EVAL_NAMES` with **0% overlap** against `eval_dev_v2` (24 tasks) and sealed `eval_holdout_v2` (16 tasks incl. 2 SPIR-V GPU `kernel fn`s).
+
+#### 1. Final `eval_dev_v2` Pareto Frontier (24 tasks: 14 impl, 6 repair, 4 clarify; 3× repeatability mean ± std)
+
+| Exp | Model / Configuration | Weight Size | VRAM *(incl. desktop)* | Pass@1 → Pass@B | Clarify (FP) | Decode tok/s | Med Task | **Verified/s** | vs Unmod 7B |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp003a` | Unmodified `Qwen2.5-Coder-1.5B` Q4_K_M (`v2`) | 941 MB | 3,003 MiB | 1/20 → 1/20 | 4/4 (0) | 173.6 | 1,501 ms | **0.028** | 0.5× |
+| `exp003d` | Unmodified `Qwen2.5-Coder-7B` Q4_K_M (`v2`, q8_0 KV) | 4.7 GB | 6,281 MiB | 6/20 → 6/20 | 4/4 (0) | 56.0 | 3,977 ms | **0.057** | 1.0× |
+| `exp011b` | **WSP §7.3 Surgical-MLP64 `0.5B-v32k`** Q4_K_M + `ngram-cache` *(0.0116% wts edited!)* | **267 MB** | **~2,550 MiB** | 4.3/20 *(3-run)* | **4/4 (0)** *(3/3)* | **1,220 ± 58** | **268 ms** | **0.662 ± 0.065** | **11.6×** |
+| `exp014a` | **WSP-1.5B-v32k Rig-imatrix `IQ4_XS`** + `ngram-cache` *(Single Speed Champ)* | **707 MB** | **3,101 MiB** | **8/20** *(3/3)* | 4/4 (1) | **737 ± 8** | **345 ms** | **0.845 ± 0.009** | **14.8×** |
+| `exp013a` | **Rai-Nano-3B RLVR Dr. GRPO** Q4_K_M + `ngram-cache` *(Single 0-FP Champ)* | 1.7 GB | 4,075 MiB | **10/20** *(3/3)* | **4/4 (0)** *(3/3)* | **533 ± 13** | 528 ms | **0.768 ± 0.017** | **13.5×** |
+| `exp015a` | **Rai-7B-Compact** Q4_K_M (`cached ISA prompt-v2`) + `ngram-cache` | 3.9 GB | 6,223 MiB | **12/20** *(5/6 rep)* | **4/4 (0)** | 281.9 | 819 ms | **0.546** | **9.6×** |
+| **`exp016f`** | **Clean-Cascade: `0.5B-WSP` → `rigc` → `3B-RLVR`** *(OVERALL `verified/s` CHAMP)* | 1.95 GB | **4,357 MiB** | 5/20 → **12/20** *(3/3)* | **4/4 (0)** *(3/3)* | **798 ± 2** | **401 ms** | **1.084 ± 0.007** | **19.0×** |
+| **`exp016c`** | **Clean-Cascade: `3B-RLVR` → `rigc` → `7B-IQ4XS` (`v2`)** *(DEV ACCURACY CHAMP)* | 5.16 GB | 7,556 MiB | 9/20 → **14/20 (70%)** *(3/3)* | **4/4 (0)** *(3/3)* | 323 ± 2 | 708 ms | **0.611 ± 0.003** | **10.7×** |
+
+#### 2. One-Shot Sealed Holdout Verification (`eval_holdout_v2`, 16 completely unseen tasks: 10 impl incl. 2 SPIR-V GPU `kernel fn`s, 4 repair, 2 clarify)
+
+| Exp | Model / Configuration | Holdout Code Pass | Unseen `impl` | GPU `kernel fn` | `repair` | `clarify` (FP) | Decode tok/s | Med Latency | **Holdout `verified/s`** | vs Unmod 7B | VRAM *(incl. desktop)* |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp018_00` | Unmodified `Qwen2.5-Coder-1.5B` Q4_K_M (`v2`) | 3/14 (21%) | **0/10** | 0/2 | 3/4 | 2/2 (0) | 186.9 | 1,728 ms | **0.125** | 2.3× | 2,943 MiB |
+| `exp018_01` | Unmodified `Qwen2.5-Coder-7B` Q4_K_M (`v2`) | 4/14 (29%) | **0/10** | 0/2 | 4/4 | 2/2 (0) | 61.1 | 4,497 ms | **0.055** | 1.0× | 6,310 MiB |
+| `exp018_02` | `WSP §7.3 Surgical-MLP64 0.5B-v32k` Q4_K_M | 3/14 (21%) | 1/10 | 0/2 | 2/4 | **2/2 (0)** | **1,177.7** | **271 ms** | **0.627** | **11.5×** | **2,175 MiB** |
+| **`exp018_03`** | **`WSP-1.5B-v32k Rig-imatrix IQ4_XS`** *(Holdout Speed Champ)* | 6/14 (43%) | 2/10 | **1/2** (`relu_f32`) | **4/4** | **2/2 (0)** | **718.5** | **335 ms** | **0.947** | **17.3×** | **2,756 MiB** |
+| **`exp018_04`** | **`Rai-Nano-3B RLVR Dr. GRPO Q4_K_M`** *(Holdout Balanced Champ)* | **8/14 (57%)** | 4/10 | **1/2** (`relu_f32`) | **4/4** | 1/2 (0) | **534.8** | **479 ms** | **0.878** | **16.1×** | **3,695 MiB** |
+| **`exp018_05`** | **`Rai-7B-Compact Q4_K_M` (`prompt-v2`)** *(Holdout Impl & GPU Champ)* | **8/14 (57%)** | **5/10** | **2/2 (100%!)** | 3/4 | **2/2 (0)** | 284.6 | 862 ms | **0.402** | **7.3×** | 5,934 MiB |
+| **`exp018_06`** | **`Clean-Cascade: 0.5B-WSP → 3B-RLVR`** *(Holdout 10/16 All-Order Champ)* | **8/14 (57%)** | 4/10 | **1/2** (`relu_f32`) | **4/4** | **2/2 (0)** | **563.3** | 554 ms | **0.773** | **14.1×** | **4,152 MiB** |
+| `exp018_07` | `Clean-Cascade: 3B-RLVR → 7B-IQ4XS (v2)` | **8/14 (57%)** | 4/10 | **1/2** (`relu_f32`) | **4/4** | 1/2 (0) | 276.3 | 532 ms | **0.413** | **7.5×** | 7,328 MiB |
+
+#### 3. Key Mechanistic, Systems & Roofline Discoveries
+1. **Zero-VRAM Static Rig N-Gram Cache (`ngram-simple,ngram-cache`, `n=4, m=16`, 144 KB):** Multiplied decode speed **3.6–5.4×** across all 4 sizes (`0.5B → 1,220 tok/s`, `1.5B → 737 tok/s`, `3B → 547 tok/s`, `7B → 301 tok/s`) and beat a matched 267 MB neural GPU draft (`draft-simple`) by **1.90×** on 7B (`301.5` vs `158.7 tok/s`) with 0 extra VRAM. Inverted-U sweep at `m ∈ {12, 16, 24}` peaked sharply at `m=16` (matching GA104's Tensor Core tile width).
+2. **Track 7 Weight-Space Programming (`scripts/wsp_probe_and_edit.py`):**
+   * **§7.3 Surgical <0.05% MLP Column Editing (`exp011b`):** Modifying only **57,344 / 494,032,768 parameters (0.01161%)** across 64 selective columns of `L23.mlp.down_proj` (localized purely on synthetic practice probes) recovered **100% of lost ambiguity detection** (`0/4 → 4/4` clarify on dev across 3/3 repeats AND **`2/2` clarify, `0 FP` on sealed holdout!**), strictly beating coarse layer grafting (`exp011c`, 7.9% weights, `0/4` clarify).
+   * **§7.1 Causal Module Grafting (`exp011a`):** Grafting only 5 causally localized modules (`4.10%` of weights) beat BOTH parents and naive 50/50 Model Soup (`exp009a`, `7/20 → 8/20`, zero regressions).
+3. **Rig-Domain `llama-imatrix` `IQ4_XS` Size Scaling (`exp014a`–`014e`):** Lossless and **+29.1% `verified/s`** on `1.5B` (`hidden=1536`, `0.845 ± 0.009` on dev, **`0.947` on sealed holdout**), saved 374 MiB VRAM on `7B` (`311 tok/s`), but degraded `0.5B` (non-256-aligned `hidden=896`) and outlier-sensitive `3B` (`10/20 → 7/20`), where `Q4_K_M` remained superior.
+4. **GA104 Concurrent Roofline Proof (`Exp 017`, `scripts/bench_concurrent.py`):** Because `C=1` with `ngram-simple,ngram-cache` (`m=16`) **already saturates GA104's ~22-token W4A16 compute ridge**, raising `-np` concurrent slots to `C=2/4/8` *decreased* aggregate `verified/s` (`0.845 → 0.680` on `1.5B`, `1.084 → 0.785` on `0.5B→3B`) by fragmenting prefix cache and overshooting the compute ridge. Spend 8 GB VRAM on a **`C=1` Compiler-Verified 2-Tier Cascade** (and `rigvk` headroom via `uv run rigai capacity`) rather than multi-slot batching.
+5. **Cleanly Falsified Hypotheses (Do Not Repeat):** Context-free GBNF on fenced SFT models (`exp009e` `TokDrift`, 20/20 false clarifies); unrotated `q4_0` KV cache (`exp008g`, `0/20` collapse); uncalibrated `Q2_K`/`Q3_K_M` on small Qwen2.5 models (`exp008d`/`exp010d`); aggressive full-weight SFT (`exp005b`/`005c` catastrophic forgetting); 267 MB CPU DuoDecoding (`exp007c`, spills 32 MiB L3 → 57 tok/s); `Adaptive-K4` on low-entropy SFT/RLVR models (`exp009f`/`010e`/`012d`/`013d`); mid-task system-prompt switching (`exp015c`, breaks KV prefix cache).
+
 
 

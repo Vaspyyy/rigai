@@ -1,0 +1,629 @@
+{
+  "summary": {
+    "label": "Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + GBNF + ngram-cache",
+    "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+    "total_tasks": 24,
+    "code_tasks": 20,
+    "code_pass_at_1": "0/20",
+    "code_pass_at_budget": "0/20",
+    "code_pass_rate": 0.0,
+    "implement_pass": "0/14",
+    "repair_pass": "0/6",
+    "clarify_accuracy": "4/4",
+    "false_clarify_on_clear_tasks": 20,
+    "verified_code_orders_per_sec": 0.0,
+    "verified_all_orders_per_sec": 0.5659,
+    "total_attempts": 24,
+    "compile_error_attempts": 0,
+    "scope_error_attempts": 0,
+    "oracle_mismatch_attempts": 0,
+    "runtime_error_attempts": 0,
+    "median_task_ms": 267.51,
+    "p95_task_ms": 441.68,
+    "mean_decode_tok_s": 212.32,
+    "median_ttft_ms": 43.06,
+    "total_elapsed_ms": 7068.08
+  },
+  "tasks": [
+    {
+      "task_id": "impl_chunk_index",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 435.2333760034526,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        146.849
+      ],
+      "decode_tok_s_list": [
+        211.96411698982214
+      ],
+      "prompt_tokens_total": 1000,
+      "completion_tokens_total": 60,
+      "cached_tokens_total": 0,
+      "error_detail": null,
+      "clarification": "Which axis should be contiguous (e.g., x or z)? This affects the order of multiplications and adds a constant offset for non- contiguous axes. Choose x as contiguous, so return z * 256 + y * 16 + x. ("
+    },
+    {
+      "task_id": "impl_voxel_face_mask",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 234.35052900458686,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        48.427
+      ],
+      "decode_tok_s_list": [
+        209.19910666327425
+      ],
+      "prompt_tokens_total": 903,
+      "completion_tokens_total": 38,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which axis should be exposed when two or more axes are solid? (e.g., +x and +y should both be exposed or +x alone?)"
+    },
+    {
+      "task_id": "impl_clamp_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 234.11475399916526,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        45.868
+      ],
+      "decode_tok_s_list": [
+        183.02219560081193
+      ],
+      "prompt_tokens_total": 872,
+      "completion_tokens_total": 34,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the interval bounds %lo and %hi be inclusive or exclusive? Default to inclusive. If exclusive, adjust the comparison operators accordingly."
+    },
+    {
+      "task_id": "impl_sum_range",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 178.84129799494985,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        42.929
+      ],
+      "decode_tok_s_list": [
+        319.62254099920096
+      ],
+      "prompt_tokens_total": 845,
+      "completion_tokens_total": 43,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the interval bounds %lo and %hi be inclusive or exclusive? Default to inclusive. If exclusive, adjust the loop and add an initial check for %lo > %hi?"
+    },
+    {
+      "task_id": "impl_pack_rgb24",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 265.808134994586,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        41.432
+      ],
+      "decode_tok_s_list": [
+        186.26034653510325
+      ],
+      "prompt_tokens_total": 815,
+      "completion_tokens_total": 42,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which channel should be placed in the low byte (R, G, or B), and what bit position should be used (16, 8, or 0)?"
+    },
+    {
+      "task_id": "impl_dot_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 442.82163100433536,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        54.608
+      ],
+      "decode_tok_s_list": [
+        174.74948227205627
+      ],
+      "prompt_tokens_total": 977,
+      "completion_tokens_total": 68,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should non-exact integer quotients truncate toward zero, floor, or round to nearest, and what if %n == 0? (floor) (CLARIFY: What if %n > 2048? Should we use a loop unroller or vectorize? (vectorize))."
+    },
+    {
+      "task_id": "repair_swapped_axes",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 386.6891340003349,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        68.914
+      ],
+      "decode_tok_s_list": [
+        205.35755031259984
+      ],
+      "prompt_tokens_total": 1077,
+      "completion_tokens_total": 64,
+      "cached_tokens_total": 499,
+      "error_detail": null,
+      "clarification": "Which axis should be contiguous (e.g., x, y, or z)? Is the range [0..15] inclusive or exclusive? Should out-of-bounds indices return 0 or throw an error? What if x > y > z? Should xy oryz be placed in"
+    },
+    {
+      "task_id": "repair_dominance",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 248.88245400507003,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        36.834
+      ],
+      "decode_tok_s_list": [
+        240.92001947027094
+      ],
+      "prompt_tokens_total": 798,
+      "completion_tokens_total": 50,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the interval bounds %lo and %hi be inclusive or exclusive? Default to inclusive if unspecified, but document your choice in the comments. Also, what value represents the empty set %lo > %hi (0:"
+    },
+    {
+      "task_id": "repair_bool_cast",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 242.63102999248076,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        42.32
+      ],
+      "decode_tok_s_list": [
+        199.22048599582146
+      ],
+      "prompt_tokens_total": 826,
+      "completion_tokens_total": 40,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which axis order should be considered positive (e.g., %a > 0 or %c > 0)? Default to %a > 0 if unspecified?"
+    },
+    {
+      "task_id": "repair_off_by_one",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 249.6445720025804,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        41.481
+      ],
+      "decode_tok_s_list": [
+        261.6689542128702
+      ],
+      "prompt_tokens_total": 794,
+      "completion_tokens_total": 54,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the range bounds %lo and %hi be inclusive or exclusive? Default to inclusive if unspecified. Also, what value indicates completion (e.g., 0:i64 for empty, %hi for done), and what value signals"
+    },
+    {
+      "task_id": "clarify_axis_order",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 358.77574000915047,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        52.61
+      ],
+      "decode_tok_s_list": [
+        195.40953201073097
+      ],
+      "prompt_tokens_total": 945,
+      "completion_tokens_total": 60,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which axis should be contiguous (e.g., x fastest then y then z, or z fastest)? This affects the value of `%r` in the final `ret %r` instruction. For example, if x is contiguous, then `%r` should be `z"
+    },
+    {
+      "task_id": "clarify_rgb_overflow",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 311.6380220017163,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.48
+      ],
+      "decode_tok_s_list": [
+        233.44486810364953
+      ],
+      "prompt_tokens_total": 750,
+      "completion_tokens_total": 64,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which channel should be placed in the lowest byte (R, G, or B), and what value should be clamped to [0, 255] if it overextends? Should inputs > 255 be masked or clamped, and what value should be used,"
+    },
+    {
+      "task_id": "dev_popcount_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 291.3640049955575,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.471
+      ],
+      "decode_tok_s_list": [
+        193.8421491951595
+      ],
+      "prompt_tokens_total": 753,
+      "completion_tokens_total": 50,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which bit should be counted (most significant or least significant)? If most significant, should 64 be considered a set bit or not? If least significant, what is the default value for unused bits (0,"
+    },
+    {
+      "task_id": "dev_gcd_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 191.76143599906936,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        55.676
+      ],
+      "decode_tok_s_list": [
+        205.17185042212208
+      ],
+      "prompt_tokens_total": 960,
+      "completion_tokens_total": 28,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which value should be returned when %a == %b (e.g., %a or %b)?"
+    },
+    {
+      "task_id": "dev_array_max_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 182.07132199313492,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        43.2
+      ],
+      "decode_tok_s_list": [
+        215.47412001908486
+      ],
+      "prompt_tokens_total": 807,
+      "completion_tokens_total": 29,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Which element should be returned when multiple elements are equal to the maximum? (first, last, or error)?"
+    },
+    {
+      "task_id": "dev_reverse_i64_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 344.50553100032266,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        47.086
+      ],
+      "decode_tok_s_list": [
+        191.18892196760714
+      ],
+      "prompt_tokens_total": 880,
+      "completion_tokens_total": 57,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the first and last elements be swapped, or left alone when %n <= 1? Default to the latter, but output an extra question if you must choose one. (e.g., \"Do you want to swap the first and last,or"
+    },
+    {
+      "task_id": "dev_prefix_sum_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 291.12816900305916,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        46.751
+      ],
+      "decode_tok_s_list": [
+        195.11615773868854
+      ],
+      "prompt_tokens_total": 889,
+      "completion_tokens_total": 47,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the prefix sum start from 0 or from the first element's value, and what if %n == 0? (start from 0, default to a[0], or error?)"
+    },
+    {
+      "task_id": "dev_f32_lerp",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 627.2199850063771,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        46.292
+      ],
+      "decode_tok_s_list": [
+        178.3647103671865
+      ],
+      "prompt_tokens_total": 804,
+      "completion_tokens_total": 103,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should non-trivials %t values clamp to [0, 1] or wrap modulo 1, and what if %t < 0 or > 1? (wrap or clamp?) (wrap) (clamp) (both?) (none)? (clamp) (mod 1) (0..1) (0:1:f32) (0.0:1.0:f32) (0..1:f32) (0."
+    },
+    {
+      "task_id": "dev_repair_unsigned_cmp",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 269.21448299253825,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.001
+      ],
+      "decode_tok_s_list": [
+        215.4243860404998
+      ],
+      "prompt_tokens_total": 740,
+      "completion_tokens_total": 51,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should `umin_i64(0, -1)` return 0 or -1, and should negative inputs wrap modulo 2^64 or saturate to [0, 2^63-1]?"
+    },
+    {
+      "task_id": "dev_repair_mem_stride",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 302.0884719880996,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        45.416
+      ],
+      "decode_tok_s_list": [
+        198.1697046082383
+      ],
+      "prompt_tokens_total": 882,
+      "completion_tokens_total": 51,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the interval start at %i=0 or %i=1, and what if %i>=%n? (e.g., should %acc be initialized to 0 or the value at %p?))"
+    },
+    {
+      "task_id": "dev_std_str_count_byte",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 222.21229800197762,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.665
+      ],
+      "decode_tok_s_list": [
+        200.960264181277
+      ],
+      "prompt_tokens_total": 721,
+      "completion_tokens_total": 38,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the search stop after finding the first match or count all instances? If multiple matches exist, should they be counted separately or combined into a single number?"
+    },
+    {
+      "task_id": "dev_std_mem_prefix_match",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "needs_clarification",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 340.7546939997701,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        36.805
+      ],
+      "decode_tok_s_list": [
+        200.3104812459312
+      ],
+      "prompt_tokens_total": 768,
+      "completion_tokens_total": 61,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "Should the empty prefix %bn == 0 always match, or should it be considered a no-op (match length 0)? This affects the behavior when %an < %bn? (e.g., should it return 1:bool or 0:bool?)"
+    },
+    {
+      "task_id": "dev_clarify_div_zero",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 212.84828199713957,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        35.547
+      ],
+      "decode_tok_s_list": [
+        208.02635000433386
+      ],
+      "prompt_tokens_total": 786,
+      "completion_tokens_total": 37,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "What should be returned when %b == 0:i64, and should non-exact quotients truncate toward zero or floor toward -infinity?"
+    },
+    {
+      "task_id": "dev_clarify_empty_max",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 202.67112700094003,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        40.353
+      ],
+      "decode_tok_s_list": [
+        272.82705936843706
+      ],
+      "prompt_tokens_total": 831,
+      "completion_tokens_total": 44,
+      "cached_tokens_total": 466,
+      "error_detail": null,
+      "clarification": "What should be returned when %n == 0, and what is the maximum possible value in that case? (e.g., 0:i64 or INT64_MAX?)"
+    }
+  ]
+}

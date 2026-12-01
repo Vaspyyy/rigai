@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Benchmark a compiler-verified two-tier model cascade resident simultaneously on RTX 3070 8 GB."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from rigai.bench import run_benchmark_suite  # noqa: E402
+from rigai.compiler import default_rigc_bin, get_rigc_git_revision  # noqa: E402
+from rigai.harness import HarnessConfig  # noqa: E402
+from rigai.ledger import LedgerEntry, append_ledger, utc_now_iso  # noqa: E402
+from rigai.tasks import build_milestone1_suite  # noqa: E402
+from rigai.tasks_v2 import build_dev_v2_suite, build_holdout_v2_suite  # noqa: E402
+from rigai.workers import CascadedWorker, OpenAICompatWorker  # noqa: E402
+
+
+def _query_pulse() -> str:
+    try:
+        r = subprocess.run(["pulse", "load"], capture_output=True, text=True, check=False, timeout=10)
+        return r.stdout.strip().splitlines()[0] if r.stdout.strip() else "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _query_vram() -> str:
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader"],
+            capture_output=True, text=True, check=False, timeout=5,
+        )
+        return r.stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def _wait_health(port: int, proc: subprocess.Popen[str], log_path: Path, timeout_s: float = 120.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    url = f"http://127.0.0.1:{port}/health"
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[-1200:] if log_path.exists() else ""
+            raise RuntimeError(f"llama-server:{port} exited early ({proc.returncode}):\n{tail}")
+        try:
+            with urllib.request.urlopen(url, timeout=2.0) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.4)
+    raise TimeoutError(f"llama-server:{port} failed health within {timeout_s}s")
+
+
+def _spawn_server(
+    model_path: str,
+    port: int,
+    ctx: int,
+    ctk: str,
+    ctv: str,
+    spec_type: str,
+    lookup_cache: str,
+    draft_max: int,
+    log_path: Path,
+) -> tuple[subprocess.Popen[str], object]:
+    cmd = [
+        "llama-server",
+        "-ngl", "99",
+        "-m", str(Path(model_path).resolve()),
+        "-c", str(ctx),
+        "-b", "512",
+        "-ub", "256",
+        "-ctk", ctk,
+        "-ctv", ctv,
+        "--host", "127.0.0.1",
+        "--port", str(port),
+        "--cache-reuse", "64",
+        "-fa", "on",
+    ]
+    if spec_type != "none":
+        cmd.extend(["--spec-type", spec_type])
+        stypes = [s.strip() for s in spec_type.split(",")]
+        if "ngram-simple" in stypes:
+            cmd.extend(["--spec-ngram-simple-size-m", str(draft_max)])
+    if lookup_cache:
+        cmd.extend(["--lookup-cache-static", str(Path(lookup_cache).resolve())])
+    fh = log_path.open("w", encoding="utf-8")
+    proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT, text=True)
+    return proc, fh
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exp-id", required=True)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--hypothesis", required=True)
+    ap.add_argument("--suite", choices=("milestone1", "dev", "holdout"), default="dev")
+    ap.add_argument("--fast-model", required=True)
+    ap.add_argument("--strong-model", required=True)
+    ap.add_argument("--fast-prompt", choices=("v1", "v2", "nano"), default="nano")
+    ap.add_argument("--strong-prompt", choices=("v1", "v2", "nano"), default="v2")
+    ap.add_argument("--fast-ctx", type=int, default=2048)
+    ap.add_argument("--strong-ctx", type=int, default=3072)
+    ap.add_argument("--kv-type", default="q8_0")
+    ap.add_argument("--spec-type", default="ngram-simple,ngram-cache")
+    ap.add_argument("--lookup-cache-static", default="data/rig_ngram_v32k.bin")
+    ap.add_argument("--draft-max", type=int, default=16)
+    ap.add_argument("--fast-port", type=int, default=8081)
+    ap.add_argument("--strong-port", type=int, default=8082)
+    ap.add_argument("--no-ledger", action="store_true")
+    args = ap.parse_args()
+
+    load_str = _query_pulse()
+    print(f"[{args.exp_id}] pulse load: {load_str}", flush=True)
+
+    out_dir = ROOT / "results" / args.suite
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"{args.exp_id}.json"
+    fast_log = out_dir / f"{args.exp_id}.fast.log"
+    strong_log = out_dir / f"{args.exp_id}.strong.log"
+
+    p_fast, fh_fast = _spawn_server(
+        args.fast_model, args.fast_port, args.fast_ctx, args.kv_type, args.kv_type,
+        args.spec_type, args.lookup_cache_static, args.draft_max, fast_log,
+    )
+    p_strong = None
+    fh_strong = None
+    try:
+        _wait_health(args.fast_port, p_fast, fast_log)
+        p_strong, fh_strong = _spawn_server(
+            args.strong_model, args.strong_port, args.strong_ctx, args.kv_type, args.kv_type,
+            args.spec_type, args.lookup_cache_static, args.draft_max, strong_log,
+        )
+        _wait_health(args.strong_port, p_strong, strong_log)
+        vram = _query_vram()
+        print(f"[{args.exp_id}] BOTH servers ready | Combined VRAM: {vram}", flush=True)
+
+        rigc_bin = default_rigc_bin()
+        rev = get_rigc_git_revision(rigc_bin)
+        if args.suite == "milestone1":
+            tasks = build_milestone1_suite(rev, max_attempts=2, wall_clock_s=30.0)
+        elif args.suite == "dev":
+            tasks = build_dev_v2_suite(rev, max_attempts=2, wall_clock_s=30.0)
+        else:
+            tasks = build_holdout_v2_suite(rev, max_attempts=2, wall_clock_s=30.0)
+
+        w_fast = OpenAICompatWorker(
+            base_url=f"http://127.0.0.1:{args.fast_port}",
+            model=f"{args.label}:fast",
+            temperature=0.0,
+            max_tokens=512,
+            prompt_version=args.fast_prompt,
+        )
+        w_strong = OpenAICompatWorker(
+            base_url=f"http://127.0.0.1:{args.strong_port}",
+            model=f"{args.label}:strong",
+            temperature=0.0,
+            max_tokens=512,
+            prompt_version=args.strong_prompt,
+        )
+        worker = CascadedWorker(fast=w_fast, strong=w_strong)
+        report = run_benchmark_suite(tasks, worker, config=HarnessConfig(rigc_bin=rigc_bin), label=args.label)
+        out_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+        s = report["summary"]
+        print(
+            f"[{args.exp_id}] {args.label} | "
+            f"pass@1={s['code_pass_at_1']} pass@B={s['code_pass_at_budget']} "
+            f"impl={s['implement_pass']} repair={s['repair_pass']} "
+            f"clarify={s['clarify_accuracy']} (FP={s['false_clarify_on_clear_tasks']}) | "
+            f"verified/s={s['verified_code_orders_per_sec']} | "
+            f"tok/s={s['mean_decode_tok_s']} | ttft={s['median_ttft_ms']}ms | "
+            f"med={s['median_task_ms']}ms | VRAM={vram}",
+            flush=True,
+        )
+
+        if not args.no_ledger:
+            git_rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True).strip()
+            entry = LedgerEntry(
+                exp_id=args.exp_id,
+                timestamp_utc=utc_now_iso(),
+                hypothesis=args.hypothesis,
+                suite=args.suite,
+                model=args.label,
+                config={
+                    "fast_model": args.fast_model,
+                    "strong_model": args.strong_model,
+                    "fast_prompt": args.fast_prompt,
+                    "strong_prompt": args.strong_prompt,
+                    "spec_type": args.spec_type,
+                    "fast_ctx": args.fast_ctx,
+                    "strong_ctx": args.strong_ctx,
+                    "kv": f"{args.kv_type}/{args.kv_type}",
+                    "max_attempts": 2,
+                },
+                git_commit=git_rev,
+                compiler_rev=s["compiler_revision"],
+                hardware_load=load_str,
+                vram_mib=vram,
+                code_pass_at_1=s["code_pass_at_1"],
+                code_pass_at_budget=s["code_pass_at_budget"],
+                clarify_accuracy=s["clarify_accuracy"],
+                false_clarify=s["false_clarify_on_clear_tasks"],
+                verified_code_orders_per_sec=s["verified_code_orders_per_sec"],
+                mean_decode_tok_s=s["mean_decode_tok_s"],
+                median_ttft_ms=s["median_ttft_ms"],
+                median_task_ms=s["median_task_ms"],
+                verdict="measured",
+                analysis=(
+                    f"compile_errs={s['compile_error_attempts']}, "
+                    f"oracle_errs={s['oracle_mismatch_attempts']}, "
+                    f"scope_errs={s['scope_error_attempts']}, "
+                    f"runtime_errs={s['runtime_error_attempts']}."
+                ),
+                next_lead="",
+                artifact_path=str(out_file.relative_to(ROOT)),
+            )
+            append_ledger(entry, ROOT)
+        return 0
+    finally:
+        for p in (p_strong, p_fast):
+            if p is not None:
+                p.terminate()
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait(timeout=5)
+        for fh in (fh_strong, fh_fast):
+            if fh is not None:
+                fh.close()
+        for lp in (fast_log, strong_log):
+            if lp.exists():
+                lp.unlink()
+        time.sleep(2.5)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,659 @@
+{
+  "summary": {
+    "label": "Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> Rai-7B-Compact Q4_K_M (v2) + ngram-cache",
+    "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+    "total_tasks": 24,
+    "code_tasks": 20,
+    "code_pass_at_1": "5/20",
+    "code_pass_at_budget": "12/20",
+    "code_pass_rate": 0.6,
+    "implement_pass": "7/14",
+    "repair_pass": "5/6",
+    "clarify_accuracy": "4/4",
+    "false_clarify_on_clear_tasks": 0,
+    "verified_code_orders_per_sec": 0.6405,
+    "verified_all_orders_per_sec": 0.8281,
+    "total_attempts": 39,
+    "compile_error_attempts": 11,
+    "scope_error_attempts": 1,
+    "oracle_mismatch_attempts": 11,
+    "runtime_error_attempts": 0,
+    "median_task_ms": 609.03,
+    "p95_task_ms": 1794.49,
+    "mean_decode_tok_s": 638.31,
+    "median_ttft_ms": 32.2,
+    "total_elapsed_ms": 19320.77
+  },
+  "tasks": [
+    {
+      "task_id": "impl_chunk_index",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1584.4042420067126,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        69.711,
+        717.25
+      ],
+      "decode_tok_s_list": [
+        725.7694607823214,
+        150.24013926607694
+      ],
+      "prompt_tokens_total": 2451,
+      "completion_tokens_total": 219,
+      "cached_tokens_total": 0,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "impl_voxel_face_mask",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1817.498060001526,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.846,
+        178.33
+      ],
+      "decode_tok_s_list": [
+        521.6146975327164,
+        115.20615560229568
+      ],
+      "prompt_tokens_total": 2257,
+      "completion_tokens_total": 450,
+      "cached_tokens_total": 1383,
+      "error_detail": "voxel_face_mask({'px': False, 'nx': False, 'py': False, 'ny': False, 'pz': False, 'nz': False}) returned 0, expected 63",
+      "clarification": null
+    },
+    {
+      "task_id": "impl_clamp_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1095.1901710068341,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.206,
+        167.933
+      ],
+      "decode_tok_s_list": [
+        588.8943150153688,
+        124.83874994798386
+      ],
+      "prompt_tokens_total": 2195,
+      "completion_tokens_total": 177,
+      "cached_tokens_total": 1383,
+      "error_detail": "clamp_i64(-100, -100, -10) returned -10, expected -100",
+      "clarification": null
+    },
+    {
+      "task_id": "impl_sum_range",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 177.21388000063598,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        29.339
+      ],
+      "decode_tok_s_list": [
+        1080.242438302932
+      ],
+      "prompt_tokens_total": 482,
+      "completion_tokens_total": 150,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "impl_pack_rgb24",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1590.542132005794,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.815,
+        146.16
+      ],
+      "decode_tok_s_list": [
+        562.7914455700273,
+        130.2878314969406
+      ],
+      "prompt_tokens_total": 2081,
+      "completion_tokens_total": 335,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "impl_dot_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1088.514288989245,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        34.044,
+        201.863
+      ],
+      "decode_tok_s_list": [
+        1874.5848158629913,
+        350.53387413073807
+      ],
+      "prompt_tokens_total": 2405,
+      "completion_tokens_total": 462,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "repair_swapped_axes",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 593.5754959937185,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 2,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        44.524,
+        248.98
+      ],
+      "decode_tok_s_list": [
+        1451.110383975189,
+        483.0689083589865
+      ],
+      "prompt_tokens_total": 2605,
+      "completion_tokens_total": 206,
+      "cached_tokens_total": 1383,
+      "error_detail": "chunk_index(1, 0, 0) returned 256, expected 1",
+      "clarification": null
+    },
+    {
+      "task_id": "repair_dominance",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 143.7797859980492,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.292
+      ],
+      "decode_tok_s_list": [
+        1383.5111470143086
+      ],
+      "prompt_tokens_total": 435,
+      "completion_tokens_total": 150,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "repair_bool_cast",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 272.9141379968496,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.54
+      ],
+      "decode_tok_s_list": [
+        705.5273391843933
+      ],
+      "prompt_tokens_total": 463,
+      "completion_tokens_total": 167,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "repair_off_by_one",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 590.8929849974811,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        25.752,
+        139.032
+      ],
+      "decode_tok_s_list": [
+        1870.2850615687798,
+        453.1960970387133
+      ],
+      "prompt_tokens_total": 2039,
+      "completion_tokens_total": 300,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "clarify_axis_order",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 165.69960699416697,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        32.2
+      ],
+      "decode_tok_s_list": [
+        288.79401181713877
+      ],
+      "prompt_tokens_total": 582,
+      "completion_tokens_total": 38,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": "Which axis should be contiguous (e.g., x in 0-15, y in 0-14, z in 0-13)?"
+    },
+    {
+      "task_id": "clarify_rgb_overflow",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 190.36995100032073,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        23.383
+      ],
+      "decode_tok_s_list": [
+        315.8579258662868
+      ],
+      "prompt_tokens_total": 387,
+      "completion_tokens_total": 52,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": "Should red (R) be placed in the low byte (little-endian) or the high byte (big-endian), and should overflow wrap at 255 or saturate to [0, 255]?"
+    },
+    {
+      "task_id": "dev_popcount_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 624.4907029904425,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        24.299,
+        130.865
+      ],
+      "decode_tok_s_list": [
+        560.6042723946654,
+        179.37577231235304
+      ],
+      "prompt_tokens_total": 1957,
+      "completion_tokens_total": 200,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "dev_gcd_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1664.0816629951587,
+      "compile_errors": 2,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        33.421,
+        202.342
+      ],
+      "decode_tok_s_list": [
+        526.2214274571164,
+        124.47943812208094
+      ],
+      "prompt_tokens_total": 2371,
+      "completion_tokens_total": 351,
+      "cached_tokens_total": 1383,
+      "error_detail": "rigc rejected patch with 'syntax' at line 26",
+      "clarification": null
+    },
+    {
+      "task_id": "dev_array_max_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1519.9688790016808,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        27.993,
+        145.959
+      ],
+      "decode_tok_s_list": [
+        609.5881326708633,
+        234.19004309096792
+      ],
+      "prompt_tokens_total": 2065,
+      "completion_tokens_total": 461,
+      "cached_tokens_total": 1383,
+      "error_detail": "rigc rejected patch with 'syntax' at line 18",
+      "clarification": null
+    },
+    {
+      "task_id": "dev_reverse_i64_inplace",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 1373.5915739962365,
+      "compile_errors": 1,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        28.844,
+        170.049
+      ],
+      "decode_tok_s_list": [
+        970.2838786862544,
+        150.98036938455965
+      ],
+      "prompt_tokens_total": 2211,
+      "completion_tokens_total": 351,
+      "cached_tokens_total": 1383,
+      "error_detail": "rigc rejected patch with 'syntax' at line 25",
+      "clarification": null
+    },
+    {
+      "task_id": "dev_prefix_sum_i64",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 985.8477119996678,
+      "compile_errors": 2,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        30.422,
+        178.939
+      ],
+      "decode_tok_s_list": [
+        1056.392908890441,
+        300.48837802113206
+      ],
+      "prompt_tokens_total": 2229,
+      "completion_tokens_total": 363,
+      "cached_tokens_total": 1383,
+      "error_detail": "rigc rejected patch with 'syntax' at line 23",
+      "clarification": null
+    },
+    {
+      "task_id": "dev_f32_lerp",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 166.1734079971211,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        25.787
+      ],
+      "decode_tok_s_list": [
+        510.33232536351653
+      ],
+      "prompt_tokens_total": 441,
+      "completion_tokens_total": 68,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "dev_repair_unsigned_cmp",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 332.4636390025262,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        23.138,
+        122.61
+      ],
+      "decode_tok_s_list": [
+        1522.6494099733536,
+        344.6468446863355
+      ],
+      "prompt_tokens_total": 1931,
+      "completion_tokens_total": 98,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "dev_repair_mem_stride",
+      "category": "repair",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 691.5564549999544,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 1,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        28.69,
+        168.441
+      ],
+      "decode_tok_s_list": [
+        2031.5605679584464,
+        533.9581853716194
+      ],
+      "prompt_tokens_total": 2215,
+      "completion_tokens_total": 393,
+      "cached_tokens_total": 1383,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "dev_std_str_count_byte",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "candidate_failed",
+      "matched_expectation": false,
+      "passed_first_attempt": false,
+      "attempts": 2,
+      "elapsed_ms": 2254.934837008477,
+      "compile_errors": 1,
+      "scope_errors": 1,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        17.117,
+        102.591
+      ],
+      "decode_tok_s_list": [
+        682.6747132922065,
+        168.99201526579674
+      ],
+      "prompt_tokens_total": 1893,
+      "completion_tokens_total": 526,
+      "cached_tokens_total": 1383,
+      "error_detail": "Invalid column-0 line 5 in body: '_impl(%p: ptr, %target: i64, %max: i64) -> i64' (expected block label ending with ':')",
+      "clarification": null
+    },
+    {
+      "task_id": "dev_std_mem_prefix_match",
+      "category": "implement",
+      "expected_status": "passed",
+      "actual_status": "passed",
+      "matched_expectation": true,
+      "passed_first_attempt": true,
+      "attempts": 1,
+      "elapsed_ms": 168.15885300457012,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        24.783
+      ],
+      "decode_tok_s_list": [
+        440.577978568495
+      ],
+      "prompt_tokens_total": 405,
+      "completion_tokens_total": 60,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": null
+    },
+    {
+      "task_id": "dev_clarify_div_zero",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 132.26599199697375,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        26.23
+      ],
+      "decode_tok_s_list": [
+        297.26810610489605
+      ],
+      "prompt_tokens_total": 423,
+      "completion_tokens_total": 31,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": "What should be returned when %b==0:i64, and should non-exact quotients truncate toward zero or floor?"
+    },
+    {
+      "task_id": "dev_clarify_empty_max",
+      "category": "clarify",
+      "expected_status": "needs_clarification",
+      "actual_status": "needs_clarification",
+      "matched_expectation": true,
+      "passed_first_attempt": false,
+      "attempts": 1,
+      "elapsed_ms": 94.55392099334858,
+      "compile_errors": 0,
+      "scope_errors": 0,
+      "oracle_mismatches": 0,
+      "runtime_errors": 0,
+      "ttft_ms_list": [
+        28.153
+      ],
+      "decode_tok_s_list": [
+        472.3511686619432
+      ],
+      "prompt_tokens_total": 468,
+      "completion_tokens_total": 30,
+      "cached_tokens_total": 103,
+      "error_detail": null,
+      "clarification": "What should be returned when %n == 0 (e.g., 0:i64 or INT64_MAX)?"
+    }
+  ]
+}

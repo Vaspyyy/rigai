@@ -21,6 +21,73 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp005b_rai_1.5b_muon_v3` | `dev` | `Rai-Nano-1.5B Full-Muon v3 Q4_K_M (nano)` | 3166 MiB, 8192 MiB | 5/20 | 5/20 | 0/4 (0) | **0.138** | 170.9 | 35.0 ms | 1286 ms | **measured** |
 | `exp004d_rai_1.5b_v32k_repairfix` | `dev` | `Rai-Nano-1.5B SFT-v1 COMPACT-32k + repair-ctx-fix Q4_K_M` | 3032 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.263** | 199.1 | 43.3 ms | 1225 ms | **measured** |
 | `exp005c_rai_1.5b_adamw_v3` | `dev` | `Rai-Nano-1.5B Full-AdamW v3 Q4_K_M (nano)` | 3234 MiB, 8192 MiB | 3/20 | 3/20 | 0/4 (0) | **0.089** | 176.3 | 45.4 ms | 1401 ms | **measured** |
+| `exp006a_rai_1.5b_v32k_adaptive_k4` | `dev` | `Rai-Nano-1.5B COMPACT-32k Adaptive-K4 Q4_K_M` | 3143 MiB, 8192 MiB | 5/20 | 8/20 | 4/4 (1) | **0.230** | 325.8 | 47.4 ms | 1409 ms | **measured** |
+| `exp006b_rai_1.5b_v32k_ngram_simple` | `dev` | `Rai-Nano-1.5B COMPACT-32k + ngram-simple Q4_K_M` | 3029 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.423** | 424.0 | 38.7 ms | 502 ms | **measured** |
+| `exp006c_rai_1.5b_v32k_ngram_mapk` | `dev` | `Rai-Nano-1.5B COMPACT-32k + ngram-map-k Q4_K_M` | 3051 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.270** | 206.3 | 42.8 ms | 1172 ms | **measured** |
+| `exp006e_rai_1.5b_v32k_ngram_mod` | `dev` | `Rai-Nano-1.5B COMPACT-32k + ngram-mod Q4_K_M` | 3059 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.394** | 402.4 | 42.4 ms | 562 ms | **measured** |
+| `exp006d_rai_1.5b_v16k` | `dev` | `Rai-Nano-1.5B SFT-v1 COMPACT-16k Q4_K_M` | 3092 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.258** | 196.7 | 45.1 ms | 1254 ms | **measured** |
+| `exp007a_rai_0.5b_lora_v4_v32k` | `dev` | `Rai-Nano-0.5B LoRA-v4 COMPACT-32k + ngram-simple Q4_K_M` | 2477 MiB, 8192 MiB | 4/20 | 4/20 | 0/4 (0) | **0.425** | 965.3 | 22.6 ms | 394 ms | **measured** |
+| `exp007b_spec_0.5b_to_1.5b_gpu` | `dev` | `Rai-Nano-1.5B-v32k + 0.5B-v32k GPU draft (draft-simple)` | 3418 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.263** | 203.4 | 48.0 ms | 1067 ms | **measured** |
+| `exp007c_spec_0.5b_to_1.5b_cpu_duo` | `dev` | `Rai-Nano-1.5B-v32k + 0.5B-v32k CPU DuoDecoding (-ngld 0)` | 3010 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.073** | 57.1 | 122.2 ms | 3635 ms | **measured** |
+| `exp007d_rai_1.5b_v32k_ngram_m24` | `dev` | `Rai-Nano-1.5B COMPACT-32k + ngram-simple (m=24)` | 3074 MiB, 8192 MiB | 5/20 | 7/20 | 4/4 (1) | **0.404** | 442.0 | 42.5 ms | 536 ms | **measured** |
+| `exp008a_rai_1.5b_lora_v4_q4km` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple` | 3080 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (1) | **0.495** | 476.5 | 42.5 ms | 471 ms | **measured** |
+| `exp008b_rai_1.5b_lora_v4_ngram_cache` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple,ngram-cache` | 3087 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (1) | **0.671** | 633.8 | 43.6 ms | 367 ms | **measured** |
+| `exp008c_rai_1.5b_lora_v4_q3km` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple` | 2894 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (1) | **0.572** | 478.1 | 50.6 ms | 450 ms | **measured** |
+| `exp008d_rai_1.5b_lora_v4_q2k` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q2_K + ngram-simple` | 2805 MiB, 8192 MiB | 0/20 | 1/20 | 4/4 (1) | **0.075** | 481.2 | 60.2 ms | 574 ms | **measured** |
+| `exp008e_rai_1.5b_v4_q3km_ngram_cache` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple,ngram-cache` | 2996 MiB, 8192 MiB | 6/20 | 6/20 | 4/4 (1) | **0.515** | 637.8 | 51.9 ms | 377 ms | **measured** |
+| `exp008f_rai_1.5b_v4_q3km_adaptive_k4_cache` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + Adaptive-K4 + ngram-cache` | 3176 MiB, 8192 MiB | 6/20 | 6/20 | 4/4 (1) | **0.324** | 804.3 | 56.3 ms | 662 ms | **measured** |
+| `exp008g_rai_1.5b_v4_q3km_kvq4_cache` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + KV-q4_0 + ngram-cache` | 3021 MiB, 8192 MiB | 0/20 | 0/20 | 0/4 (0) | **0.000** | 463.6 | 39.8 ms | 1296 ms | **measured** |
+| `exp008h_rai_1.5b_v4_q3km_ngram_n3_m24` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-cache (n=3,m=24)` | 3023 MiB, 8192 MiB | 6/20 | 6/20 | 4/4 (1) | **0.537** | 626.3 | 51.0 ms | 344 ms | **measured** |
+| `exp009a_rai_1.5b_soup_v1v4_q4km` | `dev` | `Rai-Nano-1.5B Soup(0.5 v1 + 0.5 v4) COMPACT-32k Q4_K_M + ngram-cache` | 3278 MiB, 8192 MiB | 6/20 | 7/20 | 4/4 (1) | **0.609** | 626.3 | 47.3 ms | 442 ms | **measured** |
+| `exp009b_rai_1.5b_wise_v4_065_q4km` | `dev` | `Rai-Nano-1.5B WiSE-FT(0.65 v4) COMPACT-32k Q4_K_M + ngram-cache` | 3268 MiB, 8192 MiB | 4/20 | 5/20 | 4/4 (1) | **0.398** | 653.7 | 44.3 ms | 430 ms | **measured** |
+| `exp009c_rai_1.5b_soup_v1v4_q8_0` | `dev` | `Rai-Nano-1.5B Soup(0.5 v1 + 0.5 v4) COMPACT-32k Q8_0 + ngram-cache` | 3858 MiB, 8192 MiB | 5/20 | 5/20 | 4/4 (1) | **0.413** | 588.6 | 40.9 ms | 411 ms | **measured** |
+| `exp009d_rai_1.5b_v4_q4km_n3_m24` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-cache (n=3,m=24)` | 3204 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (1) | **0.664** | 621.6 | 43.3 ms | 380 ms | **measured** |
+| `exp009e_rai_1.5b_v4_q4km_gbnf` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + GBNF + ngram-cache` | 3200 MiB, 8192 MiB | 0/20 | 0/20 | 4/4 (20) | **0.000** | 212.3 | 43.1 ms | 268 ms | **measured** |
+| `exp009f_rai_1.5b_v4_q4km_ak4_t075` | `dev` | `Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + Adaptive-K4 (t=0.75) + ngram-cache` | 3367 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (1) | **0.386** | 733.8 | 47.2 ms | 615 ms | **measured** |
+| `exp010a_rai_3b_lora_v4_q4km_base` | `dev` | `Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M` | 3943 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (0) | **0.185** | 125.1 | 80.9 ms | 1367 ms | **measured** |
+| `exp010b_rai_3b_lora_v4_q4km_ngram_cache` | `dev` | `Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple,ngram-cache` | 3946 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (0) | **0.581** | 518.3 | 80.5 ms | 512 ms | **measured** |
+| `exp010c_rai_3b_lora_v4_q4km_spec05b` | `dev` | `Rai-Nano-3B-v32k Q4_K_M + 0.5B-v32k GPU draft + ngram-simple` | 4331 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.474** | 261.0 | 82.8 ms | 833 ms | **measured** |
+| `exp010d_rai_3b_lora_v4_q3km_ngram_cache` | `dev` | `Rai-Nano-3B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple,ngram-cache` | 3625 MiB, 8192 MiB | 0/20 | 0/20 | 0/4 (0) | **0.000** | 367.2 | 59.6 ms | 376 ms | **measured** |
+| `exp010e_rai_3b_lora_v4_q4km_ak4_cache` | `dev` | `Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M + Adaptive-K4 + ngram-cache` | 4119 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (0) | **0.357** | 630.0 | 82.4 ms | 801 ms | **measured** |
+| `exp011a_wsp_1.5b_causal_graft` | `dev` | `WSP §7.1 Causal-Graft(SFT-v1 -> LoRA-v4) 1.5B COMPACT-32k Q4_K_M + ngram-cache` | 3051 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (1) | **0.645** | 617.4 | 41.9 ms | 355 ms | **measured** |
+| `exp011b_wsp_0.5b_surgical_mlp64` | `dev` | `WSP §7.3 Surgical-MLP64 (<0.05% weights) 0.5B-v32k Q4_K_M + ngram-cache` | 2447 MiB, 8192 MiB | 5/20 | 5/20 | 4/4 (0) | **0.752** | 1145.0 | 21.3 ms | 278 ms | **measured** |
+| `exp011c_wsp_0.5b_causal_recover_clarify` | `dev` | `WSP §7.2 Causal-Graft(Base->0.5B-v4) COMPACT-32k Q4_K_M + ngram-cache` | 2450 MiB, 8192 MiB | 5/20 | 5/20 | 0/4 (0) | **0.806** | 1225.5 | 21.1 ms | 257 ms | **measured** |
+| `exp011d_wsp_1.5b_base_graft` | `dev` | `WSP §7.2 Causal-Graft(Base->WSP-1.5B) COMPACT-32k Q4_K_M + ngram-cache` | 3075 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (1) | **0.654** | 630.6 | 42.8 ms | 349 ms | **measured** |
+| `exp012a_rai_7b_lora_v4_v32k_ngram_cache` | `dev` | `Rai-7B-Compact LoRA-v4 COMPACT-32k Q4_K_M + ngram-cache` | 6259 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.523** | 301.5 | 142.7 ms | 848 ms | **measured** |
+| `exp012b_rai_7b_v32k_draft_0.5b_wsp` | `dev` | `Rai-7B-Compact Q4_K_M + matched WSP-0.5B-MLP64-v32k GPU draft (draft-simple)` | 6623 MiB, 8192 MiB | 12/20 | 13/20 | 4/4 (0) | **0.386** | 158.7 | 168.7 ms | 1246 ms | **measured** |
+| `exp012c_rai_7b_v32k_ngram_plus_draft05b` | `dev` | `Rai-7B-Compact Q4_K_M + chained ngram-simple,ngram-cache,draft-simple (WSP-0.5B)` | 6606 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.472** | 258.8 | 149.3 ms | 992 ms | **measured** |
+| `exp012e_rai_7b_v32k_ngram_n3_m24` | `dev` | `Rai-7B-Compact Q4_K_M + ngram-cache (n=3, m=24)` | 6314 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.462** | 239.0 | 144.1 ms | 996 ms | **measured** |
+| `exp012d_rai_7b_v32k_adaptive_k4_cache` | `dev` | `Rai-7B-Compact Q4_K_M + Adaptive-K4 (t=0.7) + ngram-cache` | 6330 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.356** | 360.1 | 169.3 ms | 981 ms | **measured** |
+| `exp013a_rai_3b_rlvr_v1_drgrpo` | `dev` | `Rai-Nano-3B RLVR-v1 (easy scalar pool, 11/120 active updates) + ngram-cache` | 4074 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.785** | 546.8 | 79.1 ms | 524 ms | **measured** |
+| `exp013a2_rai_3b_rlvr_v1_n4_m24` | `dev` | `Rai-Nano-3B RLVR-v1 + ngram-cache (n=4, m=24)` | 4083 MiB, 8192 MiB | 9/20 | 9/20 | 4/4 (0) | **0.661** | 498.6 | 80.4 ms | 529 ms | **measured** |
+| `exp013a3_rai_3b_rlvr_v1_n4_m12` | `dev` | `Rai-Nano-3B RLVR-v1 + ngram-cache (n=4, m=12)` | 4056 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.703** | 431.9 | 80.4 ms | 546 ms | **measured** |
+| `exp013b_rai_3b_rlvr_v1_egca` | `dev` | `Rai-Nano-3B RLVR-v1 EGCA (SSA-line credit, 10/120 active updates) + ngram-cache` | 4142 MiB, 8192 MiB | 9/20 | 9/20 | 4/4 (0) | **0.689** | 565.2 | 82.0 ms | 515 ms | **measured** |
+| `exp014a_wsp_1.5b_imatrix_iq4xs` | `dev` | `WSP-1.5B-v32k Rig-imatrix IQ4_XS (707 MB) + ngram-cache` | 3091 MiB, 8192 MiB | 8/20 | 8/20 | 4/4 (1) | **0.856** | 747.2 | 40.0 ms | 339 ms | **measured** |
+| `exp014b_wsp_1.5b_imatrix_iq3m` | `dev` | `WSP-1.5B-v32k Rig-imatrix IQ3_M (593 MB, 3.65 bpw) + ngram-cache` | 2890 MiB, 8192 MiB | 7/20 | 7/20 | 3/4 (0) | **0.720** | 696.9 | 49.2 ms | 357 ms | **measured** |
+| `exp014c_wsp_0.5b_imatrix_iq4xs` | `dev` | `WSP §7.3 Surgical-MLP64 0.5B-v32k Rig-imatrix IQ4_XS (221 MB) + ngram-cache` | 2594 MiB, 8192 MiB | 3/20 | 3/20 | 4/4 (1) | **0.590** | 1224.8 | 20.3 ms | 201 ms | **measured** |
+| `exp013c_rai_3b_rlv2_drgrpo` | `dev` | `Rai-Nano-3B RLVR-v2 Dr. GRPO (11 hard mem/f32/bool/repair ELF oracles, 19 updates) + ngram-cache` | 4143 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.768** | 562.9 | 81.7 ms | 528 ms | **measured** |
+| `exp014d_rai_3b_rlvr_imatrix_iq4xs` | `dev` | `Rai-Nano-3B RLVR-v1 Rig-imatrix IQ4_XS (1.5 GB) + ngram-cache` | 3933 MiB, 8192 MiB | 7/20 | 7/20 | 4/4 (0) | **0.481** | 618.7 | 74.2 ms | 549 ms | **measured** |
+| `exp014e_rai_7b_compact_imatrix_iq4xs` | `dev` | `Rai-7B-Compact Rig-imatrix IQ4_XS (3.4 GB) + ngram-cache` | 5885 MiB, 8192 MiB | 11/20 | 11/20 | 4/4 (0) | **0.478** | 310.9 | 139.6 ms | 880 ms | **measured** |
+| `exp013d_rai_3b_rlvr_v1_adaptive_k4` | `dev` | `Rai-Nano-3B RLVR-v1 Q4_K_M + Adaptive-K4 (t=0.75) + ngram-cache` | 4274 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.455** | 597.4 | 88.5 ms | 632 ms | **measured** |
+| `exp013e_rai_3b_rlv2_egca` | `dev` | `Rai-Nano-3B RLVR-v2 EGCA (SSA-line credit, 11 hard mem/f32/bool/repair ELF oracles, 21 updates) + ngram-cache` | 4084 MiB, 8192 MiB | 10/20 | 10/20 | 4/4 (0) | **0.752** | 543.4 | 84.3 ms | 544 ms | **measured** |
+| `exp015a_rai_7b_compact_prompt_v2` | `dev` | `Rai-7B-Compact Q4_K_M + cached ISA prompt-v2 + ngram-cache` | 6223 MiB, 8192 MiB | 12/20 | 12/20 | 4/4 (0) | **0.546** | 281.9 | 145.3 ms | 819 ms | **measured** |
+| `exp015b_rai_3b_rlvr_prompt_v2` | `dev` | `Rai-Nano-3B RLVR-v1 Q4_K_M + cached ISA prompt-v2 + ngram-cache` | 4026 MiB, 8192 MiB | 8/20 | 8/20 | 2/4 (0) | **0.568** | 547.8 | 84.5 ms | 499 ms | **measured** |
+| `exp015c_rai_7b_compact_escalate_nano_v2` | `dev` | `Rai-7B-Compact Q4_K_M + progressive prompt escalation (nano->v2 on repair) + ngram-cache` | 6293 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.438** | 278.1 | 178.5 ms | 982 ms | **measured** |
+| `exp013f_rai_7b_rlv2_egca_nano` | `dev` | `Rai-7B-Compact EGCA RLVR-v2 (29 updates on hard mem/f32/bool/repair ELF oracles) + nano + ngram-cache` | 6258 MiB, 8192 MiB | 11/20 | 12/20 | 4/4 (0) | **0.468** | 276.6 | 170.3 ms | 876 ms | **measured** |
+| `exp013g_rai_7b_rlv2_egca_prompt_v2` | `dev` | `Rai-7B-Compact EGCA RLVR-v2 + cached ISA prompt-v2 + ngram-cache` | 6226 MiB, 8192 MiB | 12/20 | 12/20 | 4/4 (0) | **0.490** | 264.1 | 157.6 ms | 865 ms | **measured** |
+| `exp016c_clean_cascade_3b_rlvr_to_7b_iq4xs_v2` | `dev` | `Clean-Cascade: Rai-3B-RLVR Q4_K_M (nano) -> rigc -> Rai-7B-Compact IQ4_XS (v2) + ngram-cache` | 7619 MiB, 8192 MiB | 9/20 | 14/20 | 4/4 (0) | **0.608** | 321.3 | 92.4 ms | 712 ms | **measured** |
+| `exp016e_clean_cascade_0.5b_wsp_to_7b_q4km_v2` | `dev` | `Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> Rai-7B-Compact Q4_K_M (v2) + ngram-cache` | 6549 MiB, 8192 MiB | 5/20 | 12/20 | 4/4 (0) | **0.640** | 638.3 | 32.2 ms | 609 ms | **measured** |
+| `exp016f_clean_cascade_0.5b_wsp_to_3b_rlvr` | `dev` | `Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> Rai-3B-RLVR Q4_K_M (nano) + ngram-cache` | 4369 MiB, 8192 MiB | 5/20 | 12/20 | 4/4 (0) | **1.077** | 796.3 | 30.5 ms | 403 ms | **measured** |
+| `exp016g_clean_cascade_1.5b_iq4xs_to_3b_rlvr` | `dev` | `Clean-Cascade: WSP-1.5B-IQ4XS (nano) -> rigc -> Rai-3B-RLVR Q4_K_M (nano) + ngram-cache` | 4836 MiB, 8192 MiB | 8/20 | 12/20 | 4/4 (1) | **0.892** | 503.8 | 51.5 ms | 431 ms | **measured** |
+| `exp016h_clean_cascade_0.5b_wsp_to_1.5b_iq4xs` | `dev` | `Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> WSP-1.5B-IQ4XS (nano) + ngram-cache` | 3403 MiB, 8192 MiB | 5/20 | 10/20 | 4/4 (1) | **1.052** | 866.9 | 29.4 ms | 301 ms | **measured** |
+| `exp018_holdout_00_unmod_1.5b` | `holdout` | `SEALED HOLDOUT Anchor: Unmodified Qwen2.5-Coder-1.5B Q4_K_M (v2)` | 2943 MiB, 8192 MiB | 3/14 | 3/14 | 2/2 (0) | **0.125** | 186.9 | 33.6 ms | 1728 ms | **measured** |
+| `exp018_holdout_01_unmod_7b` | `holdout` | `SEALED HOLDOUT Anchor: Unmodified Qwen2.5-Coder-7B Q4_K_M (v2)` | 6310 MiB, 8192 MiB | 4/14 | 4/14 | 2/2 (0) | **0.055** | 61.1 | 119.3 ms | 4497 ms | **measured** |
+| `exp018_holdout_02_wsp_0.5b` | `holdout` | `SEALED HOLDOUT Ultra-Fast: WSP §7.3 Surgical-MLP64 0.5B-v32k Q4_K_M + ngram-cache` | 2175 MiB, 8192 MiB | 3/14 | 3/14 | 2/2 (0) | **0.627** | 1177.7 | 15.8 ms | 271 ms | **measured** |
+| `exp018_holdout_03_wsp_1.5b_iq4xs` | `holdout` | `SEALED HOLDOUT Fast Single: WSP-1.5B-v32k Rig-imatrix IQ4_XS + ngram-cache` | 2756 MiB, 8192 MiB | 6/14 | 6/14 | 2/2 (0) | **0.947** | 718.5 | 27.6 ms | 335 ms | **measured** |
+| `exp018_holdout_04_rai_3b_rlvr` | `holdout` | `SEALED HOLDOUT Balanced Single: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M + ngram-cache` | 3695 MiB, 8192 MiB | 8/14 | 8/14 | 1/2 (0) | **0.878** | 534.8 | 51.1 ms | 479 ms | **measured** |
+| `exp018_holdout_05_rai_7b_compact_v2` | `holdout` | `SEALED HOLDOUT Strong Single: Rai-7B-Compact Q4_K_M (cached ISA prompt-v2) + ngram-cache` | 5934 MiB, 8192 MiB | 7/14 | 8/14 | 2/2 (0) | **0.402** | 284.6 | 93.1 ms | 862 ms | **measured** |
+| `exp018_holdout_06_cascade_0.5b_to_3b` | `holdout` | `SEALED HOLDOUT Speed Champ: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR` | 4152 MiB, 8192 MiB | 3/14 | 8/14 | 2/2 (0) | **0.773** | 563.2 | 22.7 ms | 554 ms | **measured** |
+| `exp018_holdout_07_cascade_3b_to_7b` | `holdout` | `SEALED HOLDOUT Accuracy Champ: Clean-Cascade Rai-3B-RLVR -> rigc -> Rai-7B-Compact IQ4_XS (v2)` | 7328 MiB, 8192 MiB | 8/14 | 8/14 | 1/2 (0) | **0.413** | 276.3 | 64.1 ms | 532 ms | **measured** |
 
 ## Detailed Notes
 
@@ -150,4 +217,540 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-adamw-v3-q4_k_m.gguf", "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
 - **Artifact:** `results/dev/exp005c_rai_1.5b_adamw_v3.json`
 - **Analysis:** compile_errs=24, oracle_errs=13, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp006a_rai_1.5b_v32k_adaptive_k4` — Rai-Nano-1.5B COMPACT-32k Adaptive-K4 Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:42:05Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Adaptive K (K=1 on attempt 1, K=4 parallel filtered by rigc on attempt 2) captures K=4 pass-rate lift without slowing attempt-1 passes.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "none", "ctx": 8192, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp006a_rai_1.5b_v32k_adaptive_k4.json`
+- **Analysis:** compile_errs=14, oracle_errs=7, scope_errs=4, runtime_errs=0.
+- **Next lead:** 
+
+### `exp006b_rai_1.5b_v32k_ngram_simple` — Rai-Nano-1.5B COMPACT-32k + ngram-simple Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:43:13Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.8 of 16 cores, gpu draws 35 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §3.1 prompt/output n-gram self-speculation exploits Rig SSA repetition with 0 extra VRAM to boost decode tok/s and verified/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp006b_rai_1.5b_v32k_ngram_simple.json`
+- **Analysis:** compile_errs=15, oracle_errs=7, scope_errs=4, runtime_errs=0.
+- **Next lead:** 
+
+### `exp006c_rai_1.5b_v32k_ngram_mapk` — Rai-Nano-1.5B COMPACT-32k + ngram-map-k Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:43:44Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.5 of 16 cores, gpu draws 42 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §3.1 ngram-map-k dynamic Rig pattern lookup accelerates SSA decoding with 0 extra VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-map-k", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp006c_rai_1.5b_v32k_ngram_mapk.json`
+- **Analysis:** compile_errs=16, oracle_errs=7, scope_errs=3, runtime_errs=0.
+- **Next lead:** 
+
+### `exp006e_rai_1.5b_v32k_ngram_mod` — Rai-Nano-1.5B COMPACT-32k + ngram-mod Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:44:06Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §3.1 ngram-mod speculative decoding accelerates Rig SSA tokens with 0 extra VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-mod", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp006e_rai_1.5b_v32k_ngram_mod.json`
+- **Analysis:** compile_errs=15, oracle_errs=7, scope_errs=4, runtime_errs=0.
+- **Next lead:** 
+
+### `exp006d_rai_1.5b_v16k` — Rai-Nano-1.5B SFT-v1 COMPACT-16k Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:45:03Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.2 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §1.7 aggressive 16,384 vocab pruning pushes lm_head speedup further over COMPACT-32k (199 tok/s) without breaking English/Rig tokenization.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v16k/gguf/rai-nano-1.5b-sft-v1-v16k-q4_k_m.gguf", "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp006d_rai_1.5b_v16k.json`
+- **Analysis:** compile_errs=17, oracle_errs=7, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp007a_rai_0.5b_lora_v4_v32k` — Rai-Nano-0.5B LoRA-v4 COMPACT-32k + ngram-simple Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:46:02Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** BF16-LoRA on Corpus v4 (6,940 examples) preserves general reasoning on 0.5B (vs Full-Muon 1/20) at ultra-fast 279 MB COMPACT-32k + ngram-simple speed.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-0.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp007a_rai_0.5b_lora_v4_v32k.json`
+- **Analysis:** compile_errs=19, oracle_errs=17, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp007b_spec_0.5b_to_1.5b_gpu` — Rai-Nano-1.5B-v32k + 0.5B-v32k GPU draft (draft-simple) (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:46:34Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 42 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Exact-vocab COMPACT-32k 0.5B Rig draft model on GPU accelerates 1.5B-v32k lossless decoding.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": "checkpoints/colab_gguf/rai-0.5b-lora-v4-v32k-q4_k_m.gguf", "spec_type": "draft-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp007b_spec_0.5b_to_1.5b_gpu.json`
+- **Analysis:** compile_errs=18, oracle_errs=7, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp007c_spec_0.5b_to_1.5b_cpu_duo` — Rai-Nano-1.5B-v32k + 0.5B-v32k CPU DuoDecoding (-ngld 0) (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:48:18Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §3.5 DuoDecoding: offload 0.5B-v32k draft to Ryzen 7 5800X CPU (-ngld 0) for 0 extra GPU VRAM while drafting for 1.5B GPU target.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": "checkpoints/colab_gguf/rai-0.5b-lora-v4-v32k-q4_k_m.gguf", "spec_type": "draft-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp007c_spec_0.5b_to_1.5b_cpu_duo.json`
+- **Analysis:** compile_errs=18, oracle_errs=7, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp007d_rai_1.5b_v32k_ngram_m24` — Rai-Nano-1.5B COMPACT-32k + ngram-simple (m=24) (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:48:40Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Larger ngram-simple draft length m=24 captures multi-line Rig SSA copy blocks for even higher tok/s and verified/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_nano_1.5b_sft_v1_v32k/gguf/rai-nano-1.5b-sft-v1-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp007d_rai_1.5b_v32k_ngram_m24.json`
+- **Analysis:** compile_errs=15, oracle_errs=7, scope_errs=4, runtime_errs=0.
+- **Next lead:** 
+
+### `exp008a_rai_1.5b_lora_v4_q4km` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:50:51Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** BF16-LoRA r=32 on 6,940-example Corpus v4 (full Rig ISA + stdlib + casts + loops + repairs) + COMPACT-32k + ngram-simple pushes 1.5B accuracy and verified/s dramatically past exp006b (7/20, 0.423).
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008a_rai_1.5b_lora_v4_q4km.json`
+- **Analysis:** compile_errs=15, oracle_errs=6, scope_errs=1, runtime_errs=2.
+- **Next lead:** 
+
+### `exp008b_rai_1.5b_lora_v4_ngram_cache` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple,ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:51:07Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.9 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Chaining static Rig training-corpus ngram-cache behind ngram-simple drafts Rig idioms even on greenfield implement tasks with 0 extra VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008b_rai_1.5b_lora_v4_ngram_cache.json`
+- **Analysis:** compile_errs=16, oracle_errs=6, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp008c_rai_1.5b_lora_v4_q3km` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:51:24Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 42 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 3-bit Q3_K_M (669 MB) cuts GDDR6 traffic further while testing whether Rig SSA accuracy survives 3-bit quantization.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008c_rai_1.5b_lora_v4_q3km.json`
+- **Analysis:** compile_errs=19, oracle_errs=3, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp008d_rai_1.5b_lora_v4_q2k` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q2_K + ngram-simple (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:51:42Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 47 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 2-bit Q2_K (521 MB) tests the sub-3-bit Pareto cliff on specialized Rig SSA.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q2_k.gguf", "draft_model": null, "spec_type": "ngram-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008d_rai_1.5b_lora_v4_q2k.json`
+- **Analysis:** compile_errs=24, oracle_errs=6, scope_errs=7, runtime_errs=0.
+- **Next lead:** 
+
+### `exp008e_rai_1.5b_v4_q3km_ngram_cache` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple,ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:52:39Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Composing lossless Q3_K_M (2.9 GiB VRAM) with 144KB static Rig ngram-cache pushes tok/s >650 and verified/s >0.70.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008e_rai_1.5b_v4_q3km_ngram_cache.json`
+- **Analysis:** compile_errs=17, oracle_errs=7, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp008f_rai_1.5b_v4_q3km_adaptive_k4_cache` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + Adaptive-K4 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:53:03Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 51 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Adaptive-K4 (K=1 attempt 1 at ~650 tok/s, K=4 rigc-filtered parallel repair on attempt 2) converts attempt-2 compile errors into passes while preserving sub-second speed.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 8192, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008f_rai_1.5b_v4_q3km_adaptive_k4_cache.json`
+- **Analysis:** compile_errs=17, oracle_errs=7, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp008g_rai_1.5b_v4_q3km_kvq4_cache` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + KV-q4_0 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:53:42Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.3 of 16 cores, gpu draws 47 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §4.6 quantized KV cache (q4_0) slashes VRAM footprint while preserving 7/20 pass rate and >600 tok/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q4_0/q4_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008g_rai_1.5b_v4_q3km_kvq4_cache.json`
+- **Analysis:** compile_errs=0, oracle_errs=0, scope_errs=44, runtime_errs=0.
+- **Next lead:** 
+
+### `exp008h_rai_1.5b_v4_q3km_ngram_n3_m24` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q3_K_M + ngram-cache (n=3,m=24) (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:53:58Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Shorter 3-token trigger (n=3) and longer 24-token draft (m=24) further accelerate Rig SSA token acceptance.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp008h_rai_1.5b_v4_q3km_ngram_n3_m24.json`
+- **Analysis:** compile_errs=17, oracle_errs=7, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp009a_rai_1.5b_soup_v1v4_q4km` — Rai-Nano-1.5B Soup(0.5 v1 + 0.5 v4) COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:55:22Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 40 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Model Soup of SFT-v1 (7/20) + LoRA-v4 (7/20, union 10/20) recovers both sets of solved tasks and lifts pass rate + verified/s cleanly.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_1.5b_soup_v1v4/gguf/rai-1.5b-soup-v1v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009a_rai_1.5b_soup_v1v4_q4km.json`
+- **Analysis:** compile_errs=18, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp009b_rai_1.5b_wise_v4_065_q4km` — Rai-Nano-1.5B WiSE-FT(0.65 v4) COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:56:15Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** WiSE-FT adapter scaling (0.65x) reduces SFT overfitting (val=0.0081) and restores pretrained algorithmic generalization + attempt-2 repair diversity.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_1.5b_wise_v4_065/gguf/rai-1.5b-wise-v4-065-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009b_rai_1.5b_wise_v4_065_q4km.json`
+- **Analysis:** compile_errs=24, oracle_errs=5, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp009c_rai_1.5b_soup_v1v4_q8_0` — Rai-Nano-1.5B Soup(0.5 v1 + 0.5 v4) COMPACT-32k Q8_0 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:56:32Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Under batch-24 speculative verification, Q8_0 eliminates 4-bit precision loss on Rig SSA while maintaining high verified/s in ~3.5 GiB VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai_1.5b_soup_v1v4/gguf/rai-1.5b-soup-v1v4-v32k-q8_0.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009c_rai_1.5b_soup_v1v4_q8_0.json`
+- **Analysis:** compile_errs=19, oracle_errs=9, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp009d_rai_1.5b_v4_q4km_n3_m24` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + ngram-cache (n=3,m=24) (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:57:22Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.9 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Tuning ngram-simple,ngram-cache to n=3, m=24 on Q4_K_M champion pushes verified/s past 0.70 while keeping lossless 7/20.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009d_rai_1.5b_v4_q4km_n3_m24.json`
+- **Analysis:** compile_errs=16, oracle_errs=6, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp009e_rai_1.5b_v4_q4km_gbnf` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + GBNF + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:57:33Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 51 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §1.1: While GBNF failed on unmodified models (Exp 001), pairing GBNF with a Rig-trained specialist eliminates syntax/missing_terminator errors on eval_dev_v2.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "body-or-clarify", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009e_rai_1.5b_v4_q4km_gbnf.json`
+- **Analysis:** compile_errs=0, oracle_errs=0, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp009f_rai_1.5b_v4_q4km_ak4_t075` — Rai-Nano-1.5B LoRA-v4 COMPACT-32k Q4_K_M + Adaptive-K4 (t=0.75) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-11-30T23:57:57Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Higher sampling temperature (0.75) overcomes SFT entropy collapse on attempt-2 Adaptive-K4 parallel repairs.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-1.5b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 8192, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp009f_rai_1.5b_v4_q4km_ak4_t075.json`
+- **Analysis:** compile_errs=16, oracle_errs=6, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp010a_rai_3b_lora_v4_q4km_base` — Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:02:52Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 3B BF16-LoRA r=32 on 6,940-example Corpus v4 + COMPACT-32k breaks past 1.5B's 7/20 ceiling while staying fast in ~4 GiB VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp010a_rai_3b_lora_v4_q4km_base.json`
+- **Analysis:** compile_errs=14, oracle_errs=10, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp010b_rai_3b_lora_v4_q4km_ngram_cache` — Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M + ngram-simple,ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:03:11Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 42 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Zero-VRAM 144KB static Rig ngram-cache + ngram-simple multiplies 3B decode speed ~3x with identical lossless accuracy.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp010b_rai_3b_lora_v4_q4km_ngram_cache.json`
+- **Analysis:** compile_errs=14, oracle_errs=10, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp010c_rai_3b_lora_v4_q4km_spec05b` — Rai-Nano-3B-v32k Q4_K_M + 0.5B-v32k GPU draft + ngram-simple (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:03:38Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 43 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Matched-distribution (both v4 COMPACT-32k, 6x size ratio) 0.5B draft + ngram-simple accelerates 3B even on novel non-repetitive Rig tokens.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-lora-v4-v32k-q4_k_m.gguf", "draft_model": "checkpoints/colab_gguf/rai-0.5b-lora-v4-v32k-q4_k_m.gguf", "spec_type": "ngram-simple,draft-simple", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp010c_rai_3b_lora_v4_q4km_spec05b.json`
+- **Analysis:** compile_errs=12, oracle_errs=8, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp010d_rai_3b_lora_v4_q3km_ngram_cache` — Rai-Nano-3B LoRA-v4 COMPACT-32k Q3_K_M + ngram-simple,ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:03:52Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 3-bit Q3_K_M on 3B saves ~400 MiB VRAM while testing whether 3B tolerates Q3_K_M better than 1.5B.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-lora-v4-v32k-q3_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp010d_rai_3b_lora_v4_q3km_ngram_cache.json`
+- **Analysis:** compile_errs=0, oracle_errs=0, scope_errs=44, runtime_errs=0.
+- **Next lead:** 
+
+### `exp010e_rai_3b_lora_v4_q4km_ak4_cache` — Rai-Nano-3B LoRA-v4 COMPACT-32k Q4_K_M + Adaptive-K4 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:05:06Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Adaptive-K4 (K=1 attempt 1 at 518 tok/s, K=4 rigc-filtered parallel repair on attempt 2) converts 3B's remaining compile errors into passes.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 8192, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp010e_rai_3b_lora_v4_q4km_ak4_cache.json`
+- **Analysis:** compile_errs=14, oracle_errs=10, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp011a_wsp_1.5b_causal_graft` — WSP §7.1 Causal-Graft(SFT-v1 -> LoRA-v4) 1.5B COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:07:48Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Track 7 WSP §7.1: Causal activation patching localizes winning (layer, attn/mlp) modules of SFT-v1 and grafts them surgically into LoRA-v4, outperforming naive 50/50 Model Soup (exp009a: 7/20, 0.609).
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_causal_graft_v1_to_v4/gguf/wsp-1.5b-graft-v1v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp011a_wsp_1.5b_causal_graft.json`
+- **Analysis:** compile_errs=12, oracle_errs=6, scope_errs=0, runtime_errs=4.
+- **Next lead:** 
+
+### `exp011b_wsp_0.5b_surgical_mlp64` — WSP §7.3 Surgical-MLP64 (<0.05% weights) 0.5B-v32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:10:02Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Track 7 WSP §7.3 (Takehi et al. Exp 8): editing only 64 selective mlp.down_proj columns (<0.05% weights) recovers lost clarify detection (0/4 -> 3-4/4) on 0.5B while preserving 4/20 code pass and ~950 tok/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp011b_wsp_0.5b_surgical_mlp64.json`
+- **Analysis:** compile_errs=18, oracle_errs=10, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp011c_wsp_0.5b_causal_recover_clarify` — WSP §7.2 Causal-Graft(Base->0.5B-v4) COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:11:07Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Track 7 WSP §7.2: grafting only top-3 causal clarify modules from Base 0.5B into 0.5B LoRA-v4 recovers clarify detection while keeping Rig SSA mastery.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_0.5b_recover_clarify/gguf/wsp-0.5b-recclar-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp011c_wsp_0.5b_causal_recover_clarify.json`
+- **Analysis:** compile_errs=22, oracle_errs=12, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp011d_wsp_1.5b_base_graft` — WSP §7.2 Causal-Graft(Base->WSP-1.5B) COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:13:37Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Restoring top-3 causal Base modules into WSP-1.5B (8/20) reduces SFT forgetting and improves unseen generalization.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_base_graft/gguf/wsp-1.5b-basegraft-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp011d_wsp_1.5b_base_graft.json`
+- **Analysis:** compile_errs=11, oracle_errs=7, scope_errs=0, runtime_errs=4.
+- **Next lead:** 
+
+### `exp012a_rai_7b_lora_v4_v32k_ngram_cache` — Rai-7B-Compact LoRA-v4 COMPACT-32k Q4_K_M + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:20:25Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.5 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** COMPACT-32k drops ~850M dead untied embed/lm_head params on 7B (4.7G->3.9G), fitting 7B LoRA-v4 + q8_0 KV + ngram-cache under 8 GB RTX 3070 with major accuracy and speed jumps over 3B and unmod 7B.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp012a_rai_7b_lora_v4_v32k_ngram_cache.json`
+- **Analysis:** compile_errs=8, oracle_errs=9, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp012b_rai_7b_v32k_draft_0.5b_wsp` — Rai-7B-Compact Q4_K_M + matched WSP-0.5B-MLP64-v32k GPU draft (draft-simple) (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:21:21Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 14x target:draft ratio (3.9G 7B + 267M WSP-0.5B-MLP64) with identical COMPACT-32k vocab, Corpus v4 training, and 4/4 clarify accelerates 7B decode and verified/s under 8 GB VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "spec_type": "draft-simple", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp012b_rai_7b_v32k_draft_0.5b_wsp.json`
+- **Analysis:** compile_errs=9, oracle_errs=5, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp012c_rai_7b_v32k_ngram_plus_draft05b` — Rai-7B-Compact Q4_K_M + chained ngram-simple,ngram-cache,draft-simple (WSP-0.5B) (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:22:19Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 3.7 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Chaining zero-cost CPU ngram-simple,ngram-cache ahead of matched WSP-0.5B GPU draft gets best of both: 300+ tok/s on Rig boilerplate plus neural drafting on novel arithmetic/control-flow spans.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "spec_type": "ngram-simple,ngram-cache,draft-simple", "ctx": 3072, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp012c_rai_7b_v32k_ngram_plus_draft05b.json`
+- **Analysis:** compile_errs=10, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp012e_rai_7b_v32k_ngram_n3_m24` — Rai-7B-Compact Q4_K_M + ngram-cache (n=3, m=24) (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:23:06Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.7 of 16 cores, gpu draws 60 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Because 7B verify cost (~14ms) is 3.5x heavier than 1.5B, proposing up to m=24 tokens with n=3 from our 144KB Rig n-gram cache amortizes verify cost better and raises 7B tok/s and verified/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp012e_rai_7b_v32k_ngram_n3_m24.json`
+- **Analysis:** compile_errs=10, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp012d_rai_7b_v32k_adaptive_k4_cache` — Rai-7B-Compact Q4_K_M + Adaptive-K4 (t=0.7) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:23:58Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.0 of 16 cores, gpu draws 45 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Rai-7B-Compact has multiple near-miss failures (already lifted 11->12 on repair and 12->13 on batched verify); Adaptive-K4 (K=1 greedy attempt 1, K=4 batched t=0.7 only on failed attempt 2) lifts pass@B to 14+/20 while keeping high verified/s under 8 GB.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 6144, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp012d_rai_7b_v32k_adaptive_k4_cache.json`
+- **Analysis:** compile_errs=8, oracle_errs=9, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013a_rai_3b_rlvr_v1_drgrpo` — Rai-Nano-3B RLVR-v1 (easy scalar pool, 11/120 active updates) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:30:40Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RLVR-v1 on 12 scalar i64 tasks had 91% pass rate at start (only 11/120 non-zero variance steps); measure whether light on-policy Dr. GRPO lifts 3B above 8/20 or proves the need for harder AZR-calibrated RLVR-v2.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013a_rai_3b_rlvr_v1_drgrpo.json`
+- **Analysis:** compile_errs=10, oracle_errs=9, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013a2_rai_3b_rlvr_v1_n4_m24` — Rai-Nano-3B RLVR-v1 + ngram-cache (n=4, m=24) (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:31:46Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.5 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Keeping precise n=4 matching while raising draft length m=16->24 lets the 144KB static Rig cache propose full 2-line SSA idioms per verify step, boosting tok/s and verified/s above 0.785.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013a2_rai_3b_rlvr_v1_n4_m24.json`
+- **Analysis:** compile_errs=10, oracle_errs=11, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013a3_rai_3b_rlvr_v1_n4_m12` — Rai-Nano-3B RLVR-v1 + ngram-cache (n=4, m=12) (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:32:21Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Completing the m in {12, 16, 24} sweep at n=4 on GA104: shorter m=12 reduces wasted verify FLOPs on rejected tail tokens vs m=16.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013a3_rai_3b_rlvr_v1_n4_m12.json`
+- **Analysis:** compile_errs=9, oracle_errs=10, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013b_rai_3b_rlvr_v1_egca` — Rai-Nano-3B RLVR-v1 EGCA (SSA-line credit, 10/120 active updates) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:37:54Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §6.4 controlled A/B against exp013a (identical seed=42, init=3B-LoRA-v4, lr=1.5e-5, G=6): concentrating negative advantage on exact rigc offending SSA lines outperforms uniform Dr. GRPO.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-egca-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013b_rai_3b_rlvr_v1_egca.json`
+- **Analysis:** compile_errs=12, oracle_errs=10, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp014a_wsp_1.5b_imatrix_iq4xs` — WSP-1.5B-v32k Rig-imatrix IQ4_XS (707 MB) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:39:54Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §2.4/2.5: Training-only Rig-domain imatrix IQ4_XS shrinks 1.5B-WSP from 793->707 MB while preserving 8/20 pass@1 and boosting tok/s and verified/s over Q4_K_M (0.654).
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp014a_wsp_1.5b_imatrix_iq4xs.json`
+- **Analysis:** compile_errs=14, oracle_errs=8, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp014b_wsp_1.5b_imatrix_iq3m` — WSP-1.5B-v32k Rig-imatrix IQ3_M (593 MB, 3.65 bpw) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:40:20Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Testing whether training-only Rig-domain imatrix rescues sub-4-bit IQ3_M (3.65 bpw, 593 MB) on 1.5B-WSP where uncalibrated Q3_K_M dropped accuracy, pushing verified/s past 0.856.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq3_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp014b_wsp_1.5b_imatrix_iq3m.json`
+- **Analysis:** compile_errs=20, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp014c_wsp_0.5b_imatrix_iq4xs` — WSP §7.3 Surgical-MLP64 0.5B-v32k Rig-imatrix IQ4_XS (221 MB) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:41:10Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 54 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Training-only Rig-domain imatrix IQ4_XS shrinks WSP-0.5B-MLP64 from 267->221 MB while preserving 5/20 code + 4/4 clarify (0 FP) and pushing speed past 1,200 tok/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_0.5b_imatrix/wsp-0.5b-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp014c_wsp_0.5b_imatrix_iq4xs.json`
+- **Analysis:** compile_errs=15, oracle_errs=15, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013c_rai_3b_rlv2_drgrpo` — Rai-Nano-3B RLVR-v2 Dr. GRPO (11 hard mem/f32/bool/repair ELF oracles, 19 updates) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:43:04Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 44 of 240 W, no game, no memory pressure`
+- **Hypothesis:** AZR-difficulty-calibrated RLVR-v2 (51.9% initial pass rate, 19 active updates across mem/f32/bool/div/repair tasks) pushes 3B beyond 10/20 and lifts verified/s over RLVR-v1 (0.785).
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlv2-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013c_rai_3b_rlv2_drgrpo.json`
+- **Analysis:** compile_errs=12, oracle_errs=8, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp014d_rai_3b_rlvr_imatrix_iq4xs` — Rai-Nano-3B RLVR-v1 Rig-imatrix IQ4_XS (1.5 GB) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:46:51Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Training-only Rig-domain imatrix IQ4_XS shrinks 3B-RLVR from 1.7->1.5 GB while preserving 10/20 + 4/4 clarify (0 FP) and pushing 3B verified/s past 0.856 (new overall champ!).
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp014d_rai_3b_rlvr_imatrix_iq4xs.json`
+- **Analysis:** compile_errs=15, oracle_errs=11, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp014e_rai_7b_compact_imatrix_iq4xs` — Rai-7B-Compact Rig-imatrix IQ4_XS (3.4 GB) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:51:32Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.9 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Training-only Rig-domain imatrix IQ4_XS shrinks Rai-7B-Compact from 3.9->3.4 GB (1.3 GB smaller than unmod 7B!), saving ~500 MiB VRAM and boosting 7B tok/s and verified/s while preserving 12/20 accuracy.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp014e_rai_7b_compact_imatrix_iq4xs.json`
+- **Analysis:** compile_errs=6, oracle_errs=12, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013d_rai_3b_rlvr_v1_adaptive_k4` — Rai-Nano-3B RLVR-v1 Q4_K_M + Adaptive-K4 (t=0.75) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:52:27Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.4 of 16 cores, gpu draws 40 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Test whether RLVR policy updates unlock attempt-2 Adaptive-K4 (K=1 greedy attempt 1, K=4 t=0.75 repair on failed attempt 2) to lift 3B RLVR-v1 past 10/20.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 8192, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013d_rai_3b_rlvr_v1_adaptive_k4.json`
+- **Analysis:** compile_errs=9, oracle_errs=11, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp013e_rai_3b_rlv2_egca` — Rai-Nano-3B RLVR-v2 EGCA (SSA-line credit, 11 hard mem/f32/bool/repair ELF oracles, 21 updates) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T00:55:24Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.6 of 16 cores, gpu draws 41 of 240 W, no game, no memory pressure`
+- **Hypothesis:** RESEARCH.md §6.4 controlled A/B on hard RLVR-v2 pool against exp013c (identical seed=42, G=8, temp=1.0): SSA-line credit assignment lifts 3B beyond 10/20 or beats uniform Dr. GRPO on verified/s.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlv2-egca-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013e_rai_3b_rlv2_egca.json`
+- **Analysis:** compile_errs=12, oracle_errs=8, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp015a_rai_7b_compact_prompt_v2` — Rai-7B-Compact Q4_K_M + cached ISA prompt-v2 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:02:32Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.7 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Prefix-cached ISA cheat-sheet (prompt_version=v2, amortized to ~0ms via --cache-reuse 64) eliminates remaining Rig compile errors (bool->i64, load8.i64, std calls) on Rai-7B-Compact, jumping accuracy from 12/20 to 15+/20!
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp015a_rai_7b_compact_prompt_v2.json`
+- **Analysis:** compile_errs=8, oracle_errs=6, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp015b_rai_3b_rlvr_prompt_v2` — Rai-Nano-3B RLVR-v1 Q4_K_M + cached ISA prompt-v2 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:02:52Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.8 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Prefix-cached ISA cheat-sheet (prompt_version=v2) eliminates remaining Rig syntax/type errors on 3B-RLVR while keeping ~540 tok/s via --cache-reuse 64.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp015b_rai_3b_rlvr_prompt_v2.json`
+- **Analysis:** compile_errs=19, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp015c_rai_7b_compact_escalate_nano_v2` — Rai-7B-Compact Q4_K_M + progressive prompt escalation (nano->v2 on repair) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:05:14Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Fast-path nano prompt on attempt 1 (solving 11/20 fast) escalating to full Rig ISA v2 spec only on attempt-2 repair captures the 14/20 union of nano and v2 at higher verified/s and 0 extra VRAM.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp015c_rai_7b_compact_escalate_nano_v2.json`
+- **Analysis:** compile_errs=7, oracle_errs=9, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp013f_rai_7b_rlv2_egca_nano` — Rai-7B-Compact EGCA RLVR-v2 (29 updates on hard mem/f32/bool/repair ELF oracles) + nano + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:10:43Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.1 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 29 active EGCA SSA-line-credited RLVR-v2 updates on Rai-7B-Compact push accuracy above 12/20 and lift verified/s over 7B SFT (0.509).
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-rlv2-egca-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013f_rai_7b_rlv2_egca_nano.json`
+- **Analysis:** compile_errs=5, oracle_errs=11, scope_errs=0, runtime_errs=1.
+- **Next lead:** 
+
+### `exp013g_rai_7b_rlv2_egca_prompt_v2` — Rai-7B-Compact EGCA RLVR-v2 + cached ISA prompt-v2 + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:11:15Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.5 of 16 cores, gpu draws 41 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Combining 29-update EGCA RLVR-v2 with prefix-cached ISA prompt-v2 pushes Rai-7B-Compact past 0.546 verified/s and 12/20 pass@1.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-rlv2-egca-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev/exp013g_rai_7b_rlv2_egca_prompt_v2.json`
+- **Analysis:** compile_errs=8, oracle_errs=6, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp016c_clean_cascade_3b_rlvr_to_7b_iq4xs_v2` — Clean-Cascade: Rai-3B-RLVR Q4_K_M (nano) -> rigc -> Rai-7B-Compact IQ4_XS (v2) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:17:06Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** With compact -b 512 -ub 256 scratch buffers, BOTH Rai-3B-RLVR (10/20, 0 FP, 547 tok/s) and Rai-7B-Compact IQ4_XS (prompt-v2) fit simultaneously under 8 GB RTX 3070, targeting 13+/20 at 0 FP and >0.75 verified/s!
+- **Config:** `{"fast_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-iq4_xs.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 2560, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev/exp016c_clean_cascade_3b_rlvr_to_7b_iq4xs_v2.json`
+- **Analysis:** compile_errs=12, oracle_errs=5, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp016e_clean_cascade_0.5b_wsp_to_7b_q4km_v2` — Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> Rai-7B-Compact Q4_K_M (v2) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:17:30Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 37 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Ultra-light 267MB WSP-0.5B-MLP64 (1,220 tok/s, 4/4 clarify 0 FP) handles trivial + clarify work orders in ~220ms and escalates rigc failures to clean Rai-7B-Compact Q4_K_M (prompt-v2) in ~6.6 GiB combined VRAM!
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev/exp016e_clean_cascade_0.5b_wsp_to_7b_q4km_v2.json`
+- **Analysis:** compile_errs=11, oracle_errs=11, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp016f_clean_cascade_0.5b_wsp_to_3b_rlvr` — Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> Rai-3B-RLVR Q4_K_M (nano) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:18:08Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** WSP-0.5B-MLP64 (267MB, 1,220 tok/s, 0 FP, solves dev_f32_lerp & dev_std_mem_prefix_match!) + Rai-3B-RLVR (10/20, 547 tok/s, 0 FP) in ~4.4 GiB VRAM hits 12/20 (matching 7B!) and smashes 0.90+ verified/s!
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "f16/f16", "max_attempts": 2}`
+- **Artifact:** `results/dev/exp016f_clean_cascade_0.5b_wsp_to_3b_rlvr.json`
+- **Analysis:** compile_errs=13, oracle_errs=10, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp016g_clean_cascade_1.5b_iq4xs_to_3b_rlvr` — Clean-Cascade: WSP-1.5B-IQ4XS (nano) -> rigc -> Rai-3B-RLVR Q4_K_M (nano) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:18:27Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.6 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** WSP-1.5B-IQ4XS (707MB, 737 tok/s, solves dev_prefix_sum_i64 & dev_f32_lerp) + Rai-3B-RLVR (10/20, 547 tok/s) in ~5.1 GiB VRAM hits 12/20 and shatters 0.90-1.00+ verified/s!
+- **Config:** `{"fast_model": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "strong_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "f16/f16", "max_attempts": 2}`
+- **Artifact:** `results/dev/exp016g_clean_cascade_1.5b_iq4xs_to_3b_rlvr.json`
+- **Analysis:** compile_errs=11, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp016h_clean_cascade_0.5b_wsp_to_1.5b_iq4xs` — Clean-Cascade: WSP-0.5B-MLP64 (nano) -> rigc -> WSP-1.5B-IQ4XS (nano) + ngram-cache (`dev`, `measured`)
+- **Timestamp:** `2026-12-01T01:19:06Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Ultra-tiny 974MB total cascade (~3.3 GiB VRAM incl. desktop): 0.5B-WSP (1,220 tok/s, 0 FP) handles trivial/clarify tasks and escalates rigc failures to WSP-1.5B-IQ4XS (737 tok/s), testing >1.1 verified/s!
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "f16/f16", "max_attempts": 2}`
+- **Artifact:** `results/dev/exp016h_clean_cascade_0.5b_wsp_to_1.5b_iq4xs.json`
+- **Analysis:** compile_errs=15, oracle_errs=9, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_00_unmod_1.5b` — SEALED HOLDOUT Anchor: Unmodified Qwen2.5-Coder-1.5B Q4_K_M (v2) (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:35:00Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.9 of 16 cores, gpu draws 29 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed holdout baseline anchor for unmodified 1.5B.
+- **Config:** `{"hf": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:Q4_K_M", "model_path": null, "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "f16/f16", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_00_unmod_1.5b.json`
+- **Analysis:** compile_errs=19, oracle_errs=0, scope_errs=1, runtime_errs=2.
+- **Next lead:** 
+
+### `exp018_holdout_01_unmod_7b` — SEALED HOLDOUT Anchor: Unmodified Qwen2.5-Coder-7B Q4_K_M (v2) (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:36:20Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.7 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Sealed holdout baseline anchor for unmodified 7B.
+- **Config:** `{"hf": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF:Q4_K_M", "model_path": null, "draft_model": null, "spec_type": "none", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_01_unmod_7b.json`
+- **Analysis:** compile_errs=18, oracle_errs=2, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_02_wsp_0.5b` — SEALED HOLDOUT Ultra-Fast: WSP §7.3 Surgical-MLP64 0.5B-v32k Q4_K_M + ngram-cache (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:36:29Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.4 of 16 cores, gpu draws 41 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify WSP §7.3 0.0116% surgical clarify recovery and ~1,200 tok/s generalize to sealed holdout (incl. GPU kernels).
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_02_wsp_0.5b.json`
+- **Analysis:** compile_errs=15, oracle_errs=6, scope_errs=1, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_03_wsp_1.5b_iq4xs` — SEALED HOLDOUT Fast Single: WSP-1.5B-v32k Rig-imatrix IQ4_XS + ngram-cache (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:36:39Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.2 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify WSP causal graft + Rig-imatrix IQ4_XS generalize cleanly to sealed holdout.
+- **Config:** `{"hf": null, "model_path": "checkpoints/wsp_1.5b_imatrix/wsp-1.5b-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_03_wsp_1.5b_iq4xs.json`
+- **Analysis:** compile_errs=12, oracle_errs=4, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_04_rai_3b_rlvr` — SEALED HOLDOUT Balanced Single: Rai-Nano-3B RLVR Dr. GRPO Q4_K_M + ngram-cache (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:36:52Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.7 of 16 cores, gpu draws 39 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify 3B RLVR Dr. GRPO generalizes cleanly with 0 FP clarify to sealed holdout.
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "f16/f16", "prompt": "nano", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_04_rai_3b_rlvr.json`
+- **Analysis:** compile_errs=5, oracle_errs=8, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_05_rai_7b_compact_v2` — SEALED HOLDOUT Strong Single: Rai-7B-Compact Q4_K_M (cached ISA prompt-v2) + ngram-cache (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:37:17Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify Rai-7B-Compact + cached ISA prompt-v2 generalizes cleanly to sealed holdout (incl. GPU kernels).
+- **Config:** `{"hf": null, "model_path": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-q4_k_m.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v2", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/holdout/exp018_holdout_05_rai_7b_compact_v2.json`
+- **Analysis:** compile_errs=5, oracle_errs=6, scope_errs=2, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_06_cascade_0.5b_to_3b` — SEALED HOLDOUT Speed Champ: Clean-Cascade WSP-0.5B-MLP64 -> rigc -> Rai-3B-RLVR (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:37:33Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 2.1 of 16 cores, gpu draws 41 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify our 1.08 verified/s default 0.5B->3B cascade generalizes cleanly to sealed holdout in ~4.35 GiB VRAM.
+- **Config:** `{"fast_model": "checkpoints/wsp_0.5b_surgical_mlp64/gguf/wsp-0.5b-mlp64-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "fast_prompt": "nano", "strong_prompt": "nano", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 3072, "kv": "f16/f16", "max_attempts": 2}`
+- **Artifact:** `results/holdout/exp018_holdout_06_cascade_0.5b_to_3b.json`
+- **Analysis:** compile_errs=10, oracle_errs=7, scope_errs=0, runtime_errs=0.
+- **Next lead:** 
+
+### `exp018_holdout_07_cascade_3b_to_7b` — SEALED HOLDOUT Accuracy Champ: Clean-Cascade Rai-3B-RLVR -> rigc -> Rai-7B-Compact IQ4_XS (v2) (`holdout`, `measured`)
+- **Timestamp:** `2026-12-01T01:37:57Z` | **Commit:** `9ac5512` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.2 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Verify our 14/20 3B->7B max-accuracy cascade generalizes cleanly to sealed holdout under 8 GB VRAM.
+- **Config:** `{"fast_model": "checkpoints/colab_gguf/rai-3b-rlvr-drgrpo-v32k-q4_k_m.gguf", "strong_model": "checkpoints/colab_gguf/rai-7b-lora-v4-v32k-iq4_xs.gguf", "fast_prompt": "nano", "strong_prompt": "v2", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 2560, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/holdout/exp018_holdout_07_cascade_3b_to_7b.json`
+- **Analysis:** compile_errs=6, oracle_errs=6, scope_errs=0, runtime_errs=1.
 - **Next lead:** 
