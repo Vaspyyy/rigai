@@ -71,10 +71,12 @@ def _spawn_server(
     draft_max: int,
     log_path: Path,
     no_think: bool = False,
+    ngl: int = 99,
+    threads: int = 0,
 ) -> tuple[subprocess.Popen[str], object]:
     cmd = [
         "llama-server",
-        "-ngl", "99",
+        "-ngl", str(ngl),
         "-m", str(Path(model_path).resolve()),
         "-c", str(ctx),
         "-b", "512",
@@ -86,6 +88,8 @@ def _spawn_server(
         "--cache-reuse", "64",
         "-fa", "on",
     ]
+    if threads > 0:
+        cmd.extend(["-t", str(threads)])
     if spec_type != "none":
         cmd.extend(["--spec-type", spec_type])
         stypes = [s.strip() for s in spec_type.split(",")]
@@ -123,6 +127,9 @@ def main() -> int:
     ap.add_argument("--draft-max", type=int, default=16)
     ap.add_argument("--fast-port", type=int, default=8081)
     ap.add_argument("--strong-port", type=int, default=8082)
+    ap.add_argument("--fast-ngl", type=int, default=99, help="GPU layers for fast tier (0 = 5800X CPU heterogeneous tier!)")
+    ap.add_argument("--strong-ngl", type=int, default=99)
+    ap.add_argument("--fast-threads", type=int, default=0, help="Optional CPU threads for fast tier (e.g. 8 on 5800X when fast-ngl=0)")
     ap.add_argument("--no-ledger", action="store_true")
     args = ap.parse_args()
 
@@ -139,7 +146,8 @@ def main() -> int:
     strong_cache = args.strong_lookup_cache or args.lookup_cache_static
     p_fast, fh_fast = _spawn_server(
         args.fast_model, args.fast_port, args.fast_ctx, args.kv_type, args.kv_type,
-        args.spec_type, fast_cache, args.draft_max, fast_log, no_think=args.fast_no_think,
+        args.spec_type, fast_cache, args.draft_max, fast_log,
+        no_think=args.fast_no_think, ngl=args.fast_ngl, threads=args.fast_threads,
     )
     p_strong = None
     fh_strong = None

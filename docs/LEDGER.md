@@ -124,6 +124,10 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp114_none_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6182 MiB, 8192 MiB | 69/144 | 111/144 | 14/16 (4) | **0.929** | 537.9 | 18.6 ms | 328 ms | **measured** |
 | `exp114_kernel_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=kernel): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6176 MiB, 8192 MiB | 71/144 | 111/144 | 15/16 (4) | **0.874** | 512.6 | 21.7 ms | 421 ms | **measured** |
 | `exp114_heavy_0.5b_v52_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=heavy): WSP-0.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6221 MiB, 8192 MiB | 75/144 | 111/144 | 16/16 (4) | **0.839** | 482.8 | 24.1 ms | 521 ms | **measured** |
+| `exp115_heavy_1.5b_v5_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=heavy): Rai2-1.5B-v5 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6712 MiB, 8192 MiB | 92/144 | 116/144 | 16/16 (1) | **0.778** | 319.2 | 41.2 ms | 518 ms | **measured** |
+| `exp115_none_1.5b_v5_7b_v52` | `dev_v3` | `Phase2 Cascade (pre=none): Rai2-1.5B-v5 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6791 MiB, 8192 MiB | 85/144 | 116/144 | 16/16 (1) | **0.813** | 350.1 | 32.6 ms | 431 ms | **measured** |
+| `exp116_none_0.5b_v52_14b_v5` | `dev_v3` | `Phase2 Ultra-Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-14B-v5 IQ3_XS` | 7719 MiB, 8192 MiB | 0/144 | 114/144 | 0/16 (1) | **0.201** | 218.1 | 45.3 ms | 3286 ms | **measured** |
+| `exp116c_hetero_cpu0.5b_gpu14b` | `dev_v3` | `Hetero Workstation Cascade: 5800X-CPU WSP-0.5B-v5.2 IQ4_XS -> RTX3070-GPU Rai2-14B-v5 IQ3_XS` | 7615 MiB, 8192 MiB | 68/144 | 116/144 | 14/16 (4) | **0.417** | 140.7 | 63.4 ms | 1197 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1077,4 +1081,36 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "heavy", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp114_heavy_0.5b_v52_7b_v52.json`
 - **Analysis:** pre_route=heavy skip=31/160 esc=63; compile_errs=36, oracle_errs=52, scope_errs=1, runtime_errs=5.
+- **Next lead:** 
+
+### `exp115_heavy_1.5b_v5_7b_v52` — Phase2 Cascade (pre=heavy): Rai2-1.5B-v5 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:36:21Z` | **Commit:** `e3ae7d1` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.7 of 16 cores, gpu draws 38 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Resident 1.5B (85/144, 1.03 ver/s, 16/16 clarify) -> 7B-v5.2 (118/144) cascade hits ~82% accuracy with 16/16 clarify and >1.0 ver/s inside 8 GB VRAM.
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "heavy", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp115_heavy_1.5b_v5_7b_v52.json`
+- **Analysis:** pre_route=heavy skip=31/160 esc=50; compile_errs=36, oracle_errs=36, scope_errs=3, runtime_errs=3.
+- **Next lead:** 
+
+### `exp115_none_1.5b_v5_7b_v52` — Phase2 Cascade (pre=none): Rai2-1.5B-v5 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:39:27Z` | **Commit:** `e3ae7d1` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.0 of 16 cores, gpu draws 36 of 240 W, no game, no memory pressure`
+- **Hypothesis:** With strong Tier-1 (1.5B-v5 = 85/144, 1.03 ver/s, 9/12 GPU kernels), pre=none avoids unnecessary 7B invocations and pushes verified/s toward ~0.90-1.0 at ~80.6% accuracy.
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v5/gguf/rai2-1.5b-v5-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp115_none_1.5b_v5_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=58; compile_errs=42, oracle_errs=37, scope_errs=3, runtime_errs=3.
+- **Next lead:** 
+
+### `exp116_none_0.5b_v52_14b_v5` — Phase2 Ultra-Cascade (pre=none): WSP-0.5B-v5.2 IQ4_XS -> Rai2-14B-v5 IQ3_XS (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:49:12Z` | **Commit:** `c45e77a` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.6 of 16 cores, gpu draws 46 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Resident 221MB 0.5B + 5.3GB 14B-IQ3_XS with q4_0 KV (ctx 2048) fits inside 8 GB VRAM and delivers ~118-122/144 (~83%) at ~1.8-2x higher verified/s than 14B alone!
+- **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 2048, "kv": "q4_0/q4_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp116_none_0.5b_v52_14b_v5.json`
+- **Analysis:** pre_route=none skip=0/160 esc=144; compile_errs=14, oracle_errs=13, scope_errs=160, runtime_errs=2.
+- **Next lead:** 
+
+### `exp116c_hetero_cpu0.5b_gpu14b` — Hetero Workstation Cascade: 5800X-CPU WSP-0.5B-v5.2 IQ4_XS -> RTX3070-GPU Rai2-14B-v5 IQ3_XS (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T14:55:32Z` | **Commit:** `c45e77a` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 0.8 of 16 cores, gpu draws 16 of 240 W, no game, no memory pressure`
+- **Hypothesis:** Running 221MB 0.5B on 5800X CPU (0 MiB VRAM, 8 physical cores) frees 100% of RTX 3070 VRAM for 14B-IQ3_XS at full q8_0 KV (ctx 4096), delivering ~118-122/144 at ~1.6x faster verified/s than 14B alone!
+- **Config:** `{"fast_model": "checkpoints/rai2_0.5b_v52_wsp/gguf/rai2-0.5b-v52-wsp-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_14b_v5/gguf/rai2-14b-v5-v32k-iq3_xs.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 2048, "strong_ctx": 4096, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp116c_hetero_cpu0.5b_gpu14b.json`
+- **Analysis:** pre_route=none skip=0/160 esc=72; compile_errs=42, oracle_errs=50, scope_errs=1, runtime_errs=5.
 - **Next lead:** 
