@@ -244,3 +244,23 @@ def test_format_compact_repair_tail_renders_expected_got_and_coevolution_hints()
     tail_coevo = format_compact_repair_tail(fb_coevo)
     assert "expected=i64 | got=%x (got_type=i32)" in tail_coevo
     assert "Hint: %x has type i32; convert with sext.i64 or zext.i64" in tail_coevo
+
+
+def test_cascaded_worker_verifies_tier1_clarify_with_strong_model() -> None:
+    wo = WorkOrder(
+        order_id="ord_fp",
+        source=SourceIdentity("rev", "comp", "fp.rig", "clear_fn", "deadbeef"),
+        scope=ScopeSpec("clear_fn", ("i64",), "i64", ()),
+        contract="Return x + 1.",
+        acceptance=AcceptanceSpec("chk"),
+        budget=BudgetSpec(max_attempts=2),
+    )
+    ctx = WorkerContext(wo, "fn clear_fn(%x: i64) -> i64", "fn clear_fn(%x: i64) -> i64 {\nentry:\n  ret 0:i64\n}", (), (), 1, None)
+
+    fast_fp = ScriptedWorker(lambda _c: WorkerCandidate(kind="clarify", question="False alarm"))
+    strong_ok = ScriptedWorker(lambda _c: WorkerCandidate(kind="patch", body="entry:\n  %r: i64 = add.i64 %x, 1:i64\n  ret %r"))
+
+    cw = CascadedWorker(fast_fp, strong_ok, verify_tier1_clarify=True)
+    out = cw.propose(ctx)
+    assert out.kind == "patch"
+    assert cw.clarify_verified_orders == 1

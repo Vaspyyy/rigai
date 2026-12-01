@@ -410,16 +410,19 @@ class CascadedWorker:
         *,
         clean_escalate: bool = True,
         pre_route_strong: Callable[[WorkerContext], bool] | None = None,
+        verify_tier1_clarify: bool = True,
     ) -> None:
         self.fast = fast
         self.strong = strong
         self.clean_escalate = clean_escalate
         self.pre_route_strong = pre_route_strong
+        self.verify_tier1_clarify = verify_tier1_clarify
         self._orig_contexts: dict[str, WorkerContext] = {}
         self._pre_routed: set[str] = set()
         self.total_orders: int = 0
         self.pre_routed_orders: int = 0
         self.escalated_orders: int = 0
+        self.clarify_verified_orders: int = 0
 
     def propose(self, context: WorkerContext) -> WorkerCandidate:
         wo = context.work_order
@@ -432,7 +435,13 @@ class CascadedWorker:
                 self.pre_routed_orders += 1
                 return self.strong.propose(context)
             self._pre_routed.discard(wo_key)
-            return self.fast.propose(context)
+            cand = self.fast.propose(context)
+            # Never trust a small Tier-1 model's CLARIFY blindly when a strong model is resident!
+            if self.verify_tier1_clarify and cand.kind == "clarify":
+                self.clarify_verified_orders += 1
+                self._pre_routed.add(wo_key)
+                return self.strong.propose(context)
+            return cand
         # Attempt 2+:
         # If Attempt 1 was pre-routed straight to `strong`, stay on `strong` WITH compacted feedback!
         if wo_key in self._pre_routed:
