@@ -134,6 +134,8 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 | `exp118d_rai2_1.5b_v52_q4km` | `dev_v3` | `Rai2-1.5B-v5.2 (COMPACT-32k, Q4_K_M 793MB, Stage-2 RLEF+v5_hard, Upgrade-1)` | 2592 MiB, 8192 MiB | 91/144 | 96/144 | 16/16 (1) | **1.201** | 625.5 | 26.6 ms | 330 ms | **measured** |
 | `exp118c_kernel_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Cascade (pre=kernel): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6658 MiB, 8192 MiB | 93/144 | 121/144 | 16/16 (1) | **1.048** | 394.0 | 29.8 ms | 401 ms | **measured** |
 | `exp118e_vclar_1.5b_v52_7b_v52` | `dev_v3` | `Phase2 Stage-2 Champion Cascade (verify_clarify): Rai2-1.5B-v5.2 IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6607 MiB, 8192 MiB | 92/144 | 122/144 | 16/16 (0) | **1.081** | 410.8 | 33.3 ms | 409 ms | **measured** |
+| `exp119a_rai2_1.5b_v52_rlvr_iq4xs` | `dev_v3` | `Rai2-1.5B-v5.2-RLVR (COMPACT-32k, Rig-imatrix IQ4_XS 707MB, Stage-3 AZR Dr. GRPO+EGCA+OPSD)` | 2523 MiB, 8192 MiB | 92/144 | 96/144 | 16/16 (1) | **1.351** | 609.5 | 26.2 ms | 357 ms | **measured** |
+| `exp119b_vclar_1.5b_rlvr_7b_v52` | `dev_v3` | `Phase2 Stage-3 Cascade (verify_clarify): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M` | 6672 MiB, 8192 MiB | 93/144 | 123/144 | 16/16 (0) | **1.173** | 424.5 | 31.7 ms | 379 ms | **measured** |
 
 ## Detailed Notes
 
@@ -1167,4 +1169,20 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52/gguf/rai2-1.5b-v52-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
 - **Artifact:** `results/dev_v3/exp118e_vclar_1.5b_v52_7b_v52.json`
 - **Analysis:** pre_route=none skip=0/160 esc=52; compile_errs=30, oracle_errs=40, scope_errs=2, runtime_errs=2.
+- **Next lead:** 
+
+### `exp119a_rai2_1.5b_v52_rlvr_iq4xs` — Rai2-1.5B-v5.2-RLVR (COMPACT-32k, Rig-imatrix IQ4_XS 707MB, Stage-3 AZR Dr. GRPO+EGCA+OPSD) (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:56:38Z` | **Commit:** `82e675a` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.3 of 16 cores, gpu draws 18 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 49 active Dr. GRPO+OPSD updates on Rai2-1.5B-v5.2 (96/144, 1.651 ver/s) boost both accuracy (96 -> 100-108/144) and speed via conciseness reward!
+- **Config:** `{"hf": null, "model_path": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "draft_model": null, "spec_type": "ngram-simple,ngram-cache", "ctx": 4096, "kv": "q8_0/q8_0", "prompt": "v3_compact", "grammar": "none", "max_attempts": 2, "temp": 0.0}`
+- **Artifact:** `results/dev_v3/exp119a_rai2_1.5b_v52_rlvr_iq4xs.json`
+- **Analysis:** compile_errs=41, oracle_errs=55, scope_errs=0, runtime_errs=2.
+- **Next lead:** 
+
+### `exp119b_vclar_1.5b_rlvr_7b_v52` — Phase2 Stage-3 Cascade (verify_clarify): Rai2-1.5B-v5.2-RLVR IQ4_XS -> Rai2-7B-v5.2 Q4_K_M (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-01T15:59:34Z` | **Commit:** `82e675a` | **rigc:** `f51bb95` | **Load:** `quiet: cpu 1.1 of 16 cores, gpu draws 17 of 240 W, no game, no memory pressure`
+- **Hypothesis:** 1.5B-v5.2-RLVR solved 3 tasks even 1.5B-v5.2->7B-v5.2 missed (+3 multi_std) with fewer tokens; check if 1.5B-RLVR->7B-v5.2 pushes our >1.0 ver/s 8GB cascade to 123-125/144 with 0 FP!
+- **Config:** `{"fast_model": "checkpoints/rai2_1.5b_v52_rlvr/gguf/rai2-1.5b-v52-rlvr-v32k-iq4_xs.gguf", "strong_model": "checkpoints/rai2_7b_v52/gguf/rai2-7b-v52-v32k-q4_k_m.gguf", "fast_prompt": "v3_compact", "strong_prompt": "v3_compact", "pre_route": "none", "spec_type": "ngram-simple,ngram-cache", "fast_ctx": 3072, "strong_ctx": 3072, "kv": "q8_0/q8_0", "max_attempts": 2}`
+- **Artifact:** `results/dev_v3/exp119b_vclar_1.5b_rlvr_7b_v52.json`
+- **Analysis:** pre_route=none skip=0/160 esc=51; compile_errs=31, oracle_errs=38, scope_errs=1, runtime_errs=2.
 - **Next lead:** 
