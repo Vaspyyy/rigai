@@ -562,7 +562,7 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
 4. **Approved Phase 3 Execution Order (Fresh Thread):**
    * **A.** `RigSolver` (2-stage counterexample-first deterministic SSA repair engine on 8 physical 5800X cores + empirical wall-clock budget + minimal-diff RLEF/EGCA teacher loop) — **DONE & VALIDATED (`exp200a`–`exp202b`, see below!)**
    * **B.** `Puny v0 + RigBuild + Toolforge` (`prism v0.10.0`, `glint v0.12.1`, `seek v0.5.3`, `splice v0.2.1`, `recap v0.4.4`, `crux v0.8.0`, `pack v0.1.1`) driving our first real multi-function `RigInfer` module (`System A vs B` Frontier-token compression benchmark) — **DONE & VALIDATED (`exp203a`–`exp203e`, see below!)**
-   * **C+D.** `Rig-Wire` (3-token/op neural IR) + `rigc` Co-Evolution Wave 2 (`min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64`)
+   * **C+D.** `Rig-Wire` (3-token/op neural IR) + `rigc` Co-Evolution Wave 2 (`min`/`max`/`neg`/`abs`/`clamp`/`global_id.i64`) — **DONE & VALIDATED (`exp204`, see below!)**
 
 ---
 
@@ -627,6 +627,44 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
   1. **Amdahl's Law of Local Delegation Confirmed Live:** System B (`Frontier → Nano` directly) lost to System A (`0.63×–0.74×`) because writing 9 verbose individual work orders cost `2,332` Frontier tokens up front. System C (`Puny v0`) compressed the Frontier spec to **`584` tokens (`4.18×` ceiling)** and beat System A immediately (**`1.32×` cold**, **`4.23×` on a 1-leaf edit**, **`31 ms` / `0` tokens warm**) even with `Rai Nano 2` completely zero-shot on unseen transformer kernels (`5/9` autonomous).
   2. **Prompt Distribution Sensitivity (`exp203c` vs `exp203e`):** Removing non-training `"Module goal:"` boilerplate and unrelated Layer-0 sibling neighbors lifted System C's local verification from `4/9 → 5/9` (`2,121 → 1,855` Frontier tokens, `1.15× → 1.32×`).
   3. **Real Hardware Throughput:** The locally assembled 9-function Rig transformer forward step ran natively on the 5800X at **`0.967 µs/step` (`1.034M steps/s`, `IPC = 2.661`)** with `max_abs_err = 4.29e-6` against Python FP32.
+
+### Exp 204 — Phase 3C+D: `Rig-Wire` Lossless 3-Tok/Op Codec & `rigc` Wave 2 Empirical ISA Pareto Study (`2026-12-01`)
+* **Artifacts:** `src/rigai/rig_wire.py`, `src/rigai/wave2_isa.py`, `scripts/eval_wave_cd_pareto.py`, `tests/test_rig_wire_and_wave2.py` (`71/71` tests green), `results/wave_cd/exp204_rigwire_wave2_pareto.json`.
+* **Corpus:** `2,009` verified Rig functions (`9` `RigInfer` + `2,000` uniformly stride-sampled `v5_hard`, `22,149` SSA instructions total), tokenized with exact `/usr/bin/llama-tokenize` on `COMPACT-32k` (`rai2-7b-v52-v32k-q4_k_m.gguf`), plus `526` real out-of-eval student RLEF failures + `31` verified `RigSolver` repairs.
+
+#### 1. Wave C (`Rig-Wire` Lossless Bidirectional Codec)
+* **Round-trip fidelity & speed:** **`2,009 / 2,009 (100.00%)`** lossless & idempotent (`Rig → Rig-Wire → Rig`); **`97 / 97 (100%)`** standalone sampled functions compiled cleanly with `rigc --stack-guard`; **`9 / 9`** `RigInfer` functions passed all unit + outer E2E FP32 oracles; pure-Python codec speed **`352.9 µs/fn` (`2,833 fns/sec` on 5800X)**.
+* **Structural error elimination:** Sequential implicit SSA slot numbering (`v0..vN`) makes `redefined_value` structurally impossible (`0%`).
+
+| Representation Stage (`2,009` functions, `22,149` baseline SSA ops) | SSA Ops | Total Tokens | Tokens / Orig Op | **Reduction vs ASCII** |
+| :--- | :---: | :---: | :---: | :---: |
+| **1. ASCII `.rig` (`f51bb95`, `COMPACT-32k` BPE)** | 22,149 | 443,926 | 20.04 | `0.0%` |
+| **2. ASCII `.rig` + Wave 2 Core (`elem_ptr, min/max, clamp, abs, neg`)** | 20,291 (`-8.4%`) | 403,643 | 18.22 | **`-9.1%`** |
+| **3a. `Rig-Wire` (`f51bb95`, unmodified `COMPACT-32k` BPE)** | 22,149 | 245,946 | 11.10 | **`-44.6%`** *(`-52.9%` bytes)* |
+| **3b. `Rig-Wire` (`f51bb95`, native wire vocabulary)** | 22,149 | 86,196 | **3.89** | **`-80.6%`** |
+| **4a. `Rig-Wire` + Wave 2 Core (unmodified `COMPACT-32k` BPE)** | 20,291 | 225,913 | 10.20 | **`-49.1%`** |
+| **4b. `Rig-Wire` + Wave 2 Core (native wire vocabulary)** | 20,291 | 79,775 | **3.60** | **`-82.0%` (`5.56×` fewer tok!)** |
+
+* **Amdahl-Exact `verified Rig SSA instructions/sec` (fixing measured TTFT + `rigc` + oracle + `RigSolver` overhead):**
+  * `WSP-Rai2-0.5B-v5.2`: `9.3 ops/s (1.463 ver/s)` → Wire-BPE **`12.9 ops/s (2.037 ver/s)`** → Wire-Native **`18.9 ops/s (2.982 ver/s, 2.04×)`**
+  * `Rai2-1.5B-v5.2 + RigSolver(50ms)`: `12.2 ops/s (1.742 ver/s)` → Wire-BPE **`17.9 ops/s (2.549 ver/s)`** → Wire-Native **`28.5 ops/s (4.070 ver/s, 2.34×)`**
+  * `Rai2-7B-v5.2 + RigSolver(50ms)`: `6.6 ops/s (0.945 ver/s)` → Wire-BPE **`9.9 ops/s (1.403 ver/s)`** → Wire-Native **`16.2 ops/s (2.307 ver/s, 2.44×)`**
+  * **`1.5B-RLVR → RigSolver → 7B-v5.2` (`88.9%`):** `10.0 ops/s (1.387 ver/s)` → Wire-BPE **`14.9 ops/s (2.081 ver/s)`** → Wire-Native **`25.1 ops/s (3.490 ver/s, 2.52×)`**
+
+#### 2. Wave D (`rigc` Co-Evolution Wave 2 Empirical ISA Pareto Frontier)
+
+| Primitive | Corpus Hits (`% fns`) | SSA Ops Saved | BPE Tok Saved | Real Student Fails Eliminated (`comp/sem`) | Est. `rigc` LOC | **Pareto ROI** | **Verdict (Strict ISA Budget)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`elem_ptr.{i32,f32,i64,f64,f32x4,f32x8}`** | 724 (`21.3%`) | **`3.10%`** | `3.02%` | **`117`** (`51c / 66s`) | ~55 | **`30.59`** | **ACCEPT (#1 Wave 2)** |
+| **`min/max/umin/umax.{i64,i32}`** | 650 (`20.9%`) | `2.93%` | **`3.76%`** | **`34`** (`12c / 22s`) | ~65 | **`14.18`** | **ACCEPT (#2 Wave 2)** |
+| **`clamp/uclamp.{i64,i32,f32,f64}`** | 268 (`13.3%`) | `2.46%` | `3.01%` | **`22`** (`0c / 22s`) | ~75 | **`8.75`** | **ACCEPT (#3 Wave 2)** |
+| **`abs.{i64,i32}`** | 127 (`4.4%`) | `1.15%` | `1.32%` | **`8`** (`8c / 0s`) | ~35 | **`6.55`** | **ACCEPT (#4 Wave 2)** |
+| `inc/dec.{i64,i32}` *(control)* | 1,204 (`42.3%`) | `0.00%` | `1.63%` | `0` (`0c / 0s`) | ~35 | `2.17` | **REJECT (ISA bloat control)** |
+| `neg.{i64,i32,f32,f64}` | 137 (`4.9%`) | `0.00%` | `0.19%` | `1` (`1c / 0s`) | ~40 | `0.65` | **OPTIONAL (#5, low ROI)** |
+| `not.bool` / `global_id.i64` | 0–1 | `0.00%` | `0.00%` | `0` | ~12–20 | `0.00` | **REJECT (keep ISA lean)** |
+
+* **Actionable Wave 2 Compiler Decision:** Implement ONLY the **4-op high-ROI core (`elem_ptr`, `min/max`, `clamp`, `abs` — ~230 LOC total)** which eliminates **`181` measured real student compile + semantic failures** and cuts **`-9.1%` ASCII BPE tokens** (`-49.1%` BPE / `-82.0%` native wire combined with `Rig-Wire`), while strictly rejecting syntactic sugar bloat (`inc/dec`, low-frequency aliases).
+
 
 
 
