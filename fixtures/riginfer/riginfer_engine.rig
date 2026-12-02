@@ -1,0 +1,1041 @@
+import "std/math.rig"
+import "std/thread.rig"
+
+const HDR_MAGIC: i64 = 0:i64
+const HDR_VERSION: i64 = 8:i64
+const HDR_VOCAB: i64 = 16:i64
+const HDR_HIDDEN: i64 = 24:i64
+const HDR_INTER: i64 = 32:i64
+const HDR_NLAYERS: i64 = 40:i64
+const HDR_NQH: i64 = 48:i64
+const HDR_NKVH: i64 = 56:i64
+const HDR_HDIM: i64 = 64:i64
+const HDR_HAS_BIAS: i64 = 80:i64
+const HDR_EOS: i64 = 96:i64
+const HDR_EPS_BITS: i64 = 104:i64
+const HDR_THETA_BITS: i64 = 112:i64
+const HDR_TOTAL_BYTES: i64 = 120:i64
+const HDR_OFF_EMB_W: i64 = 128:i64
+const HDR_OFF_EMB_S: i64 = 136:i64
+const HDR_OFF_LAYERS: i64 = 144:i64
+const HDR_LAYER_STRIDE: i64 = 152:i64
+const HDR_OFF_FNORM: i64 = 160:i64
+const HDR_OFF_LM_W: i64 = 168:i64
+const HDR_OFF_LM_S: i64 = 176:i64
+
+const REL_IN_NORM: i64 = 184:i64
+const REL_Q_W: i64 = 192:i64
+const REL_Q_S: i64 = 200:i64
+const REL_Q_B: i64 = 208:i64
+const REL_K_W: i64 = 216:i64
+const REL_K_S: i64 = 224:i64
+const REL_K_B: i64 = 232:i64
+const REL_V_W: i64 = 240:i64
+const REL_V_S: i64 = 248:i64
+const REL_V_B: i64 = 256:i64
+const REL_O_W: i64 = 264:i64
+const REL_O_S: i64 = 272:i64
+const REL_POST_NORM: i64 = 280:i64
+const REL_GATE_W: i64 = 288:i64
+const REL_GATE_S: i64 = 296:i64
+const REL_UP_W: i64 = 304:i64
+const REL_UP_S: i64 = 312:i64
+const REL_DOWN_W: i64 = 320:i64
+const REL_DOWN_S: i64 = 328:i64
+
+const RT_MODEL: i64 = 0:i64
+const RT_X: i64 = 8:i64
+const RT_XN: i64 = 16:i64
+const RT_Q: i64 = 24:i64
+const RT_K: i64 = 32:i64
+const RT_V: i64 = 40:i64
+const RT_ATTN: i64 = 48:i64
+const RT_O: i64 = 56:i64
+const RT_GATE: i64 = 64:i64
+const RT_UP: i64 = 72:i64
+const RT_LOGITS: i64 = 80:i64
+const RT_SCORES: i64 = 88:i64
+const RT_KCACHE: i64 = 96:i64
+const RT_VCACHE: i64 = 104:i64
+const RT_KV_STRIDE: i64 = 112:i64
+const RT_META: i64 = 120:i64
+const RT_POOL: i64 = 128:i64
+const RT_JOB: i64 = 136:i64
+
+fn mmap_anon(%n: i64) -> ptr {
+entry:
+  %lt4k: bool = lt.i64 %n, 4096:i64
+  %n1: i64 = select.i64 %lt4k, 4096:i64, %n
+  %sz0: i64 = add.i64 %n1, 4095:i64
+  %sz: i64 = and.i64 %sz0, -4096:i64
+  %raw: i64 = syscall 9:i64, 0:i64, %sz, 3:i64, 34:i64, -1:i64, 0:i64
+  %p: ptr = inttoptr.ptr %raw
+  ret %p
+}
+
+fn read_exact(%fd: i64, %buf: ptr, %n: i64) -> i64 {
+entry:
+  br loop(0:i64)
+loop(%got: i64):
+  %done_c: bool = ge.i64 %got, %n
+  br %done_c, ok(%got), do_read(%got)
+do_read(%g: i64):
+  %p: ptr = ptradd.ptr %buf, %g
+  %rem: i64 = sub.i64 %n, %g
+  %r: i64 = syscall 0:i64, %fd, %p, %rem
+  %bad: bool = le.i64 %r, 0:i64
+  br %bad, fail, adv(%g, %r)
+adv(%g2: i64, %r2: i64):
+  %g3: i64 = add.i64 %g2, %r2
+  br loop(%g3)
+ok(%res: i64):
+  ret %res
+fail:
+  ret -1:i64
+}
+
+fn write_exact(%fd: i64, %buf: ptr, %n: i64) -> i64 {
+entry:
+  br loop(0:i64)
+loop(%sent: i64):
+  %done_c: bool = ge.i64 %sent, %n
+  br %done_c, ok(%sent), do_write(%sent)
+do_write(%s: i64):
+  %p: ptr = ptradd.ptr %buf, %s
+  %rem: i64 = sub.i64 %n, %s
+  %w: i64 = syscall 1:i64, %fd, %p, %rem
+  %bad: bool = le.i64 %w, 0:i64
+  br %bad, fail, adv(%s, %w)
+adv(%s2: i64, %w2: i64):
+  %s3: i64 = add.i64 %s2, %w2
+  br loop(%s3)
+ok(%res: i64):
+  ret %res
+fail:
+  ret -1:i64
+}
+
+fn clock_mono_ns() -> i64 {
+entry:
+  %ts: ptr = alloca 16:i64
+  %rc: i64 = syscall 228:i64, 1:i64, %ts
+  %sec: i64 = load.i64 %ts
+  %np: ptr = ptradd.ptr %ts, 8:i64
+  %nsec: i64 = load.i64 %np
+  %s_ns: i64 = mul.i64 %sec, 1000000000:i64
+  %tot: i64 = add.i64 %s_ns, %nsec
+  ret %tot
+}
+
+fn hdr_i64(%base: ptr, %off: i64) -> i64
+  effects [pure]
+{
+entry:
+  %p: ptr = ptradd.ptr %base, %off
+  %v: i64 = load.i64 %p
+  ret %v
+}
+
+fn rt_ptr(%rt: ptr, %off: i64) -> ptr
+  effects [pure]
+{
+entry:
+  %p: ptr = ptradd.ptr %rt, %off
+  %v: ptr = load.ptr %p
+  ret %v
+}
+
+fn riginfer_rwt_q4_dequant_row(%dst: ptr, %w_q4: ptr, %scales_f16: ptr, %k: i64) -> void {
+entry:
+  %empty: bool = le.i64 %k, 0:i64
+  br %empty, done, start
+start:
+  %n_words: i64 = shr.i64 %k, 3:i64
+  br wloop(0:i64)
+wloop(%wi: i64):
+  %woff: i64 = mul.i64 %wi, 4:i64
+  %wp: ptr = ptradd.ptr %w_q4, %woff
+  %word: i64 = load32.i64 %wp
+  %tile: i64 = shr.i64 %wi, 3:i64
+  %soff: i64 = mul.i64 %tile, 2:i64
+  %sp: ptr = ptradd.ptr %scales_f16, %soff
+  %sc: f32 = load16.f32 %sp
+  %base_e: i64 = shl.i64 %wi, 3:i64
+  br jloop(%wi, %word, %sc, %base_e, 0:i64)
+jloop(%wi2: i64, %wd: i64, %sc2: f32, %be: i64, %j: i64):
+  %sh: i64 = shl.i64 %j, 2:i64
+  %tmp: i64 = shr.i64 %wd, %sh
+  %nib: i64 = and.i64 %tmp, 15:i64
+  %q: i64 = sub.i64 %nib, 8:i64
+  %qf: f32 = sitofp.f32 %q
+  %val: f32 = mul.f32 %qf, %sc2
+  %ei: i64 = add.i64 %be, %j
+  %doff: i64 = mul.i64 %ei, 4:i64
+  %dp: ptr = ptradd.ptr %dst, %doff
+  store.f32 %dp, %val
+  %j2: i64 = add.i64 %j, 1:i64
+  %jmore: bool = lt.i64 %j2, 8:i64
+  br %jmore, jloop(%wi2, %wd, %sc2, %be, %j2), next_w(%wi2)
+next_w(%wi3: i64):
+  %wi4: i64 = add.i64 %wi3, 1:i64
+  %wmore: bool = lt.i64 %wi4, %n_words
+  br %wmore, wloop(%wi4), done
+done:
+  ret
+}
+
+fn riginfer_rwt_q4_gemv_row(%w_q4: ptr, %scales_f16: ptr, %x: ptr, %k: i64) -> f32 {
+entry:
+  %empty: bool = le.i64 %k, 0:i64
+  br %empty, ret_zero, start
+ret_zero:
+  ret 0.0:f32
+start:
+  %n_words: i64 = shr.i64 %k, 3:i64
+  br wloop(0:i64, 0.0:f32)
+wloop(%wi: i64, %acc: f32):
+  %woff: i64 = mul.i64 %wi, 4:i64
+  %wp: ptr = ptradd.ptr %w_q4, %woff
+  %word: i64 = load32.i64 %wp
+  %tile: i64 = shr.i64 %wi, 3:i64
+  %soff: i64 = mul.i64 %tile, 2:i64
+  %sp: ptr = ptradd.ptr %scales_f16, %soff
+  %sc: f32 = load16.f32 %sp
+  %base_e: i64 = shl.i64 %wi, 3:i64
+  br jloop(%wi, %acc, %word, %sc, %base_e, 0:i64, 0.0:f32)
+jloop(%wi2: i64, %acc_out: f32, %wd: i64, %sc2: f32, %be: i64, %j: i64, %d8: f32):
+  %sh: i64 = shl.i64 %j, 2:i64
+  %tmp: i64 = shr.i64 %wd, %sh
+  %nib: i64 = and.i64 %tmp, 15:i64
+  %q: i64 = sub.i64 %nib, 8:i64
+  %qf: f32 = sitofp.f32 %q
+  %ei: i64 = add.i64 %be, %j
+  %xoff: i64 = mul.i64 %ei, 4:i64
+  %xp: ptr = ptradd.ptr %x, %xoff
+  %xv: f32 = load.f32 %xp
+  %d8_2: f32 = fma.f32 %qf, %xv, %d8
+  %j2: i64 = add.i64 %j, 1:i64
+  %jmore: bool = lt.i64 %j2, 8:i64
+  br %jmore, jloop(%wi2, %acc_out, %wd, %sc2, %be, %j2, %d8_2), next_w(%wi2, %acc_out, %sc2, %d8_2)
+next_w(%wi3: i64, %acc3: f32, %sc3: f32, %dot8: f32):
+  %acc4: f32 = fma.f32 %dot8, %sc3, %acc3
+  %wi4: i64 = add.i64 %wi3, 1:i64
+  %wmore: bool = lt.i64 %wi4, %n_words
+  br %wmore, wloop(%wi4, %acc4), done(%acc4)
+done(%r: f32):
+  ret %r
+}
+
+fn riginfer_gemv_chunk_job(%job: ptr, %chunk_idx: i64) -> void {
+entry:
+  %p0: ptr = ptradd.ptr %job, 0:i64
+  %out: ptr = load.ptr %p0
+  %p1: ptr = ptradd.ptr %job, 8:i64
+  %w_q4: ptr = load.ptr %p1
+  %p2: ptr = ptradd.ptr %job, 16:i64
+  %scales_f16: ptr = load.ptr %p2
+  %p3: ptr = ptradd.ptr %job, 24:i64
+  %x: ptr = load.ptr %p3
+  %p4: ptr = ptradd.ptr %job, 32:i64
+  %rows: i64 = load.i64 %p4
+  %p5: ptr = ptradd.ptr %job, 40:i64
+  %k: i64 = load.i64 %p5
+  %r0: i64 = shl.i64 %chunk_idx, 5:i64
+  %r_end0: i64 = add.i64 %r0, 32:i64
+  %over: bool = gt.i64 %r_end0, %rows
+  %r_end: i64 = select.i64 %over, %rows, %r_end0
+  %cnt: i64 = sub.i64 %r_end, %r0
+  %empty: bool = le.i64 %cnt, 0:i64
+  br %empty, done, run
+run:
+  %w_stride: i64 = shr.i64 %k, 1:i64
+  %n_tiles: i64 = shr.i64 %k, 6:i64
+  %s_stride: i64 = shl.i64 %n_tiles, 1:i64
+  %woff: i64 = mul.i64 %r0, %w_stride
+  %soff: i64 = mul.i64 %r0, %s_stride
+  %ooff: i64 = shl.i64 %r0, 2:i64
+  %rw: ptr = ptradd.ptr %w_q4, %woff
+  %rs: ptr = ptradd.ptr %scales_f16, %soff
+  %ro: ptr = ptradd.ptr %out, %ooff
+  call riginfer_rwt_q4_gemv_mat(%ro, %rw, %rs, %x, %cnt, %k)
+  br done
+done:
+  ret
+}
+
+fn riginfer_gemv_dispatch(%rt: ptr, %out: ptr, %w_q4: ptr, %scales_f16: ptr, %x: ptr, %rows_k: ptr) -> void {
+entry:
+  %rows: i64 = load.i64 %rows_k
+  %kp: ptr = ptradd.ptr %rows_k, 8:i64
+  %k: i64 = load.i64 %kp
+  %pool: ptr = call rt_ptr(%rt, $RT_POOL)
+  %no_pool: bool = eq.ptr %pool, 0:ptr
+  %small: bool = lt.i64 %rows, 128:i64
+  %serial: bool = or.bool %no_pool, %small
+  br %serial, do_serial, do_mt
+do_serial:
+  call riginfer_rwt_q4_gemv_mat(%out, %w_q4, %scales_f16, %x, %rows, %k)
+  ret
+do_mt:
+  %job: ptr = call rt_ptr(%rt, $RT_JOB)
+  %j0: ptr = ptradd.ptr %job, 0:i64
+  store.ptr %j0, %out
+  %j1: ptr = ptradd.ptr %job, 8:i64
+  store.ptr %j1, %w_q4
+  %j2: ptr = ptradd.ptr %job, 16:i64
+  store.ptr %j2, %scales_f16
+  %j3: ptr = ptradd.ptr %job, 24:i64
+  store.ptr %j3, %x
+  %j4: ptr = ptradd.ptr %job, 32:i64
+  store.i64 %j4, %rows
+  %j5: ptr = ptradd.ptr %job, 40:i64
+  store.i64 %j5, %k
+  %n0: i64 = add.i64 %rows, 31:i64
+  %n_chunks: i64 = shr.i64 %n0, 5:i64
+  %fn_p: ptr = fnaddr riginfer_gemv_chunk_job
+  call thr_parallel_for(%pool, %fn_p, %job, %n_chunks)
+  ret
+}
+
+fn riginfer_rwt_q4_gemv_mat(%out: ptr, %w_q4: ptr, %scales_f16: ptr, %x: ptr, %rows: i64, %k: i64) -> void {
+entry:
+  %bad_r: bool = le.i64 %rows, 0:i64
+  %bad_k: bool = le.i64 %k, 0:i64
+  %skip: bool = or.bool %bad_r, %bad_k
+  br %skip, done, start
+start:
+  %w_stride: i64 = shr.i64 %k, 1:i64
+  %n_tiles: i64 = shr.i64 %k, 6:i64
+  %s_stride: i64 = shl.i64 %n_tiles, 1:i64
+  br loop(0:i64)
+loop(%r: i64):
+  %woff: i64 = mul.i64 %r, %w_stride
+  %rw: ptr = ptradd.ptr %w_q4, %woff
+  %soff: i64 = mul.i64 %r, %s_stride
+  %rs: ptr = ptradd.ptr %scales_f16, %soff
+  %val: f32 = call riginfer_rwt_q4_gemv_row(%rw, %rs, %x, %k)
+  %ooff: i64 = mul.i64 %r, 4:i64
+  %op: ptr = ptradd.ptr %out, %ooff
+  store.f32 %op, %val
+  %r2: i64 = add.i64 %r, 1:i64
+  %more: bool = lt.i64 %r2, %rows
+  br %more, loop(%r2), done
+done:
+  ret
+}
+
+fn riginfer_rmsnorm_f32(%dst: ptr, %x: ptr, %weight: ptr, %n: i64, %eps: f32) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, sum_loop(0:i64, 0.0:f32)
+sum_loop(%i: i64, %sum: f32):
+  %off: i64 = mul.i64 %i, 4:i64
+  %px: ptr = ptradd.ptr %x, %off
+  %v: f32 = load.f32 %px
+  %sum2: f32 = fma.f32 %v, %v, %sum
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)
+finish_inv(%tot: f32):
+  %nf: f32 = sitofp.f32 %n
+  %mean: f32 = div.f32 %tot, %nf
+  %me: f32 = add.f32 %mean, %eps
+  %rms: f32 = sqrt.f32 %me
+  %inv: f32 = div.f32 1.0:f32, %rms
+  br apply_loop(0:i64, %inv)
+apply_loop(%j: i64, %iv: f32):
+  %joff: i64 = mul.i64 %j, 4:i64
+  %jx: ptr = ptradd.ptr %x, %joff
+  %jw: ptr = ptradd.ptr %weight, %joff
+  %jd: ptr = ptradd.ptr %dst, %joff
+  %vx: f32 = load.f32 %jx
+  %vw: f32 = load.f32 %jw
+  %sx: f32 = mul.f32 %vx, %iv
+  %outv: f32 = mul.f32 %sx, %vw
+  store.f32 %jd, %outv
+  %j2: i64 = add.i64 %j, 1:i64
+  %jmore: bool = lt.i64 %j2, %n
+  br %jmore, apply_loop(%j2, %iv), done
+done:
+  ret
+}
+
+fn riginfer_vec_add_inplace_f32(%dst: ptr, %src: ptr, %n: i64) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 4:i64
+  %pd: ptr = ptradd.ptr %dst, %off
+  %ps: ptr = ptradd.ptr %src, %off
+  %a: f32 = load.f32 %pd
+  %b: f32 = load.f32 %ps
+  %s: f32 = add.f32 %a, %b
+  store.f32 %pd, %s
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_rope_neox_f32(%x: ptr, %pos: i64, %n_heads: i64, %head_dim: i64, %theta: f32) -> void {
+entry:
+  %bad_h: bool = le.i64 %n_heads, 0:i64
+  %bad_d: bool = le.i64 %head_dim, 0:i64
+  %skip: bool = or.bool %bad_h, %bad_d
+  br %skip, done, start
+start:
+  %half: i64 = shr.i64 %head_dim, 1:i64
+  %pos_f: f32 = sitofp.f32 %pos
+  %hd_f: f32 = sitofp.f32 %head_dim
+  br hloop(0:i64)
+hloop(%h: i64):
+  %he: i64 = mul.i64 %h, %head_dim
+  %hb: i64 = shl.i64 %he, 2:i64
+  %hbase: ptr = ptradd.ptr %x, %hb
+  br iloop(%h, %hbase, 0:i64)
+iloop(%h2: i64, %base: ptr, %i: i64):
+  %i2x: i64 = shl.i64 %i, 1:i64
+  %i2f: f32 = sitofp.f32 %i2x
+  %exp_v: f32 = div.f32 %i2f, %hd_f
+  %denom: f32 = pow.f32 %theta, %exp_v
+  %ang: f32 = div.f32 %pos_f, %denom
+  %c: f32 = cos.f32 %ang
+  %s: f32 = sin.f32 %ang
+  %off0: i64 = shl.i64 %i, 2:i64
+  %i1: i64 = add.i64 %i, %half
+  %off1: i64 = shl.i64 %i1, 2:i64
+  %p0: ptr = ptradd.ptr %base, %off0
+  %p1: ptr = ptradd.ptr %base, %off1
+  %x0: f32 = load.f32 %p0
+  %x1: f32 = load.f32 %p1
+  %t0: f32 = mul.f32 %x0, %c
+  %t1: f32 = mul.f32 %x1, %s
+  %y0: f32 = sub.f32 %t0, %t1
+  %t2: f32 = mul.f32 %x0, %s
+  %y1: f32 = fma.f32 %x1, %c, %t2
+  store.f32 %p0, %y0
+  store.f32 %p1, %y1
+  %inext: i64 = add.i64 %i, 1:i64
+  %imore: bool = lt.i64 %inext, %half
+  br %imore, iloop(%h2, %base, %inext), next_h(%h2)
+next_h(%h3: i64):
+  %h4: i64 = add.i64 %h3, 1:i64
+  %hmore: bool = lt.i64 %h4, %n_heads
+  br %hmore, hloop(%h4), done
+done:
+  ret
+}
+
+fn riginfer_kv_cache_append_f16(%cache: ptr, %vec: ptr, %pos: i64, %head: i64, %n_heads: i64, %head_dim: i64) -> void {
+entry:
+  %bad_p: bool = lt.i64 %pos, 0:i64
+  %bad_h0: bool = lt.i64 %head, 0:i64
+  %bad_h1: bool = ge.i64 %head, %n_heads
+  %bad_d: bool = le.i64 %head_dim, 0:i64
+  %b01: bool = or.bool %bad_p, %bad_h0
+  %b23: bool = or.bool %bad_h1, %bad_d
+  %bad: bool = or.bool %b01, %b23
+  br %bad, done, start
+start:
+  %ph0: i64 = mul.i64 %pos, %n_heads
+  %ph: i64 = add.i64 %ph0, %head
+  %base_e: i64 = mul.i64 %ph, %head_dim
+  %base_b: i64 = mul.i64 %base_e, 2:i64
+  %dst: ptr = ptradd.ptr %cache, %base_b
+  br loop(0:i64)
+loop(%i: i64):
+  %soff: i64 = mul.i64 %i, 4:i64
+  %sp: ptr = ptradd.ptr %vec, %soff
+  %v: f32 = load.f32 %sp
+  %doff: i64 = mul.i64 %i, 2:i64
+  %dp: ptr = ptradd.ptr %dst, %doff
+  store16.f32 %dp, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %head_dim
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_softmax_inplace_f32(%x: ptr, %n: i64) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, init
+init:
+  %m0: f32 = load.f32 %x
+  %has_more: bool = lt.i64 1:i64, %n
+  br %has_more, max_loop(1:i64, %m0), exp_start(%m0)
+max_loop(%i: i64, %mx: f32):
+  %off: i64 = mul.i64 %i, 4:i64
+  %p: ptr = ptradd.ptr %x, %off
+  %v: f32 = load.f32 %p
+  %mx2: f32 = max.f32 %v, %mx
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, max_loop(%i2, %mx2), exp_start(%mx2)
+exp_start(%max_v: f32):
+  br exp_loop(0:i64, 0.0:f32, %max_v)
+exp_loop(%j: i64, %sum: f32, %mv: f32):
+  %joff: i64 = mul.i64 %j, 4:i64
+  %jp: ptr = ptradd.ptr %x, %joff
+  %jv: f32 = load.f32 %jp
+  %diff: f32 = sub.f32 %jv, %mv
+  %ev: f32 = exp.f32 %diff
+  store.f32 %jp, %ev
+  %sum2: f32 = add.f32 %sum, %ev
+  %j2: i64 = add.i64 %j, 1:i64
+  %jmore: bool = lt.i64 %j2, %n
+  br %jmore, exp_loop(%j2, %sum2, %mv), norm_start(%sum2)
+norm_start(%tot: f32):
+  %inv: f32 = div.f32 1.0:f32, %tot
+  br norm_loop(0:i64, %inv)
+norm_loop(%k: i64, %iv: f32):
+  %koff: i64 = mul.i64 %k, 4:i64
+  %kp: ptr = ptradd.ptr %x, %koff
+  %kv: f32 = load.f32 %kp
+  %nv: f32 = mul.f32 %kv, %iv
+  store.f32 %kp, %nv
+  %k2: i64 = add.i64 %k, 1:i64
+  %kmore: bool = lt.i64 %k2, %n
+  br %kmore, norm_loop(%k2, %iv), done
+done:
+  ret
+}
+
+fn riginfer_gqa_attn_head_f16(%out: ptr, %q: ptr, %k_cache: ptr, %v_cache: ptr, %meta: ptr, %scratch: ptr, %inv_sqrt_d: f32) -> void {
+entry:
+  %p_seq: ptr = ptradd.ptr %meta, 0:i64
+  %seq_len: i64 = load.i64 %p_seq
+  %p_kvh: ptr = ptradd.ptr %meta, 8:i64
+  %kv_head: i64 = load.i64 %p_kvh
+  %p_nkvh: ptr = ptradd.ptr %meta, 16:i64
+  %n_kv_heads: i64 = load.i64 %p_nkvh
+  %p_hd: ptr = ptradd.ptr %meta, 24:i64
+  %head_dim: i64 = load.i64 %p_hd
+  %p_mptr: ptr = ptradd.ptr %meta, 32:i64
+  %mask_int: i64 = load.i64 %p_mptr
+  %mask_p: ptr = inttoptr.ptr %mask_int
+  %has_mask: bool = ne.i64 %mask_int, 0:i64
+  %b0: bool = le.i64 %seq_len, 0:i64
+  %b1: bool = le.i64 %head_dim, 0:i64
+  %b2: bool = lt.i64 %kv_head, 0:i64
+  %b3: bool = ge.i64 %kv_head, %n_kv_heads
+  %b01: bool = or.bool %b0, %b1
+  %b23: bool = or.bool %b2, %b3
+  %bad: bool = or.bool %b01, %b23
+  br %bad, done, score_loop(0:i64)
+score_loop(%t: i64):
+  br %has_mask, check_mask(%t), compute_dot(%t)
+check_mask(%tm: i64):
+  %moff: i64 = mul.i64 %tm, 8:i64
+  %mp: ptr = ptradd.ptr %mask_p, %moff
+  %mv: i64 = load.i64 %mp
+  %masked: bool = eq.i64 %mv, 0:i64
+  br %masked, store_score(%tm, -1000000000.0:f32), compute_dot(%tm)
+compute_dot(%td: i64):
+  %kh0: i64 = mul.i64 %td, %n_kv_heads
+  %kh1: i64 = add.i64 %kh0, %kv_head
+  %ke: i64 = mul.i64 %kh1, %head_dim
+  %kb: i64 = mul.i64 %ke, 2:i64
+  %kbase: ptr = ptradd.ptr %k_cache, %kb
+  br dot_loop(%td, %kbase, 0:i64, 0.0:f32)
+dot_loop(%td2: i64, %kbp: ptr, %d: i64, %acc: f32):
+  %qoff: i64 = mul.i64 %d, 4:i64
+  %qp: ptr = ptradd.ptr %q, %qoff
+  %qv: f32 = load.f32 %qp
+  %koff: i64 = mul.i64 %d, 2:i64
+  %kp: ptr = ptradd.ptr %kbp, %koff
+  %kv: f32 = load16.f32 %kp
+  %acc2: f32 = fma.f32 %qv, %kv, %acc
+  %d2: i64 = add.i64 %d, 1:i64
+  %dmore: bool = lt.i64 %d2, %head_dim
+  br %dmore, dot_loop(%td2, %kbp, %d2, %acc2), dot_done(%td2, %acc2)
+dot_done(%td3: i64, %dot: f32):
+  %sc: f32 = mul.f32 %dot, %inv_sqrt_d
+  br store_score(%td3, %sc)
+store_score(%ts: i64, %sval: f32):
+  %soff: i64 = mul.i64 %ts, 4:i64
+  %sp: ptr = ptradd.ptr %scratch, %soff
+  store.f32 %sp, %sval
+  %t2: i64 = add.i64 %ts, 1:i64
+  %tmore: bool = lt.i64 %t2, %seq_len
+  br %tmore, score_loop(%t2), do_softmax
+do_softmax:
+  call riginfer_softmax_inplace_f32(%scratch, %seq_len)
+  br out_loop(0:i64)
+out_loop(%od: i64):
+  br v_loop(%od, 0:i64, 0.0:f32)
+v_loop(%od2: i64, %vt: i64, %vacc: f32):
+  %woff: i64 = mul.i64 %vt, 4:i64
+  %wp: ptr = ptradd.ptr %scratch, %woff
+  %wt: f32 = load.f32 %wp
+  %vh0: i64 = mul.i64 %vt, %n_kv_heads
+  %vh1: i64 = add.i64 %vh0, %kv_head
+  %ve0: i64 = mul.i64 %vh1, %head_dim
+  %ve: i64 = add.i64 %ve0, %od2
+  %vb: i64 = mul.i64 %ve, 2:i64
+  %vp: ptr = ptradd.ptr %v_cache, %vb
+  %vv: f32 = load16.f32 %vp
+  %vacc2: f32 = fma.f32 %wt, %vv, %vacc
+  %vt2: i64 = add.i64 %vt, 1:i64
+  %vmore: bool = lt.i64 %vt2, %seq_len
+  br %vmore, v_loop(%od2, %vt2, %vacc2), store_out(%od2, %vacc2)
+store_out(%od3: i64, %oval: f32):
+  %ooff: i64 = mul.i64 %od3, 4:i64
+  %op: ptr = ptradd.ptr %out, %ooff
+  store.f32 %op, %oval
+  %od4: i64 = add.i64 %od3, 1:i64
+  %omore: bool = lt.i64 %od4, %head_dim
+  br %omore, out_loop(%od4), done
+done:
+  ret
+}
+
+fn riginfer_swiglu_f32(%dst: ptr, %gate: ptr, %up: ptr, %n: i64) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 4:i64
+  %pg: ptr = ptradd.ptr %gate, %off
+  %pu: ptr = ptradd.ptr %up, %off
+  %pd: ptr = ptradd.ptr %dst, %off
+  %gv: f32 = load.f32 %pg
+  %uv: f32 = load.f32 %pu
+  %ngv: f32 = sub.f32 0.0:f32, %gv
+  %eg: f32 = exp.f32 %ngv
+  %den: f32 = add.f32 1.0:f32, %eg
+  %sig: f32 = div.f32 %gv, %den
+  %outv: f32 = mul.f32 %sig, %uv
+  store.f32 %pd, %outv
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_argmax_f32(%x: ptr, %n: i64) -> i64
+  effects [pure]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, ret_neg, init
+ret_neg:
+  ret -1:i64
+init:
+  %v0: f32 = load.f32 %x
+  %has_more: bool = lt.i64 1:i64, %n
+  br %has_more, loop(1:i64, 0:i64, %v0), done(0:i64)
+loop(%i: i64, %bi: i64, %bv: f32):
+  %off: i64 = mul.i64 %i, 4:i64
+  %p: ptr = ptradd.ptr %x, %off
+  %v: f32 = load.f32 %p
+  %better: bool = gt.f32 %v, %bv
+  %bi2: i64 = select.i64 %better, %i, %bi
+  %bv2: f32 = select.f32 %better, %v, %bv
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %bi2, %bv2), done(%bi2)
+done(%res: i64):
+  ret %res
+}
+
+fn riginfer_forward_token(%rt: ptr, %tok_id: i64, %pos: i64, %want_logits: i64) -> void {
+entry:
+  %m: ptr = call rt_ptr(%rt, $RT_MODEL)
+  %x: ptr = call rt_ptr(%rt, $RT_X)
+  %xn: ptr = call rt_ptr(%rt, $RT_XN)
+  %q: ptr = call rt_ptr(%rt, $RT_Q)
+  %k: ptr = call rt_ptr(%rt, $RT_K)
+  %v: ptr = call rt_ptr(%rt, $RT_V)
+  %attn: ptr = call rt_ptr(%rt, $RT_ATTN)
+  %o: ptr = call rt_ptr(%rt, $RT_O)
+  %gate: ptr = call rt_ptr(%rt, $RT_GATE)
+  %up: ptr = call rt_ptr(%rt, $RT_UP)
+  %logits: ptr = call rt_ptr(%rt, $RT_LOGITS)
+  %scores: ptr = call rt_ptr(%rt, $RT_SCORES)
+  %kcache: ptr = call rt_ptr(%rt, $RT_KCACHE)
+  %vcache: ptr = call rt_ptr(%rt, $RT_VCACHE)
+  %meta: ptr = call rt_ptr(%rt, $RT_META)
+  %kv_stride: i64 = call hdr_i64(%rt, $RT_KV_STRIDE)
+
+  %vocab: i64 = call hdr_i64(%m, $HDR_VOCAB)
+  %hidden: i64 = call hdr_i64(%m, $HDR_HIDDEN)
+  %inter: i64 = call hdr_i64(%m, $HDR_INTER)
+  %nlayers: i64 = call hdr_i64(%m, $HDR_NLAYERS)
+  %nqh: i64 = call hdr_i64(%m, $HDR_NQH)
+  %nkvh: i64 = call hdr_i64(%m, $HDR_NKVH)
+  %hdim: i64 = call hdr_i64(%m, $HDR_HDIM)
+  %qdim: i64 = mul.i64 %nqh, %hdim
+  %kvdim: i64 = mul.i64 %nkvh, %hdim
+  %gqa_grp: i64 = div.i64 %nqh, %nkvh
+  %has_bias: i64 = call hdr_i64(%m, $HDR_HAS_BIAS)
+  %do_bias: bool = ne.i64 %has_bias, 0:i64
+  %eps_bits: i64 = call hdr_i64(%m, $HDR_EPS_BITS)
+  %eps: f32 = bitcast.f32 %eps_bits
+  %theta_bits: i64 = call hdr_i64(%m, $HDR_THETA_BITS)
+  %theta: f32 = bitcast.f32 %theta_bits
+  %hd_f: f32 = sitofp.f32 %hdim
+  %sq_hd: f32 = sqrt.f32 %hd_f
+  %inv_sq_hd: f32 = div.f32 1.0:f32, %sq_hd
+
+  %off_ew: i64 = call hdr_i64(%m, $HDR_OFF_EMB_W)
+  %off_es: i64 = call hdr_i64(%m, $HDR_OFF_EMB_S)
+  %ew_row_stride: i64 = shr.i64 %hidden, 1:i64
+  %es_tiles: i64 = shr.i64 %hidden, 6:i64
+  %es_row_stride: i64 = shl.i64 %es_tiles, 1:i64
+  %ew_off: i64 = mul.i64 %tok_id, %ew_row_stride
+  %ew_abs: i64 = add.i64 %off_ew, %ew_off
+  %ew_p: ptr = ptradd.ptr %m, %ew_abs
+  %es_off: i64 = mul.i64 %tok_id, %es_row_stride
+  %es_abs: i64 = add.i64 %off_es, %es_off
+  %es_p: ptr = ptradd.ptr %m, %es_abs
+  call riginfer_rwt_q4_dequant_row(%x, %ew_p, %es_p, %hidden)
+
+  %off_layers: i64 = call hdr_i64(%m, $HDR_OFF_LAYERS)
+  %layer_stride: i64 = call hdr_i64(%m, $HDR_LAYER_STRIDE)
+  %seq_len: i64 = add.i64 %pos, 1:i64
+  %m0p: ptr = ptradd.ptr %meta, 0:i64
+  store.i64 %m0p, %seq_len
+  %m2p: ptr = ptradd.ptr %meta, 16:i64
+  store.i64 %m2p, %nkvh
+  %m3p: ptr = ptradd.ptr %meta, 24:i64
+  store.i64 %m3p, %hdim
+  %m4p: ptr = ptradd.ptr %meta, 32:i64
+  store.i64 %m4p, 0:i64
+  %m1p: ptr = ptradd.ptr %meta, 8:i64
+
+  %r_in_norm: i64 = call hdr_i64(%m, $REL_IN_NORM)
+  %r_qw: i64 = call hdr_i64(%m, $REL_Q_W)
+  %r_qs: i64 = call hdr_i64(%m, $REL_Q_S)
+  %r_qb: i64 = call hdr_i64(%m, $REL_Q_B)
+  %r_kw: i64 = call hdr_i64(%m, $REL_K_W)
+  %r_ks: i64 = call hdr_i64(%m, $REL_K_S)
+  %r_kb: i64 = call hdr_i64(%m, $REL_K_B)
+  %r_vw: i64 = call hdr_i64(%m, $REL_V_W)
+  %r_vs: i64 = call hdr_i64(%m, $REL_V_S)
+  %r_vb: i64 = call hdr_i64(%m, $REL_V_B)
+  %r_ow: i64 = call hdr_i64(%m, $REL_O_W)
+  %r_os: i64 = call hdr_i64(%m, $REL_O_S)
+  %r_pnorm: i64 = call hdr_i64(%m, $REL_POST_NORM)
+  %r_gw: i64 = call hdr_i64(%m, $REL_GATE_W)
+  %r_gs: i64 = call hdr_i64(%m, $REL_GATE_S)
+  %r_uw: i64 = call hdr_i64(%m, $REL_UP_W)
+  %r_us: i64 = call hdr_i64(%m, $REL_UP_S)
+  %r_dw: i64 = call hdr_i64(%m, $REL_DOWN_W)
+  %r_ds: i64 = call hdr_i64(%m, $REL_DOWN_S)
+  %rk: ptr = alloca 16:i64
+  %rk1: ptr = ptradd.ptr %rk, 8:i64
+
+  %has_layers: bool = gt.i64 %nlayers, 0:i64
+  br %has_layers, layer_loop(0:i64), final_stage
+layer_loop(%li: i64):
+  %l_off0: i64 = mul.i64 %li, %layer_stride
+  %l_off: i64 = add.i64 %off_layers, %l_off0
+  %lb: ptr = ptradd.ptr %m, %l_off
+  %in_nw: ptr = ptradd.ptr %lb, %r_in_norm
+  call riginfer_rmsnorm_f32(%xn, %x, %in_nw, %hidden, %eps)
+
+  store.i64 %rk, %qdim
+  store.i64 %rk1, %hidden
+  %qw: ptr = ptradd.ptr %lb, %r_qw
+  %qs: ptr = ptradd.ptr %lb, %r_qs
+  call riginfer_gemv_dispatch(%rt, %q, %qw, %qs, %xn, %rk)
+  store.i64 %rk, %kvdim
+  %kw: ptr = ptradd.ptr %lb, %r_kw
+  %ks: ptr = ptradd.ptr %lb, %r_ks
+  call riginfer_gemv_dispatch(%rt, %k, %kw, %ks, %xn, %rk)
+  %vw: ptr = ptradd.ptr %lb, %r_vw
+  %vs: ptr = ptradd.ptr %lb, %r_vs
+  call riginfer_gemv_dispatch(%rt, %v, %vw, %vs, %xn, %rk)
+  br %do_bias, add_qkv_bias(%li, %lb), after_bias(%li, %lb)
+add_qkv_bias(%li_b: i64, %lb_b: ptr):
+  %qb: ptr = ptradd.ptr %lb_b, %r_qb
+  %kb: ptr = ptradd.ptr %lb_b, %r_kb
+  %vb: ptr = ptradd.ptr %lb_b, %r_vb
+  call riginfer_vec_add_inplace_f32(%q, %qb, %qdim)
+  call riginfer_vec_add_inplace_f32(%k, %kb, %kvdim)
+  call riginfer_vec_add_inplace_f32(%v, %vb, %kvdim)
+  br after_bias(%li_b, %lb_b)
+after_bias(%li2: i64, %lb2: ptr):
+  call riginfer_rope_neox_f32(%q, %pos, %nqh, %hdim, %theta)
+  call riginfer_rope_neox_f32(%k, %pos, %nkvh, %hdim, %theta)
+  %kv_l_off: i64 = mul.i64 %li2, %kv_stride
+  %kc_l: ptr = ptradd.ptr %kcache, %kv_l_off
+  %vc_l: ptr = ptradd.ptr %vcache, %kv_l_off
+  br kv_store_loop(%li2, %lb2, %kc_l, %vc_l, 0:i64)
+kv_store_loop(%li3: i64, %lb3: ptr, %kcl: ptr, %vcl: ptr, %kvh: i64):
+  %h_eoff: i64 = mul.i64 %kvh, %hdim
+  %h_boff: i64 = shl.i64 %h_eoff, 2:i64
+  %khp: ptr = ptradd.ptr %k, %h_boff
+  %vhp: ptr = ptradd.ptr %v, %h_boff
+  call riginfer_kv_cache_append_f16(%kcl, %khp, %pos, %kvh, %nkvh, %hdim)
+  call riginfer_kv_cache_append_f16(%vcl, %vhp, %pos, %kvh, %nkvh, %hdim)
+  %kvh2: i64 = add.i64 %kvh, 1:i64
+  %kv_more: bool = lt.i64 %kvh2, %nkvh
+  br %kv_more, kv_store_loop(%li3, %lb3, %kcl, %vcl, %kvh2), gqa_loop(%li3, %lb3, %kcl, %vcl, 0:i64)
+gqa_loop(%li4: i64, %lb4: ptr, %kcl2: ptr, %vcl2: ptr, %qh: i64):
+  %map_kvh: i64 = div.i64 %qh, %gqa_grp
+  store.i64 %m1p, %map_kvh
+  %q_eoff: i64 = mul.i64 %qh, %hdim
+  %q_boff: i64 = shl.i64 %q_eoff, 2:i64
+  %qhp: ptr = ptradd.ptr %q, %q_boff
+  %ahp: ptr = ptradd.ptr %attn, %q_boff
+  call riginfer_gqa_attn_head_f16(%ahp, %qhp, %kcl2, %vcl2, %meta, %scores, %inv_sq_hd)
+  %qh2: i64 = add.i64 %qh, 1:i64
+  %qh_more: bool = lt.i64 %qh2, %nqh
+  br %qh_more, gqa_loop(%li4, %lb4, %kcl2, %vcl2, %qh2), post_attn(%li4, %lb4)
+post_attn(%li5: i64, %lb5: ptr):
+  store.i64 %rk, %hidden
+  store.i64 %rk1, %qdim
+  %ow: ptr = ptradd.ptr %lb5, %r_ow
+  %os: ptr = ptradd.ptr %lb5, %r_os
+  call riginfer_gemv_dispatch(%rt, %o, %ow, %os, %attn, %rk)
+  call riginfer_vec_add_inplace_f32(%x, %o, %hidden)
+
+  %pnw: ptr = ptradd.ptr %lb5, %r_pnorm
+  call riginfer_rmsnorm_f32(%xn, %x, %pnw, %hidden, %eps)
+  store.i64 %rk, %inter
+  store.i64 %rk1, %hidden
+  %gw: ptr = ptradd.ptr %lb5, %r_gw
+  %gs: ptr = ptradd.ptr %lb5, %r_gs
+  call riginfer_gemv_dispatch(%rt, %gate, %gw, %gs, %xn, %rk)
+  %uw: ptr = ptradd.ptr %lb5, %r_uw
+  %us: ptr = ptradd.ptr %lb5, %r_us
+  call riginfer_gemv_dispatch(%rt, %up, %uw, %us, %xn, %rk)
+  call riginfer_swiglu_f32(%gate, %gate, %up, %inter)
+  store.i64 %rk, %hidden
+  store.i64 %rk1, %inter
+  %dw: ptr = ptradd.ptr %lb5, %r_dw
+  %ds: ptr = ptradd.ptr %lb5, %r_ds
+  call riginfer_gemv_dispatch(%rt, %o, %dw, %ds, %gate, %rk)
+  call riginfer_vec_add_inplace_f32(%x, %o, %hidden)
+
+  %li_next: i64 = add.i64 %li5, 1:i64
+  %l_more: bool = lt.i64 %li_next, %nlayers
+  br %l_more, layer_loop(%li_next), final_stage
+final_stage:
+  %do_lm: bool = ne.i64 %want_logits, 0:i64
+  br %do_lm, compute_lm, skip_lm
+compute_lm:
+  %off_fn: i64 = call hdr_i64(%m, $HDR_OFF_FNORM)
+  %fnw: ptr = ptradd.ptr %m, %off_fn
+  call riginfer_rmsnorm_f32(%xn, %x, %fnw, %hidden, %eps)
+  %off_lw: i64 = call hdr_i64(%m, $HDR_OFF_LM_W)
+  %off_ls: i64 = call hdr_i64(%m, $HDR_OFF_LM_S)
+  %lmw: ptr = ptradd.ptr %m, %off_lw
+  %lms: ptr = ptradd.ptr %m, %off_ls
+  store.i64 %rk, %vocab
+  store.i64 %rk1, %hidden
+  call riginfer_gemv_dispatch(%rt, %logits, %lmw, %lms, %xn, %rk)
+  ret
+skip_lm:
+  ret
+}
+
+fn main(%argc: i64, %argv: ptr, %envp: ptr) -> i64 {
+entry:
+  %bad_args: bool = lt.i64 %argc, 2:i64
+  br %bad_args, err(1:i64), open_model
+open_model:
+  %arg1p: ptr = ptradd.ptr %argv, 8:i64
+  %path: ptr = load.ptr %arg1p
+  %fd: i64 = syscall 257:i64, -100:i64, %path, 0:i64, 0:i64
+  %bad_fd: bool = lt.i64 %fd, 0:i64
+  br %bad_fd, err(2:i64), read_hdr
+read_hdr:
+  %hdr_tmp: ptr = alloca 512:i64
+  %hr: i64 = call read_exact(%fd, %hdr_tmp, 512:i64)
+  %hbad: bool = ne.i64 %hr, 512:i64
+  br %hbad, err(3:i64), mmap_model
+mmap_model:
+  %tot_bytes: i64 = call hdr_i64(%hdr_tmp, $HDR_TOTAL_BYTES)
+  %m_raw: i64 = syscall 9:i64, 0:i64, %tot_bytes, 1:i64, 2:i64, %fd, 0:i64
+  %m_bad: bool = lt.i64 %m_raw, 0:i64
+  br %m_bad, err(4:i64), read_req
+read_req:
+  %cl: i64 = syscall 3:i64, %fd
+  %m: ptr = inttoptr.ptr %m_raw
+  %req: ptr = alloca 32:i64
+  %rr: i64 = call read_exact(0:i64, %req, 32:i64)
+  %rbad: bool = ne.i64 %rr, 32:i64
+  br %rbad, err(5:i64), parse_req
+parse_req:
+  %p_np: ptr = ptradd.ptr %req, 0:i64
+  %n_prompt: i64 = load.i64 %p_np
+  %p_mn: ptr = ptradd.ptr %req, 8:i64
+  %max_new: i64 = load.i64 %p_mn
+  %p_ms: ptr = ptradd.ptr %req, 16:i64
+  %req_max_seq: i64 = load.i64 %p_ms
+  %p_dl: ptr = ptradd.ptr %req, 24:i64
+  %dump_logits: i64 = load.i64 %p_dl
+  %bad_np: bool = le.i64 %n_prompt, 0:i64
+  br %bad_np, err(6:i64), alloc_rt
+alloc_rt:
+  %prompt_bytes: i64 = shl.i64 %n_prompt, 3:i64
+  %prompt_buf: ptr = call mmap_anon(%prompt_bytes)
+  %pr: i64 = call read_exact(0:i64, %prompt_buf, %prompt_bytes)
+  %pbad: bool = ne.i64 %pr, %prompt_bytes
+  br %pbad, err(7:i64), init_bufs
+init_bufs:
+  %min_seq0: i64 = add.i64 %n_prompt, %max_new
+  %min_seq: i64 = add.i64 %min_seq0, 4:i64
+  %use_req: bool = gt.i64 %req_max_seq, %min_seq
+  %max_seq: i64 = select.i64 %use_req, %req_max_seq, %min_seq
+  %vocab: i64 = call hdr_i64(%m, $HDR_VOCAB)
+  %hidden: i64 = call hdr_i64(%m, $HDR_HIDDEN)
+  %inter: i64 = call hdr_i64(%m, $HDR_INTER)
+  %nlayers: i64 = call hdr_i64(%m, $HDR_NLAYERS)
+  %nqh: i64 = call hdr_i64(%m, $HDR_NQH)
+  %nkvh: i64 = call hdr_i64(%m, $HDR_NKVH)
+  %hdim: i64 = call hdr_i64(%m, $HDR_HDIM)
+  %eos_id: i64 = call hdr_i64(%m, $HDR_EOS)
+  %qdim: i64 = mul.i64 %nqh, %hdim
+  %kvdim: i64 = mul.i64 %nkvh, %hdim
+
+  %h_bytes: i64 = shl.i64 %hidden, 2:i64
+  %q_bytes: i64 = shl.i64 %qdim, 2:i64
+  %kv_bytes: i64 = shl.i64 %kvdim, 2:i64
+  %i_bytes: i64 = shl.i64 %inter, 2:i64
+  %v_bytes: i64 = shl.i64 %vocab, 2:i64
+  %sc_bytes: i64 = shl.i64 %max_seq, 2:i64
+  %kv_layer_e: i64 = mul.i64 %max_seq, %kvdim
+  %kv_layer_b: i64 = shl.i64 %kv_layer_e, 1:i64
+  %kv_tot_b: i64 = mul.i64 %nlayers, %kv_layer_b
+
+  %rt: ptr = alloca 160:i64
+  %meta: ptr = alloca 40:i64
+  %job_buf: ptr = alloca 64:i64
+  %x_b: ptr = call mmap_anon(%h_bytes)
+  %xn_b: ptr = call mmap_anon(%h_bytes)
+  %q_b: ptr = call mmap_anon(%q_bytes)
+  %k_b: ptr = call mmap_anon(%kv_bytes)
+  %v_b: ptr = call mmap_anon(%kv_bytes)
+  %a_b: ptr = call mmap_anon(%q_bytes)
+  %o_b: ptr = call mmap_anon(%h_bytes)
+  %g_b: ptr = call mmap_anon(%i_bytes)
+  %u_b: ptr = call mmap_anon(%i_bytes)
+  %l_b: ptr = call mmap_anon(%v_bytes)
+  %s_b: ptr = call mmap_anon(%sc_bytes)
+  %kc_b: ptr = call mmap_anon(%kv_tot_b)
+  %vc_b: ptr = call mmap_anon(%kv_tot_b)
+
+  %rt0: ptr = ptradd.ptr %rt, $RT_MODEL
+  store.ptr %rt0, %m
+  %rt1: ptr = ptradd.ptr %rt, $RT_X
+  store.ptr %rt1, %x_b
+  %rt2: ptr = ptradd.ptr %rt, $RT_XN
+  store.ptr %rt2, %xn_b
+  %rt3: ptr = ptradd.ptr %rt, $RT_Q
+  store.ptr %rt3, %q_b
+  %rt4: ptr = ptradd.ptr %rt, $RT_K
+  store.ptr %rt4, %k_b
+  %rt5: ptr = ptradd.ptr %rt, $RT_V
+  store.ptr %rt5, %v_b
+  %rt6: ptr = ptradd.ptr %rt, $RT_ATTN
+  store.ptr %rt6, %a_b
+  %rt7: ptr = ptradd.ptr %rt, $RT_O
+  store.ptr %rt7, %o_b
+  %rt8: ptr = ptradd.ptr %rt, $RT_GATE
+  store.ptr %rt8, %g_b
+  %rt9: ptr = ptradd.ptr %rt, $RT_UP
+  store.ptr %rt9, %u_b
+  %rt10: ptr = ptradd.ptr %rt, $RT_LOGITS
+  store.ptr %rt10, %l_b
+  %rt11: ptr = ptradd.ptr %rt, $RT_SCORES
+  store.ptr %rt11, %s_b
+  %rt12: ptr = ptradd.ptr %rt, $RT_KCACHE
+  store.ptr %rt12, %kc_b
+  %rt13: ptr = ptradd.ptr %rt, $RT_VCACHE
+  store.ptr %rt13, %vc_b
+  %rt14: ptr = ptradd.ptr %rt, $RT_KV_STRIDE
+  store.i64 %rt14, %kv_layer_b
+  %rt15: ptr = ptradd.ptr %rt, $RT_META
+  store.ptr %rt15, %meta
+  %rt17: ptr = ptradd.ptr %rt, $RT_JOB
+  store.ptr %rt17, %job_buf
+  %use_mt: bool = ge.i64 %hidden, 512:i64
+  br %use_mt, make_pool, no_pool
+make_pool:
+  %pool_p: ptr = call thr_pool_new(3:i64)
+  br store_pool(%pool_p)
+no_pool:
+  br store_pool(0:ptr)
+store_pool(%pool_v: ptr):
+  %rt16: ptr = ptradd.ptr %rt, $RT_POOL
+  store.ptr %rt16, %pool_v
+
+  %lt8: bool = lt.i64 %max_new, 8:i64
+  %gen_bytes0: i64 = select.i64 %lt8, 8:i64, %max_new
+  %gen_bytes: i64 = shl.i64 %gen_bytes0, 3:i64
+  %gen_buf: ptr = call mmap_anon(%gen_bytes)
+
+  %t_pre0: i64 = call clock_mono_ns()
+  br prefill_loop(0:i64)
+prefill_loop(%pi: i64):
+  %poff: i64 = shl.i64 %pi, 3:i64
+  %pp: ptr = ptradd.ptr %prompt_buf, %poff
+  %ptok: i64 = load.i64 %pp
+  %pi2: i64 = add.i64 %pi, 1:i64
+  %is_last_p: bool = eq.i64 %pi2, %n_prompt
+  %w_lg: i64 = zext.i64 %is_last_p
+  call riginfer_forward_token(%rt, %ptok, %pi, %w_lg)
+  %pmore: bool = lt.i64 %pi2, %n_prompt
+  br %pmore, prefill_loop(%pi2), prefill_done
+prefill_done:
+  %t_pre1: i64 = call clock_mono_ns()
+  %prefill_ns: i64 = sub.i64 %t_pre1, %t_pre0
+  %t_dec0: i64 = call clock_mono_ns()
+  %has_gen: bool = gt.i64 %max_new, 0:i64
+  br %has_gen, decode_loop(0:i64, %n_prompt), decode_done(0:i64)
+decode_loop(%step: i64, %pos: i64):
+  %tok: i64 = call riginfer_argmax_f32(%l_b, %vocab)
+  %goff: i64 = shl.i64 %step, 3:i64
+  %gp: ptr = ptradd.ptr %gen_buf, %goff
+  store.i64 %gp, %tok
+  %cnt: i64 = add.i64 %step, 1:i64
+  %is_eos: bool = eq.i64 %tok, %eos_id
+  %at_lim: bool = ge.i64 %cnt, %max_new
+  %stop_now: bool = or.bool %is_eos, %at_lim
+  br %stop_now, decode_done(%cnt), decode_next(%cnt, %tok, %pos)
+decode_next(%cnt2: i64, %tok2: i64, %pos2: i64):
+  call riginfer_forward_token(%rt, %tok2, %pos2, 1:i64)
+  %pos3: i64 = add.i64 %pos2, 1:i64
+  br decode_loop(%cnt2, %pos3)
+decode_done(%n_gen: i64):
+  %t_dec1: i64 = call clock_mono_ns()
+  %decode_ns: i64 = sub.i64 %t_dec1, %t_dec0
+  %resp_hdr: ptr = alloca 24:i64
+  %rh0: ptr = ptradd.ptr %resp_hdr, 0:i64
+  store.i64 %rh0, %n_gen
+  %rh1: ptr = ptradd.ptr %resp_hdr, 8:i64
+  store.i64 %rh1, %prefill_ns
+  %rh2: ptr = ptradd.ptr %resp_hdr, 16:i64
+  store.i64 %rh2, %decode_ns
+  %wr0: i64 = call write_exact(1:i64, %resp_hdr, 24:i64)
+  %gb_out: i64 = shl.i64 %n_gen, 3:i64
+  %has_gout: bool = gt.i64 %gb_out, 0:i64
+  br %has_gout, write_gen, maybe_logits
+write_gen:
+  %wr1: i64 = call write_exact(1:i64, %gen_buf, %gb_out)
+  br maybe_logits
+maybe_logits:
+  %do_lg: bool = ne.i64 %dump_logits, 0:i64
+  br %do_lg, write_logits, ok
+write_logits:
+  %wr2: i64 = call write_exact(1:i64, %l_b, %v_bytes)
+  br ok
+ok:
+  %has_p: bool = ne.ptr %pool_v, 0:ptr
+  br %has_p, join_p, exit_ok
+join_p:
+  call thr_pool_join(%pool_v)
+  br exit_ok
+exit_ok:
+  ret 0:i64
+err(%code: i64):
+  ret %code
+}
