@@ -1,0 +1,429 @@
+{
+  "track1_riginfer_stage2": {
+    "rwt_preset_mib": {
+      "rai3-0.5b": 196.16,
+      "rai3-1.5b": 689.3,
+      "rai3-7b": 3365.47,
+      "rai3-14b": 6778.75
+    },
+    "jit_static_kernels": {
+      "8x896_0.5b": {
+        "kernel_name": "k_rwt_05b_8x896",
+        "rows": 8,
+        "cols": 896,
+        "workgroup_size": 128,
+        "unroll_words": 2,
+        "footprint": {
+          "rows": 8,
+          "cols": 896,
+          "w_q4_bytes": 3584,
+          "scales_f16_bytes": 224,
+          "x_bytes": 3584,
+          "out_bytes": 32,
+          "total_bytes": 7424,
+          "bpw": 4.25
+        },
+        "spirv": {
+          "compile_ok": true,
+          "spirv_bytes": 3868,
+          "compile_ms": 0.767,
+          "spirv_val_available": true,
+          "spirv_val_ok": true,
+          "error": null
+        },
+        "cpu_dispatch_checked": true,
+        "cpu_dispatch_passed": true,
+        "max_abs_err": 4.5e-06
+      },
+      "12x512_unroll2": {
+        "kernel_name": "k_rwt_u2_12x512",
+        "rows": 12,
+        "cols": 512,
+        "workgroup_size": 128,
+        "unroll_words": 2,
+        "footprint": {
+          "rows": 12,
+          "cols": 512,
+          "w_q4_bytes": 3072,
+          "scales_f16_bytes": 192,
+          "x_bytes": 2048,
+          "out_bytes": 48,
+          "total_bytes": 5360,
+          "bpw": 4.25
+        },
+        "spirv": {
+          "compile_ok": true,
+          "spirv_bytes": 5804,
+          "compile_ms": 0.591,
+          "spirv_val_available": true,
+          "spirv_val_ok": true,
+          "error": null
+        },
+        "cpu_dispatch_checked": true,
+        "cpu_dispatch_passed": true,
+        "max_abs_err": 7.6e-06
+      },
+      "3584x3584_7b_spirv": {
+        "kernel_name": "k_rwt_7b_3584",
+        "rows": 3584,
+        "cols": 3584,
+        "workgroup_size": 128,
+        "unroll_words": 2,
+        "footprint": {
+          "rows": 3584,
+          "cols": 3584,
+          "w_q4_bytes": 6422528,
+          "scales_f16_bytes": 401408,
+          "x_bytes": 14336,
+          "out_bytes": 14336,
+          "total_bytes": 6852608,
+          "bpw": 4.25
+        },
+        "spirv": {
+          "compile_ok": true,
+          "spirv_bytes": 5844,
+          "compile_ms": 0.603,
+          "spirv_val_available": true,
+          "spirv_val_ok": true,
+          "error": null
+        },
+        "cpu_dispatch_checked": false,
+        "cpu_dispatch_passed": null,
+        "max_abs_err": null
+      }
+    },
+    "rigtwin_rwt_q4_differential": {
+      "passed": true,
+      "fuzz_iters": 1024,
+      "k_sizes_tested": [
+        64,
+        128,
+        192,
+        256,
+        896
+      ],
+      "gpu_cpu_dispatch_shape": [
+        5,
+        896
+      ],
+      "compile_ms": 0.962,
+      "run_ms": 4.999,
+      "exit_code": 0,
+      "spirv": {
+        "compile_ok": true,
+        "spirv_bytes": 4260,
+        "compile_ms": 0.623,
+        "spirv_val_available": true,
+        "spirv_val_ok": true,
+        "error": null
+      },
+      "error": null
+    },
+    "tree_ngram_vs_linear": {
+      "train_wire_fns": 233,
+      "eval_riginfer_wire_fns": 18,
+      "wire_vocab_size": 1200,
+      "cold_function": {
+        "eval_sequences": 18,
+        "total_decoded_tokens": 2008,
+        "use_rolling_session": false,
+        "linear_m": 16,
+        "tree_nodes": 22,
+        "tree_branch": 3,
+        "linear_verify_steps": 1381,
+        "tree_verify_steps": 1229,
+        "linear_tokens_per_step": 1.454,
+        "tree_tokens_per_step": 1.6338,
+        "tree_over_linear_step_speedup": 1.1237,
+        "tree_gain_pct": 12.37,
+        "mean_linear_draft_nodes": 15.13,
+        "mean_tree_draft_nodes": 19.72
+      },
+      "rolling_rigsession": {
+        "eval_sequences": 18,
+        "total_decoded_tokens": 2008,
+        "use_rolling_session": true,
+        "linear_m": 16,
+        "tree_nodes": 22,
+        "tree_branch": 3,
+        "linear_verify_steps": 1279,
+        "tree_verify_steps": 1131,
+        "linear_tokens_per_step": 1.57,
+        "tree_tokens_per_step": 1.7754,
+        "tree_over_linear_step_speedup": 1.1309,
+        "tree_gain_pct": 13.09,
+        "mean_linear_draft_nodes": 15.1,
+        "mean_tree_draft_nodes": 19.66
+      }
+    }
+  },
+  "track2_puny1_rsi": {
+    "cold_scorecard": {
+      "cycle_id": "rsi_febb638436d2",
+      "timestamp_utc": "2026-12-02T12:43:30Z",
+      "generation": "rai3_stage2_cold",
+      "rsi_level_achieved": 3,
+      "workspace_id": "riginfer_full_18fn",
+      "target_subsystem": "RigInfer",
+      "checkpoint_tag": "rai3_v6_cascade",
+      "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+      "accepted": true,
+      "rolled_back": false,
+      "rollback_reason": null,
+      "nodes_passed": 18,
+      "nodes_total": 18,
+      "autonomous_local_ratio": 1.0,
+      "frontier_tokens_spent": 846,
+      "system_a_baseline_tokens": 4747,
+      "frontier_compression_ratio": 5.611,
+      "frontier_tokens_per_verified_improvement": 846.0,
+      "all_outer_oracles_passed": true,
+      "rigmutant_passed": true,
+      "rigmutant_mean_true_kill_rate": 0.9847,
+      "rigtwin_passed": true,
+      "total_elapsed_ms": 3676.23
+    },
+    "warm_scorecard": {
+      "cycle_id": "rsi_2f1b00a49243",
+      "timestamp_utc": "2026-12-02T12:43:30Z",
+      "generation": "rai3_stage2_warm",
+      "rsi_level_achieved": 3,
+      "workspace_id": "riginfer_full_18fn",
+      "target_subsystem": "RigInfer",
+      "checkpoint_tag": "rai3_v6_cascade",
+      "compiler_revision": "f51bb956dfee19fe331b2939d0148fd5dea3394e",
+      "accepted": true,
+      "rolled_back": false,
+      "rollback_reason": null,
+      "nodes_passed": 18,
+      "nodes_total": 18,
+      "autonomous_local_ratio": 1.0,
+      "frontier_tokens_spent": 0,
+      "system_a_baseline_tokens": 4747,
+      "frontier_compression_ratio": 4747.0,
+      "frontier_tokens_per_verified_improvement": 0.0,
+      "all_outer_oracles_passed": true,
+      "rigmutant_passed": true,
+      "rigmutant_mean_true_kill_rate": null,
+      "rigtwin_passed": true,
+      "total_elapsed_ms": 95.51
+    },
+    "cold_frontier_compression": 5.611,
+    "cold_puny1_rlvr_reward": 5.0,
+    "warm_cache_hits": 18,
+    "sft_export": {
+      "exported": 2,
+      "skipped_quality": 0,
+      "skipped_eval_leak": 0
+    },
+    "rlvr_export": {
+      "exported": 2,
+      "skipped_eval_leak": 0
+    },
+    "calibrated_router_profile": {
+      "checkpoint_tag": "rai3_v6_cascade",
+      "priors": {
+        "nano_0.5b": {
+          "pure_scalar": {
+            "alpha": 8.2,
+            "beta": 1.8,
+            "expected_pass_rate": 0.82,
+            "mean_latency_ms": 160.0
+          },
+          "float_mem": {
+            "alpha": 7.5,
+            "beta": 2.5,
+            "expected_pass_rate": 0.75,
+            "mean_latency_ms": 190.0
+          },
+          "gpu_kernel": {
+            "alpha": 9.2,
+            "beta": 0.8,
+            "expected_pass_rate": 0.92,
+            "mean_latency_ms": 180.0
+          },
+          "quant_pack": {
+            "alpha": 4.0,
+            "beta": 6.0,
+            "expected_pass_rate": 0.4,
+            "mean_latency_ms": 220.0
+          },
+          "f16_kv": {
+            "alpha": 4.5,
+            "beta": 5.5,
+            "expected_pass_rate": 0.45,
+            "mean_latency_ms": 210.0
+          },
+          "transcendental": {
+            "alpha": 5.0,
+            "beta": 5.0,
+            "expected_pass_rate": 0.5,
+            "mean_latency_ms": 220.0
+          },
+          "composite_dag": {
+            "alpha": 5.5,
+            "beta": 4.5,
+            "expected_pass_rate": 0.55,
+            "mean_latency_ms": 220.0
+          },
+          "gpu_subgroup": {
+            "alpha": 1.5,
+            "beta": 8.5,
+            "expected_pass_rate": 0.15,
+            "mean_latency_ms": 260.0
+          }
+        },
+        "nano_1.5b": {
+          "pure_scalar": {
+            "alpha": 10.4,
+            "beta": 0.6,
+            "expected_pass_rate": 0.9455,
+            "mean_latency_ms": 170.5
+          },
+          "float_mem": {
+            "alpha": 13.0,
+            "beta": 1.0,
+            "expected_pass_rate": 0.9286,
+            "mean_latency_ms": 99.4
+          },
+          "gpu_kernel": {
+            "alpha": 10.6,
+            "beta": 0.5,
+            "expected_pass_rate": 0.955,
+            "mean_latency_ms": 177.9
+          },
+          "quant_pack": {
+            "alpha": 7.6,
+            "beta": 2.4,
+            "expected_pass_rate": 0.76,
+            "mean_latency_ms": 260.0
+          },
+          "f16_kv": {
+            "alpha": 7.8,
+            "beta": 2.2,
+            "expected_pass_rate": 0.78,
+            "mean_latency_ms": 250.0
+          },
+          "transcendental": {
+            "alpha": 7.4,
+            "beta": 2.6,
+            "expected_pass_rate": 0.74,
+            "mean_latency_ms": 270.0
+          },
+          "composite_dag": {
+            "alpha": 8.4,
+            "beta": 1.6,
+            "expected_pass_rate": 0.84,
+            "mean_latency_ms": 260.0
+          },
+          "gpu_subgroup": {
+            "alpha": 3.5,
+            "beta": 6.5,
+            "expected_pass_rate": 0.35,
+            "mean_latency_ms": 340.0
+          }
+        },
+        "nano_7b": {
+          "pure_scalar": {
+            "alpha": 9.7,
+            "beta": 0.5,
+            "expected_pass_rate": 0.951,
+            "mean_latency_ms": 520.0
+          },
+          "float_mem": {
+            "alpha": 9.5,
+            "beta": 0.5,
+            "expected_pass_rate": 0.95,
+            "mean_latency_ms": 580.0
+          },
+          "gpu_kernel": {
+            "alpha": 9.8,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9515,
+            "mean_latency_ms": 540.0
+          },
+          "quant_pack": {
+            "alpha": 12.1,
+            "beta": 0.9,
+            "expected_pass_rate": 0.9308,
+            "mean_latency_ms": 332.0
+          },
+          "f16_kv": {
+            "alpha": 10.2,
+            "beta": 0.8,
+            "expected_pass_rate": 0.9273,
+            "mean_latency_ms": 498.2
+          },
+          "transcendental": {
+            "alpha": 11.0,
+            "beta": 1.0,
+            "expected_pass_rate": 0.9167,
+            "mean_latency_ms": 419.5
+          },
+          "composite_dag": {
+            "alpha": 14.3,
+            "beta": 0.7,
+            "expected_pass_rate": 0.9533,
+            "mean_latency_ms": 214.1
+          },
+          "gpu_subgroup": {
+            "alpha": 8.2,
+            "beta": 2.8,
+            "expected_pass_rate": 0.7455,
+            "mean_latency_ms": 630.2
+          }
+        },
+        "frontier_direct": {
+          "pure_scalar": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "float_mem": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "gpu_kernel": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "quant_pack": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "f16_kv": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "transcendental": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "composite_dag": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          },
+          "gpu_subgroup": {
+            "alpha": 9.9,
+            "beta": 0.5,
+            "expected_pass_rate": 0.9519,
+            "mean_latency_ms": 2500.0
+          }
+        }
+      }
+    }
+  }
+}
