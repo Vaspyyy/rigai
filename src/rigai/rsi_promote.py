@@ -30,7 +30,7 @@ from typing import Any, Callable, Sequence
 
 from rigai.compiler import compile_rig, default_rigc_bin, get_rigc_git_revision
 from rigai.rig_source import sha256_text
-from rigai.riginfer_backend import RigInferRunResult, run_riginfer_engine, sha256_file
+from rigai.riginfer_backend import RigInferRunResult, RigInferSession, run_riginfer_engine, sha256_file
 from rigai.rwt_model import RwtmModel, qwen2_rwtm_generate_ref, write_rwtm_model
 
 
@@ -300,6 +300,11 @@ class RuntimePromoter:
         parity_prompt: Sequence[int],
         parity_max_new: int = 8,
         regression_check_fn: Callable[[Path], tuple[int, int]] | None = None,
+        bench_model_path: Path | None = None,
+        bench_prompt: Sequence[int] | None = None,
+        bench_max_new: int | None = None,
+        extra_args: Sequence[str] = (),
+        persistent_bench: bool = False,
     ) -> PromotionResult:
         """Compile, parity-check, regression-check, benchmark, and stage/promote a candidate runtime."""
         active_before = self.registry.active_rev
@@ -344,6 +349,7 @@ class RuntimePromoter:
                     parity_prompt,
                     max_new_tokens=parity_max_new,
                     dump_logits=True,
+                    extra_args=extra_args,
                 )
             except Exception as exc:
                 return PromotionResult(
@@ -382,17 +388,33 @@ class RuntimePromoter:
             speedup_x: float | None = None
             if active_before is not None:
                 act_bin = self.registry.active_binary()
+                bm_path = bench_model_path if bench_model_path is not None else mp
+                bm_prompt = bench_prompt if bench_prompt is not None else parity_prompt
+                bm_max_new = bench_max_new if bench_max_new is not None else parity_max_new
                 act_samples: list[float] = []
                 cand_samples: list[float] = []
-                for _ in range(max(1, self.gate.bench_repeats)):
-                    ra: RigInferRunResult = run_riginfer_engine(
-                        act_bin, mp, parity_prompt, max_new_tokens=parity_max_new, dump_logits=False
-                    )
-                    rc: RigInferRunResult = run_riginfer_engine(
-                        art.binary_path, mp, parity_prompt, max_new_tokens=parity_max_new, dump_logits=False
-                    )
-                    act_samples.append(ra.prefill_ms + ra.decode_ms)
-                    cand_samples.append(rc.prefill_ms + rc.decode_ms)
+                reps = max(1, self.gate.bench_repeats)
+                if persistent_bench:
+                    with RigInferSession(act_bin, bm_path, extra_args=extra_args) as sa:
+                        sa.generate(bm_prompt, max_new_tokens=bm_max_new)  # warmup
+                        for _ in range(reps):
+                            ra = sa.generate(bm_prompt, max_new_tokens=bm_max_new)
+                            act_samples.append(ra.prefill_ms + ra.decode_ms)
+                    with RigInferSession(art.binary_path, bm_path, extra_args=extra_args) as sc:
+                        sc.generate(bm_prompt, max_new_tokens=bm_max_new)  # warmup
+                        for _ in range(reps):
+                            rc = sc.generate(bm_prompt, max_new_tokens=bm_max_new)
+                            cand_samples.append(rc.prefill_ms + rc.decode_ms)
+                else:
+                    for _ in range(reps):
+                        ra = run_riginfer_engine(
+                            act_bin, bm_path, bm_prompt, max_new_tokens=bm_max_new, dump_logits=False, extra_args=extra_args
+                        )
+                        rc = run_riginfer_engine(
+                            art.binary_path, bm_path, bm_prompt, max_new_tokens=bm_max_new, dump_logits=False, extra_args=extra_args
+                        )
+                        act_samples.append(ra.prefill_ms + ra.decode_ms)
+                        cand_samples.append(rc.prefill_ms + rc.decode_ms)
                 act_med_ms = round(statistics.median(act_samples), 4)
                 cand_med_ms = round(statistics.median(cand_samples), 4)
                 speedup_x = round(act_med_ms / max(1e-6, cand_med_ms), 4)

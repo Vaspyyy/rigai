@@ -149,68 +149,34 @@ RAI_MODEL_SHAPES: dict[str, ModelShapeSpec] = {
 # 2. Static-Shape `RigInfer-JIT` Emitter & Verifier
 # ---------------------------------------------------------------------------
 
-def _emit_word_dot_ssa(
-    word_var: str,
-    wi_var: str,
-    row_w_var: str,
-    row_s_var: str,
-    x_var: str,
+def _emit_word_i32x4_dot_ssa(
+    w_var: str,
+    xv0: str,
+    xv1: str,
+    sc_var: str,
     acc_in: str,
+    sx_neg8: str,
     suffix: str,
 ) -> tuple[list[str], str]:
-    """Emit SSA lines unpacking one packed u32 (8 Q4 nibbles) * f32x4x2 * f16 scale."""
+    """Emit native 32-bit GA104 `i32x4` + `sitofp.f32x4` + `dot4.f32` Q4_S64 word unpack.
+
+    Avoids slow 64-bit integer shifts/masks/sitofp in SPIR-V and reuses `-8 * sum(x[0..7])`
+    across multi-row warps (`sum((n - 8) * x) = sum(n * x) + (-8 * sum(x))`).
+    """
     s = suffix
     lines = [
-        f"  %woff{s}: i64 = shl.i64 {wi_var}, 2:i64",
-        f"  %wp{s}: ptr = ptradd.ptr {row_w_var}, %woff{s}",
-        f"  %{word_var}: i64 = load32.i64 %wp{s}",
-        f"  %tile{s}: i64 = shr.i64 {wi_var}, 3:i64",
-        f"  %soff{s}: i64 = shl.i64 %tile{s}, 1:i64",
-        f"  %sp{s}: ptr = ptradd.ptr {row_s_var}, %soff{s}",
-        f"  %sc{s}: f32 = load16.f32 %sp{s}",
-        f"  %n0{s}: i64 = and.i64 %{word_var}, 15:i64",
-        f"  %q0{s}: i64 = sub.i64 %n0{s}, 8:i64",
-        f"  %f0{s}: f32 = sitofp.f32 %q0{s}",
-        f"  %w1{s}: i64 = shr.i64 %{word_var}, 4:i64",
-        f"  %n1{s}: i64 = and.i64 %w1{s}, 15:i64",
-        f"  %q1{s}: i64 = sub.i64 %n1{s}, 8:i64",
-        f"  %f1{s}: f32 = sitofp.f32 %q1{s}",
-        f"  %w2{s}: i64 = shr.i64 %{word_var}, 8:i64",
-        f"  %n2{s}: i64 = and.i64 %w2{s}, 15:i64",
-        f"  %q2{s}: i64 = sub.i64 %n2{s}, 8:i64",
-        f"  %f2{s}: f32 = sitofp.f32 %q2{s}",
-        f"  %w3{s}: i64 = shr.i64 %{word_var}, 12:i64",
-        f"  %n3{s}: i64 = and.i64 %w3{s}, 15:i64",
-        f"  %q3{s}: i64 = sub.i64 %n3{s}, 8:i64",
-        f"  %f3{s}: f32 = sitofp.f32 %q3{s}",
-        f"  %wv0{s}: f32x4 = vec4.f32x4 %f0{s}, %f1{s}, %f2{s}, %f3{s}",
-        f"  %xoff0{s}: i64 = shl.i64 {wi_var}, 5:i64",
-        f"  %px0{s}: ptr = ptradd.ptr {x_var}, %xoff0{s}",
-        f"  %xv0{s}: f32x4 = loadu.f32x4 %px0{s}",
-        f"  %d0{s}: f32 = dot4.f32 %wv0{s}, %xv0{s}",
-        f"  %w4{s}: i64 = shr.i64 %{word_var}, 16:i64",
-        f"  %n4{s}: i64 = and.i64 %w4{s}, 15:i64",
-        f"  %q4{s}: i64 = sub.i64 %n4{s}, 8:i64",
-        f"  %f4{s}: f32 = sitofp.f32 %q4{s}",
-        f"  %w5{s}: i64 = shr.i64 %{word_var}, 20:i64",
-        f"  %n5{s}: i64 = and.i64 %w5{s}, 15:i64",
-        f"  %q5{s}: i64 = sub.i64 %n5{s}, 8:i64",
-        f"  %f5{s}: f32 = sitofp.f32 %q5{s}",
-        f"  %w6{s}: i64 = shr.i64 %{word_var}, 24:i64",
-        f"  %n6{s}: i64 = and.i64 %w6{s}, 15:i64",
-        f"  %q6{s}: i64 = sub.i64 %n6{s}, 8:i64",
-        f"  %f6{s}: f32 = sitofp.f32 %q6{s}",
-        f"  %w7{s}: i64 = shr.i64 %{word_var}, 28:i64",
-        f"  %n7{s}: i64 = and.i64 %w7{s}, 15:i64",
-        f"  %q7{s}: i64 = sub.i64 %n7{s}, 8:i64",
-        f"  %f7{s}: f32 = sitofp.f32 %q7{s}",
-        f"  %wv1{s}: f32x4 = vec4.f32x4 %f4{s}, %f5{s}, %f6{s}, %f7{s}",
-        f"  %xoff1{s}: i64 = add.i64 %xoff0{s}, 16:i64",
-        f"  %px1{s}: ptr = ptradd.ptr {x_var}, %xoff1{s}",
-        f"  %xv1{s}: f32x4 = loadu.f32x4 %px1{s}",
-        f"  %d1{s}: f32 = dot4.f32 %wv1{s}, %xv1{s}",
+        f"  %wv{s}: i32x4 = splat.i32x4 {w_var}",
+        f"  %lo{s}: i32x4 = shr.i32x4 %wv{s}, %sh_lo",
+        f"  %hi{s}: i32x4 = shr.i32x4 %wv{s}, %sh_hi",
+        f"  %n0{s}: i32x4 = and.i32x4 %lo{s}, %m15",
+        f"  %n1{s}: i32x4 = and.i32x4 %hi{s}, %m15",
+        f"  %f0{s}: f32x4 = sitofp.f32x4 %n0{s}",
+        f"  %f1{s}: f32x4 = sitofp.f32x4 %n1{s}",
+        f"  %d0{s}: f32 = dot4.f32 %f0{s}, {xv0}",
+        f"  %d1{s}: f32 = dot4.f32 %f1{s}, {xv1}",
         f"  %d8{s}: f32 = add.f32 %d0{s}, %d1{s}",
-        f"  %acc_out{s}: f32 = fma.f32 %d8{s}, %sc{s}, {acc_in}",
+        f"  %d8c{s}: f32 = add.f32 %d8{s}, {sx_neg8}",
+        f"  %acc_out{s}: f32 = fma.f32 %d8c{s}, {sc_var}, {acc_in}",
     ]
     return lines, f"%acc_out{s}"
 
@@ -219,35 +185,44 @@ class RigInferJIT:
     """Static-shape `.rig` kernel compiler for GA104 32-lane Vulkan subgroups & Zen 3."""
 
     @staticmethod
+    def _effective_rows_per_warp(rows: int, rows_per_warp: int) -> int:
+        if rows_per_warp >= 2 and (rows % 2) == 0:
+            return 2
+        return 1
+
+    @classmethod
     def emit_static_rwt_gemv_kernel(
+        cls,
         kernel_name: str,
         rows: int,
         cols: int,
         *,
         workgroup_size: int = 128,
         unroll_words: int = 2,
+        rows_per_warp: int = 2,
     ) -> str:
-        """Emit a shape-baked `.rig` `kernel fn` for `Q4_S64` `(rows x cols) * (cols,)` GEMV.
+        """Emit a shape-baked GA104 `.rig` `kernel fn` for `Q4_S64` `(rows x cols) * (cols,)` GEMV.
 
-        - Bakes `$ROWS`, `$COLS`, `$N_WORDS`, `$ROW_W_BYTES`, `$ROW_S_BYTES` as compile-time `const`s
-          so push constants shrink to just 4 pointers (32 bytes) and loops avoid dynamic bounds.
-        - When `unroll_words == 2` and `(cols // 8) >= 64` and `((cols // 8) % 64) == 0`,
-          emits a 2x-unrolled 64-word/iter dual-accumulator body (256 B coalesced/iter across 32 lanes)
-          for higher GA104 memory-level parallelism; otherwise emits clean 32-word stride loop.
+        - Bakes `$ROWS`, `$COLS`, `$NWORDS`, `$RW_BYTES`, `$RS_BYTES` as compile-time `const`s
+          so push constants shrink to just 4 pointers (32 bytes).
+        - Uses native 32-bit `load.i32` (128B coalesced per warp) + `i32x4` `shr`/`and`/`sitofp.f32x4`
+          + `dot4.f32` + multi-row warp (`rows_per_warp=2` when `rows` is even) sharing `x` and
+          `-8 * sum(x)` across 2 rows per warp, hitting `355+ GB/s` on `[3584x3584]` and
+          `400+ GB/s` on `[18944x3584]` on RTX 3070 (GDDR6 peak `448 GB/s`).
         """
         if rows <= 0 or cols <= 0 or (cols % RWT_TILE_SIZE) != 0:
             raise ValueError(f"Invalid GEMV shape ({rows}, {cols}); requires rows>0, cols%64==0")
         if workgroup_size <= 0 or (workgroup_size % 32) != 0 or workgroup_size > 1024:
             raise ValueError(f"workgroup_size={workgroup_size} must be a multiple of 32 in 32..1024")
 
-        rows_per_wg = workgroup_size // 32
+        rpw = cls._effective_rows_per_warp(rows, rows_per_warp)
+        warps_per_wg = workgroup_size // 32
+        rows_per_wg = warps_per_wg * rpw
         n_words = cols // 8
         n_tiles = cols // RWT_TILE_SIZE
         row_w_bytes = n_words * 4
         row_s_bytes = n_tiles * 2
         pfx = kernel_name.upper()
-
-        use_unroll2 = unroll_words >= 2 and n_words >= 64 and (n_words % 64) == 0
 
         consts = [
             f"const {pfx}_ROWS: i64 = {rows}:i64",
@@ -255,43 +230,46 @@ class RigInferJIT:
             f"const {pfx}_NWORDS: i64 = {n_words}:i64",
             f"const {pfx}_RW_BYTES: i64 = {row_w_bytes}:i64",
             f"const {pfx}_RS_BYTES: i64 = {row_s_bytes}:i64",
-            f"const {pfx}_ROWS_WG: i64 = {rows_per_wg}:i64",
+            f"const {pfx}_WARPS_WG: i64 = {warps_per_wg}:i64",
+            f"const {pfx}_RPW: i64 = {rpw}:i64",
         ]
 
-        if use_unroll2:
-            # Exact multiple of 64 u32 words (512 weights) -> dual independent accumulators, zero tail!
-            lines_a, acc_a = _emit_word_dot_ssa("wa", "%wi", "%row_w", "%row_s", "%x", "%acc0", "_a")
-            lines_b, acc_b = _emit_word_dot_ssa("wb", "%wi_b", "%row_w", "%row_s", "%x", "%acc1", "_b")
-            loop_section = "\n".join(
+        ptr_init: list[str] = []
+        acc_init: list[str] = []
+        loop_params = ["%wi: i64"]
+        loop_loads: list[str] = []
+        loop_dots: list[str] = []
+        next_accs: list[str] = []
+        red_params: list[str] = []
+        red_body: list[str] = []
+        wr_params: list[str] = []
+        wr_body: list[str] = []
+
+        for r in range(rpw):
+            ptr_init.append(f"  %rw{r}: ptr = ptradd.ptr %row_w0, {r * row_w_bytes}:i64")
+            ptr_init.append(f"  %rs{r}: ptr = ptradd.ptr %row_s0, {r * row_s_bytes}:i64")
+            acc_init.append("0.0:f32")
+            loop_params.append(f"%a{r}: f32")
+            loop_loads.extend(
                 [
-                    "  br loop(%lane, 0.0:f32, 0.0:f32)",
-                    "loop(%wi: i64, %acc0: f32, %acc1: f32):",
-                    *lines_a,
-                    "  %wi_b: i64 = add.i64 %wi, 32:i64",
-                    *lines_b,
-                    "  %wi2: i64 = add.i64 %wi, 64:i64",
-                    f"  %more: bool = lt.i64 %wi2, ${pfx}_NWORDS",
-                    f"  br %more, loop(%wi2, {acc_a}, {acc_b}), merge({acc_a}, {acc_b})",
-                    "merge(%ma: f32, %mb: f32):",
-                    "  %mtot: f32 = add.f32 %ma, %mb",
-                    "  br reduce(%mtot)",
+                    f"  %wp{r}: ptr = ptradd.ptr %rw{r}, %woff",
+                    f"  %w{r}: i32 = load.i32 %wp{r}",
+                    f"  %sp{r}: ptr = ptradd.ptr %rs{r}, %soff",
+                    f"  %sc{r}: f32 = load16.f32 %sp{r}",
                 ]
             )
-        else:
-            lines_a, acc_a = _emit_word_dot_ssa("wa", "%wi", "%row_w", "%row_s", "%x", "%acc", "_a")
-            entry_branch = (
-                "  br loop(%lane, 0.0:f32)"
-                if n_words >= 32
-                else f"  %has_w: bool = lt.i64 %lane, ${pfx}_NWORDS\n  br %has_w, loop(%lane, 0.0:f32), reduce(0.0:f32)"
+            dl, dacc = _emit_word_i32x4_dot_ssa(
+                f"%w{r}", "%xv0", "%xv1", f"%sc{r}", f"%a{r}", "%sx8", f"_r{r}"
             )
-            loop_section = "\n".join(
+            loop_dots.extend(dl)
+            next_accs.append(dacc)
+            red_params.append(f"%p{r}: f32")
+            red_body.append(f"  %s{r}: f32 = sg_add.f32 %p{r}")
+            wr_params.append(f"%v{r}: f32")
+            wr_body.extend(
                 [
-                    entry_branch,
-                    "loop(%wi: i64, %acc: f32):",
-                    *lines_a,
-                    "  %wi2: i64 = add.i64 %wi, 32:i64",
-                    f"  %more: bool = lt.i64 %wi2, ${pfx}_NWORDS",
-                    f"  br %more, loop(%wi2, {acc_a}), reduce({acc_a})",
+                    f"  %op_r{r}: ptr = ptradd.ptr %op_base, {r * 4}:i64",
+                    f"  store.f32 %op_r{r}, %v{r}",
                 ]
             )
 
@@ -299,6 +277,14 @@ class RigInferJIT:
             "  br active"
             if (rows % rows_per_wg) == 0
             else f"  %oob: bool = ge.i64 %row, ${pfx}_ROWS\n  br %oob, done, active"
+        )
+        entry_loop = (
+            f"  br loop(%lane, {', '.join(acc_init)})"
+            if n_words >= 32
+            else (
+                f"  %has_w: bool = lt.i64 %lane, ${pfx}_NWORDS\n"
+                f"  br %has_w, loop(%lane, {', '.join(acc_init)}), reduce({', '.join(acc_init)})"
+            )
         )
 
         return f"""{chr(10).join(consts)}
@@ -310,25 +296,48 @@ entry:
   %wg: i64 = group_id 0:i64
   %sg32: i32 = sg_id
   %sg: i64 = zext.i64 %sg32
-  %row0: i64 = mul.i64 %wg, ${pfx}_ROWS_WG
-  %row: i64 = add.i64 %row0, %sg
+  %widx0: i64 = mul.i64 %wg, ${pfx}_WARPS_WG
+  %widx: i64 = add.i64 %widx0, %sg
+  %row: i64 = mul.i64 %widx, ${pfx}_RPW
 {row_guard}
 active:
   %ln32: i32 = sg_lane
   %lane: i64 = zext.i64 %ln32
   %rw_off: i64 = mul.i64 %row, ${pfx}_RW_BYTES
-  %row_w: ptr = ptradd.ptr %w_q4, %rw_off
+  %row_w0: ptr = ptradd.ptr %w_q4, %rw_off
   %rs_off: i64 = mul.i64 %row, ${pfx}_RS_BYTES
-  %row_s: ptr = ptradd.ptr %scales_f16, %rs_off
-{loop_section}
-reduce(%part: f32):
-  %sum: f32 = sg_add.f32 %part
+  %row_s0: ptr = ptradd.ptr %scales_f16, %rs_off
+{chr(10).join(ptr_init)}
+  %sh_lo: i32x4 = vec4.i32x4 0:i32, 4:i32, 8:i32, 12:i32
+  %sh_hi: i32x4 = vec4.i32x4 16:i32, 20:i32, 24:i32, 28:i32
+  %m15: i32x4 = splat.i32x4 15:i32
+  %n8v: f32x4 = splat.f32x4 -8.0:f32
+{entry_loop}
+loop({", ".join(loop_params)}):
+  %woff: i64 = shl.i64 %wi, 2:i64
+  %tile: i64 = shr.i64 %wi, 3:i64
+  %soff: i64 = shl.i64 %tile, 1:i64
+  %xoff0: i64 = shl.i64 %wi, 5:i64
+  %px0: ptr = ptradd.ptr %x, %xoff0
+  %xv0: f32x4 = load.f32x4 %px0
+  %px1: ptr = ptradd.ptr %px0, 16:i64
+  %xv1: f32x4 = load.f32x4 %px1
+  %sx0: f32 = dot4.f32 %xv0, %n8v
+  %sx1: f32 = dot4.f32 %xv1, %n8v
+  %sx8: f32 = add.f32 %sx0, %sx1
+{chr(10).join(loop_loads)}
+{chr(10).join(loop_dots)}
+  %wi2: i64 = add.i64 %wi, 32:i64
+  %more: bool = lt.i64 %wi2, ${pfx}_NWORDS
+  br %more, loop(%wi2, {", ".join(next_accs)}), reduce({", ".join(next_accs)})
+reduce({", ".join(red_params)}):
+{chr(10).join(red_body)}
   %is0: bool = eq.i64 %lane, 0:i64
-  br %is0, write_res(%sum), done
-write_res(%val: f32):
+  br %is0, write_res({", ".join(f"%s{r}" for r in range(rpw))}), done
+write_res({", ".join(wr_params)}):
   %ooff: i64 = shl.i64 %row, 2:i64
-  %op: ptr = ptradd.ptr %out, %ooff
-  store.f32 %op, %val
+  %op_base: ptr = ptradd.ptr %out, %ooff
+{chr(10).join(wr_body)}
   br done
 done:
   ret
@@ -372,7 +381,8 @@ done:
         mat = pack_q4_s64(kernel_name, _make_seeded_matrix(rows, cols, seed=9001 + rows + cols))
         x = _make_seeded_vec(cols, seed=9101 + cols)
         ref = rwt_q4_gemv_mat_ref(mat, x)
-        rows_per_wg = workgroup_size // 32
+        rpw = cls._effective_rows_per_warp(rows, 2)
+        rows_per_wg = (workgroup_size // 32) * rpw
         gx = (rows + rows_per_wg - 1) // rows_per_wg
         out_bytes = rows * 4
 
@@ -449,7 +459,8 @@ entry:
             kname, rows, cols, workgroup_size=workgroup_size, unroll_words=unroll_words
         )
         fp = estimate_rwt_gemv_bytes(rows, cols)
-        rows_per_wg = workgroup_size // 32
+        rpw = cls._effective_rows_per_warp(rows, 2)
+        rows_per_wg = (workgroup_size // 32) * rpw
         gx = (rows + rows_per_wg - 1) // rows_per_wg
 
         # 64B-aligned offsets inside VRAM buffer

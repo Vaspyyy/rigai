@@ -15,7 +15,7 @@ from typing import Sequence
 
 import pytest
 
-from rigai.compiler import default_rigc_bin
+from rigai.compiler import compile_rig, default_rigc_bin
 from rigai.protocol import (
     AcceptanceSpec,
     BudgetSpec,
@@ -27,11 +27,13 @@ from rigai.protocol import (
 from rigai.rig_source import replace_function_body
 from rigai.riginfer_backend import (
     RIGINFER_ENGINE_FIXTURE,
+    RIGINFER_ENGINE_GPU_FIXTURE,
     Qwen2BPETokenizer,
     RigInferWorker,
+    build_v3_gpu_source,
     run_riginfer_engine,
 )
-from rigai.riginfer_stage2 import RIGINFER_RWT_Q4_GEMV_ROW_AVX2_BODY
+from rigai.riginfer_stage2 import RIGINFER_RWT_Q4_GEMV_ROW_AVX2_BODY, validate_rig_spirv
 from rigai.rsi_promote import (
     CausalRSILedger,
     CausalRSIScorecardEntry,
@@ -347,3 +349,66 @@ def test_p0_p1_p3_full_promotion_rollback_and_worker_hotswap(tmp_path: Path) -> 
     rows = ledger.load_all()
     assert len(rows) == 1 and rows[0]["promoted_to_active"] is True
     assert rows[0]["independent_perf_delta_x"] > 1.2
+
+
+def test_gpu_v2_and_v3_splitkv_compile_spirv_val_and_v4_wire_worker(tmp_path: Path) -> None:
+    """CPU-only verification that v2_gpu and v3_gpu_splitkv emit valid Vulkan 1.2 SPIR-V + static ELFs
+    and that RigInferWorker natively decodes v4_wire responses."""
+    rb = default_rigc_bin()
+    v2_src = RIGINFER_ENGINE_GPU_FIXTURE.read_text(encoding="utf-8")
+    v3_src = build_v3_gpu_source(v2_src)
+    assert "workgroup [256, 1, 1]" in v3_src and "shared [4160]" in v3_src
+
+    for name, src in (("v2_gpu", v2_src), ("v3_gpu_splitkv", v3_src)):
+        spv = validate_rig_spirv(src, rigc_bin=rb, stem=name)
+        assert spv.compile_ok and spv.spirv_val_ok, f"{name} SPIR-V failed: {spv}"
+        sp = tmp_path / f"{name}.rig"
+        bp = tmp_path / f"{name}_bin"
+        sp.write_text(src, encoding="utf-8")
+        comp = compile_rig(rb, sp, bp, stack_guard=True, timeout_s=15.0)
+        assert comp.ok and bp.is_file(), f"{name} ELF compile failed: {comp.stderr_raw}"
+
+    # Verify RigInferWorker(prompt_version="v4_wire") decodes Rig-Wire into valid canonical Rig IR
+    class _WireTok:
+        eos_token_id = 1
+
+        def encode_chat(self, messages: Sequence[dict[str, str]]) -> list[int]:
+            assert any("rigwire" in m["content"].lower() for m in messages)
+            return [3, 7, 11]
+
+        def decode(self, token_ids: Sequence[int], *, skip_special_tokens: bool = True) -> str:
+            return "```rigwire\nadd.i64 v0 v1\nret v2\n```"
+
+    model = build_synthetic_qwen2_rwtm(vocab_size=32, hidden_size=64, inter_size=128, n_layers=1)
+    mp = tmp_path / "wire_micro.rwtm"
+    write_rwtm_model(mp, model)
+    reg = RuntimeRegistry(tmp_path / "wire_reg")
+    art = RuntimePromoter(reg, rigc_bin=rb).bootstrap_baseline(
+        RIGINFER_ENGINE_FIXTURE.read_text(encoding="utf-8"), label="v0_wire_test"
+    )
+    order = WorkOrder(
+        order_id="wire_add2",
+        source=SourceIdentity("dev", "7af3215", "add2.rig", "add2", "0" * 64),
+        scope=ScopeSpec("add2", ("i64", "i64"), "i64"),
+        contract="Return %a + %b.",
+        acceptance=AcceptanceSpec("add2"),
+        budget=BudgetSpec(1, 10.0),
+    )
+    ctx = WorkerContext(
+        work_order=order,
+        target_header="fn add2(%a: i64, %b: i64) -> i64",
+        current_function_source="fn add2(%a: i64, %b: i64) -> i64 {\nentry:\n  ret 0:i64\n}",
+        helper_signatures=(),
+        neighbor_sources=(),
+        attempt=1,
+    )
+    worker = RigInferWorker(
+        model_path=mp,
+        tokenizer=_WireTok(),
+        engine_bin=art.binary_path,
+        max_new_tokens=4,
+        prompt_version="v4_wire",
+    )
+    cand = worker.propose(ctx)
+    assert cand.kind == "patch"
+    assert "entry:" in cand.body and "add.i64 %a, %b" in cand.body and "ret %v2" in cand.body
