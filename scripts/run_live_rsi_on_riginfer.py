@@ -831,7 +831,7 @@ def main() -> int:
         ),
         "phase_c2_stage2_on_v3_gpu": stage2_v3,
         "phase_d_level4_autonomous_optimizations": autonomous_results,
-        "ledger_summary": ledger.summary(),
+        "ledger_entries_count": len(ledger.load_all()),
         "total_elapsed_s": round(time.perf_counter() - t_all0, 2),
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
