@@ -1,14 +1,38 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# RigAI — Rai Nano 2
+# RigAI — Rai Nano 3
 
-**Rai Nano 2** is a specialized local [Rig](https://github.com/Vaspyyy/rigc) typed-SSA worker family engineered to maximize independently verified Rig work orders per second on consumer workstation hardware (**AMD Ryzen 7 5800X + NVIDIA RTX 3070 8 GB GA104**). An orchestrating LLM supplies a bounded work order (`WorkOrder`), function interface, and acceptance spec; the local harness patches strictly inside the target function body, compiles with `rigc --stack-guard` (~0.14–0.98 ms), executes an independent sandboxed native ELF / SPIR-V oracle, and returns verified evidence—or escalates/clarifies.
+**Rai Nano 3** (building on Rai Nano 2 + Phase 3.5 Track 8) is a specialized local [Rig](https://github.com/Vaspyyy/rigc) typed-SSA worker family engineered to maximize independently verified Rig work orders per second on consumer workstation hardware (**AMD Ryzen 7 5800X + NVIDIA RTX 3070 8 GB GA104**). An orchestrating LLM supplies a bounded work order (`WorkOrder`), function interface, and acceptance spec; the local harness patches strictly inside the target function body, compiles with `rigc --stack-guard` (`~0.10–0.24 ms`, unified Wave 2 ISA), executes an independent sandboxed native ELF / SPIR-V oracle (+ `RigSolver` / `RigSketch` / `RigTrace`), and returns verified evidence—or escalates/clarifies.
 
 [Co-design & evaluation plan](docs/DESIGN.md) · [Experimental research log](docs/RESEARCH.md) · [Experiment ledger](docs/LEDGER.md) · [Colab workflow](docs/COLAB.md) · [Rig compiler](https://github.com/Vaspyyy/rigc)
 
 ---
 
-## Measured RTX 3070 8 GB Pareto Frontier (Phase 2 Sealed)
+## Phase 4 — Rai Nano 3 Measured RTX 3070 8 GB Pareto Frontier (Sealed `eval_holdout_v4`)
+
+All Phase 4 runs use unified **Wave 2 `rigc @ 7af3215`** (`elem_ptr`, `min/max`, `clamp`, `abs`, Wave 1+2 JSON diagnostics), `q8_0` KV cache, static training-only n-gram speculative decoding (`ngram-simple,ngram-cache`, `m=16`), and `RigSolver(50ms) + RigSketch` under `pulse load == quiet`.
+
+### One-Shot Sealed Holdout (`eval_holdout_v4`: 176 strictly unseen tasks — 136 `impl` incl. 16 brand-new `num_quant` + 12 SPIR-V GPU `kernel fn`s, 24 repair, 16 clarify; `98.15%` `RigMutant` true kill rate; ZERO post-hoc tuning)
+
+| Tier / Model | Protocol | Weights | VRAM *(incl. desktop)* | Holdout Code | `cfg_loop` | `num_quant` | Repair | `clarify` (FP) | Med Latency | **Verified/s** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *P3.5 Anchor:* `Rai2-1.5B-v5.2-RLVR IQ4_XS` | `v3_compact` | 707 MB | 2,546 MiB | 85/160 (53.1%) | 6/24 | 4/16 | 21/24 | 16/16 (1) | 464 ms | 0.745 |
+| *P3.5 Anchor:* `Rai2-7B-v5.2 Q4_K_M` | `v3_compact` | 3.9 GB | 5,852 MiB | 108/160 (67.5%) | 7/24 | 6/16 | 23/24 | 16/16 (0) | 894 ms | 0.486 |
+| *P3.5 Anchor:* `Rai2 Cascade` (`1.5B-RLVR → 7B`) | `v3_compact` | 4.6 GB | 6,641 MiB | 111/160 (69.4%) | 7/24 | 7/16 | 23/24 | 16/16 (0) | 668 ms | 0.503 |
+| **Speed Champion:** **`Rai3-1.5B-v6-RLVR IQ4_XS`** | `v4_wire` | **707 MB** | **2,671 MiB** | 75/160 (46.9%) | 7/24 | 4/16 | 21/24 | **16/16 (0)** | **342 ms** | **1.006 (+35%)** |
+| **Pure-Wire 7B:** `Rai3-7B-v6-RLVR Q4_K_M` | `v4_wire` | 3.8 GB | 6,071 MiB | 87/160 (54.4%) | 7/24 | 4/16 | 22/24 | **16/16 (0)** | 748 ms | 0.510 (+5%) |
+| **Fastest Cascade:** `Rai3 Pure-Wire RLVR Cascade` | `v4_wire` | 4.5 GB | 6,657 MiB | 99/160 (61.9%) | 8/24 | 6/16 | 22/24 | **16/16 (0)** | **570 ms** | **0.654 (+30%)** |
+| **Sealed H4 Champion:** **`Rai3 Cross-Protocol Cascade`** (`Rai3-1.5B-v6-RLVR → Rai2-7B-v5.2`) | `v4_wire → v3_compact` | **4.6 GB** | **6,662 MiB** | **114/160 (71.3%)** | **9/24** | **9/16** | **23/24** | **16/16 (0)** | 665 ms | **0.585 (+16%)** |
+
+* **Phase 4 Headline Wins:**
+  * **Cross-Protocol Pareto Dominance on Sealed `eval_holdout_v4`:** Pairing `Rai3-1.5B-v6-RLVR` (`v4_wire`) on Tier 1 with `Rai2-7B-v5.2` (`v3_compact`) on Tier 2 beats Phase 3.5 Cascade on **BOTH accuracy (`114/160` vs `111/160`, `+2` `cfg_loop`, `+2` `num_quant`) AND throughput (`0.585` vs `0.503 ver/s`, `+16.3%`)** at `0` false clarifications inside 8 GB VRAM.
+  * **All-Time Single-Model Speed (`eval_dev_v3` 3× Repeatability):** `Rai3-1.5B-v6-RLVR IQ4_XS` hits **`2.563 ver/s` raw / `2.326 ± 0.032 ver/s` (`2.409` peak) with solver (`102/144 ± 0`, `24/24` repair, `16/16` clarify `0 FP`, `235 ms` med, `562–611 tok/s`)** — matching Phase 3.5's Amdahl prediction (`2.549 ver/s`) within `0.5%`. Pure-Wire RLVR Cascade hits **`118/144 ± 0 @ 1.604 ± 0.037 ver/s`** (`24/24` repair, `12/12` GPU kernels); Cross-Protocol Cascade hits **`129/144 ± 0 @ 1.304 ± 0.012 ver/s`**.
+  * **`RigInfer` `System A/B/C` All-Time Record (`exp308c`):** Fixing `PunyOrchestrator.compile_contract_for_node` (wrapper-aware hints + `sitofp.f32` ABI rule + Wave 2 `elem_ptr.f32`) + `RigSketch` logprobs pushed Cross-Protocol System C-Cold to **`6/9` autonomous local (`1.53×` cold Frontier compression, `2,442 → 1,596` tok; `4.23×` on 1-leaf edit; `42.3 ms` warm no-op)**, beating System B (`4/9`) and Phase 3.5 (`5/9`, `1.32×`).
+  * **Controlled Research Verdicts:** Track A (`WireBPE` unmodified `COMPACT-32k`) decisively beat Track B (`WireNative` 258 atomic wire tokens) (`100/144 @ 2.01 ver/s, 16/16 clarify` vs `82/144 @ 1.92 ver/s, 0/16 clarify`); **`§8.3 Solver-Bridged RLVR`** passed its 60-step falsification gate (`+8.34 pp` over vanilla Dr. GRPO at `0` GPU stall, `20%` `0/G` rescue yield); and **`§8.7 Rig-Pointer`** scored **`GO` for Nano 3.2+** (`+4.2 pp` family-disjoint, **`+49.0 pp`** OOD `v15+` slot extrapolation on frozen hidden states).
+
+---
+
+## Historical Phase 2 Measured RTX 3070 8 GB Pareto Frontier (`eval_holdout_v3` Sealed)
 
 All metrics include live KDE desktop VRAM, preprocessing, `rigc --stack-guard` (`f51bb95`) compilation, native sandboxed ELF / SPIR-V execution, failed attempts, and repairs under `pulse load == quiet` with `q8_0` KV cache and static Rig n-gram speculative decoding (`ngram-simple,ngram-cache`, `m=16`).
 

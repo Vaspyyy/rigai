@@ -1,0 +1,191 @@
+fn riginfer_dequant_q8_vec(%dst: ptr, %qs: ptr, %scale: f32, %n: i64) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 1:i64
+  %q: ptr = ptradd.ptr %qs, %off
+  %b: i64 = load8.i64 %q
+  %s: i64 = shl.i64 %b, 56:i64
+  %q32: i64 = sar.i64 %s, 56:i64
+  %f: f32 = sitofp.f32 %q32
+  %r: f32 = mul.f32 %f, %scale
+  %doff: i64 = mul.i64 %i, 4:i64
+  %d: ptr = ptradd.ptr %dst, %doff
+  store.f32 %d, %r
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_vec_dot_f32(%a: ptr, %b: ptr, %n: i64) -> f32
+  effects [pure]
+{
+entry:
+  %v3: bool = le.i64 %n, 0:i64
+  br %v3, b3(0.0:f32), b1(0:i64, 0.0:f32)
+b1(%v4: i64, %v5: f32):
+  %v6: ptr = elem_ptr.f32 %a, %v4
+  %v7: ptr = elem_ptr.f32 %b, %v4
+  %v8: f32 = load.f32 %v6
+  %v9: f32 = load.f32 %v7
+  %v10: f32 = fma.f32 %v8, %v9, %v5
+  %v11: i64 = add.i64 %v4, 1:i64
+  %v12: bool = lt.i64 %v11, %n
+  br %v12, b1(%v11, %v10), b3(%v10)
+b2:
+  ret %v10
+b3(%v13: f32):
+  ret %v13
+}
+
+fn riginfer_rms_inv_scale(%x: ptr, %n: i64, %eps: f32) -> f32
+  effects [pure]
+{
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, zero, loop(0:i64, 0.0:f32)
+zero:
+  ret 0.0:f32
+loop(%i: i64, %sum: f32):
+  %off: i64 = mul.i64 %i, 4:i64
+  %px: ptr = ptradd.ptr %x, %off
+  %v: f32 = load.f32 %px
+  %sum2: f32 = fma.f32 %v, %v, %sum
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %sum2), finish(%sum2)
+finish(%tot: f32):
+  %nf: f32 = sitofp.f32 %n
+  %mean: f32 = div.f32 %tot, %nf
+  %me: f32 = add.f32 %mean, %eps
+  %rms: f32 = sqrt.f32 %me
+  %inv: f32 = div.f32 1.0:f32, %rms
+  ret %inv
+}
+
+fn riginfer_rope_apply_pair(%x: ptr, %cos_t: ptr, %sin_t: ptr, %half_dim: i64) -> void {
+entry:
+  %empty: bool = le.i64 %half_dim, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %xoff0: i64 = mul.i64 %i, 8:i64
+  %xoff1: i64 = add.i64 %xoff0, 4:i64
+  %px0: ptr = ptradd.ptr %x, %xoff0
+  %px1: ptr = ptradd.ptr %x, %xoff1
+  %x0: f32 = load.f32 %px0
+  %x1: f32 = load.f32 %px1
+  %coff: i64 = mul.i64 %i, 4:i64
+  %pc: ptr = ptradd.ptr %cos_t, %coff
+  %ps: ptr = ptradd.ptr %sin_t, %coff
+  %c: f32 = load.f32 %pc
+  %s: f32 = load.f32 %ps
+  %t0: f32 = mul.f32 %x0, %c
+  %t1: f32 = mul.f32 %x1, %s
+  %y0: f32 = sub.f32 %t0, %t1
+  %t2: f32 = mul.f32 %x0, %s
+  %y1: f32 = fma.f32 %x1, %c, %t2
+  store.f32 %px0, %y0
+  store.f32 %px1, %y1
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %half_dim
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_relu2_gate_f32(%dst: ptr, %gate: ptr, %up: ptr, %n: i64) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 4:i64
+  %pg: ptr = ptradd.ptr %gate, %off
+  %pu: ptr = ptradd.ptr %up, %off
+  %pd: ptr = ptradd.ptr %dst, %off
+  %g: f32 = load.f32 %pg
+  %u: f32 = load.f32 %pu
+  %neg: bool = lt.f32 %g, 0.0:f32
+  %ng: f32 = select.f32 %neg, 0.0:f32, %g
+  %sq: f32 = mul.f32 %ng, %ng
+  %r: f32 = mul.f32 %sq, %u
+  store.f32 %pd, %r
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+kernel fn riginfer_k_residual_add_f32(%out: ptr, %a: ptr, %b: ptr, %n: i64) -> void
+  workgroup [64, 1, 1]
+{
+entry:
+  %i: i64 = global_id 0:i64
+  %oob: bool = ge.i64 %i, %n
+  br %oob, done, work
+work:
+  %off: i64 = mul.i64 %i, 4:i64
+  %pa: ptr = ptradd.ptr %a, %off
+  %pb: ptr = ptradd.ptr %b, %off
+  %po: ptr = ptradd.ptr %out, %off
+  %va: f32 = load.f32 %pa
+  %vb: f32 = load.f32 %pb
+  %r: f32 = add.f32 %va, %vb
+  store.f32 %po, %r
+  br done
+done:
+  ret
+}
+
+fn riginfer_rmsnorm_f32(%dst: ptr, %x: ptr, %weight: ptr, %n: i64, %eps: f32) -> void {
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%i: i64):
+  %off: i64 = mul.i64 %i, 4:i64
+  %px: ptr = ptradd.ptr %x, %off
+  %pw: ptr = ptradd.ptr %weight, %off
+  %v: f32 = load.f32 %px
+  %w: f32 = load.f32 %pw
+  %inv: f32 = call riginfer_rms_inv_scale(%x, %n, %eps)
+  %r: f32 = mul.f32 %v, %inv
+  %rw: f32 = mul.f32 %r, %w
+  %pd: ptr = ptradd.ptr %dst, %off
+  store.f32 %pd, %rw
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2), done
+done:
+  ret
+}
+
+fn riginfer_q8_gemv_row(%w_q8: ptr, %scale: f32, %x: ptr, %scratch: ptr, %k: i64) -> f32 {
+entry:
+  call riginfer_dequant_q8_vec(%scratch, %w_q8, %scale, %k)
+  %r: f32 = call riginfer_vec_dot_f32(%scratch, %x, %k)
+  ret %r
+}
+
+fn riginfer_q8_gemv_mat(%out: ptr, %w_q8: ptr, %scales: ptr, %x: ptr, %rows: i64, %cols: i64) -> void {
+entry:
+  %scr: ptr = alloca 1024:i64
+  %empty: bool = le.i64 %rows, 0:i64
+  br %empty, done, loop(0:i64)
+loop(%r: i64):
+  %woff: i64 = mul.i64 %r, %cols
+  %rw: ptr = ptradd.ptr %w_q8, %woff
+  %foff: i64 = mul.i64 %r, 4:i64
+  %sp: ptr = ptradd.ptr %scales, %foff
+  %sc: f32 = load.f32 %sp
+  %val: f32 = call riginfer_q8_gemv_row(%rw, %sc, %x, %scr, %cols)
+  %op: ptr = ptradd.ptr %out, %foff
+  store.f32 %op, %val
+  %r2: i64 = add.i64 %r, 1:i64
+  %more: bool = lt.i64 %r2, %rows
+  br %more, loop(%r2), done
+done:
+  ret
+}

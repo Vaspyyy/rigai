@@ -186,17 +186,35 @@ class PunyOrchestrator:
     ) -> str:
         """Deterministically compile a concise Frontier `NodeBrief` + Rig header into an in-distribution contract.
 
-        Zero extra Frontier tokens: emits direct function contract prose matching Rai Nano 2's
-        training distribution, enriched only with exact Rig ABI/stride facts inferred from `fn_header`.
+        Zero extra Frontier tokens: enriches `node.brief` with exact protocol-neutral Rig ABI facts
+        inferred from `fn_header` and `dep_signatures`, without injecting spurious loop/stride hints
+        into pure helper-call wrappers or leaking `v3_compact` syntax into `v4_wire` prompts.
         """
-        parts = [node.brief.strip()]
-        low = node.brief.lower()
-        if "f32" in fn_header or "f32" in low:
-            parts.append("Contiguous f32 elements use 4-byte stride (`mul.i64 %i, 4:i64` + `ptradd.ptr`, `load.f32`/`store.f32`).")
-        if any(k in low for k in ("int8", "u8", "byte")):
-            parts.append("Load 1-byte elements via `load8.i64` at 1-byte stride.")
-        if fn_header.lstrip().startswith("kernel fn"):
-            parts.append("Use `%i: i64 = global_id 0:i64` and return immediately if `ge.i64 %i, %n`.")
+        brief = node.brief.strip()
+        parts = [brief]
+        low = brief.lower()
+
+        # Detect pure helper-call wrappers (has upstream deps and no direct element indexing/loop prose)
+        has_loop_or_index = any(
+            tok in low for tok in ("[i]", "[2i]", "[r]", "for i", "for row", "for each", "stride", "global_id", "alloca")
+        )
+        is_pure_wrapper = bool(dep_signatures) and not has_loop_or_index
+
+        if dep_signatures:
+            dep_list = "; ".join(dep_signatures)
+            parts.append(f"Use explicit `call <fn>(...)` statements for upstream helpers: {dep_list}.")
+
+        if not is_pure_wrapper:
+            if ("f32" in fn_header or "f32" in low) and "ptr" in fn_header:
+                parts.append(
+                    "Contiguous f32 arrays use 4-byte element stride (use `elem_ptr.f32` or byte offset `i * 4` with `ptradd.ptr`, `load.f32`/`store.f32`)."
+                )
+            if any(k in low for k in ("int8", "u8", "byte")):
+                parts.append("Load 1-byte elements via `load8.i64` at 1-byte stride.")
+            if any(k in low for k in ("int8", "u8", "byte", "float(n)")) and ("f32" in fn_header or "f32" in low):
+                parts.append("Convert signed `i64` values to `f32` via `sitofp.f32`.")
+            if fn_header.lstrip().startswith("kernel fn"):
+                parts.append("Read lane index via `global_id 0` and return immediately if `i >= n`.")
         return " ".join(parts)
 
     def build(

@@ -1,0 +1,512 @@
+{
+  "exp_id": "exp308_riginfer_nano3_wire",
+  "hardware_load": "quiet: cpu 0.3 of 16 cores, gpu draws 17 of 240 W, no game, no memory pressure",
+  "vram_mib": "6609 MiB, 8192 MiB",
+  "compiler_revision": "7af3215717194f7d66e41bdd5f0b772004d3e115",
+  "toolforge": {
+    "glint": true,
+    "seek": true,
+    "crux": true,
+    "recap": true
+  },
+  "system_a_frontier_control": {
+    "frontier_input_tokens": 1478,
+    "frontier_output_tokens": 2434,
+    "frontier_total_tokens": 3912,
+    "nodes_verified": 9,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 2.94,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    },
+    "hardware_profile": {
+      "ok": true,
+      "iters": 20000,
+      "wall_ns": 28680268,
+      "us_per_step": 1.434,
+      "steps_per_sec": 697343.6,
+      "cycles": 101466160,
+      "instructions": 281212390,
+      "ipc": 2.772,
+      "l1d_miss_rate": 0.0004,
+      "branch_miss_rate": 0.0024
+    }
+  },
+  "system_b_direct_delegation": {
+    "frontier_spec_output_tokens": 2252,
+    "frontier_escalation_output_tokens": 1549,
+    "frontier_total_output_tokens": 3801,
+    "frontier_output_compression_vs_a": 0.64,
+    "local_verified": 4,
+    "rigsolver_rescued": 0,
+    "frontier_escalated": 5,
+    "escalated_fns": [
+      "riginfer_rms_inv_scale",
+      "riginfer_rope_apply_pair",
+      "riginfer_relu2_gate_f32",
+      "riginfer_rmsnorm_f32",
+      "riginfer_q8_gemv_mat"
+    ],
+    "local_elapsed_ms": 15287.38,
+    "local_prompt_tokens": 19654,
+    "local_completion_tokens": 3265,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 2.88,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    },
+    "hardware_profile": {
+      "ok": true,
+      "iters": 20000,
+      "wall_ns": 27240251,
+      "us_per_step": 1.362,
+      "steps_per_sec": 734207.6,
+      "cycles": 100219200,
+      "instructions": 287831916,
+      "ipc": 2.872,
+      "l1d_miss_rate": 0.0,
+      "branch_miss_rate": 0.0023
+    },
+    "node_outcomes": [
+      {
+        "fn_name": "riginfer_dequant_q8_vec",
+        "layer": 0,
+        "deps": [],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 2316.28,
+        "attempts": 2,
+        "local_prompt_tokens": 1600,
+        "local_completion_tokens": 288,
+        "rig_solver_ms": 184.76,
+        "rig_solver_ops": [],
+        "content_key": "2db7d5d6fa11e3c42e0efd92fdab845bee9ec9bd4eca0a2b5d89115ec29b6360",
+        "body_digest": "a73bb91e909e5ceb5421a2ee17bb9d1e201de823d492e49ca1029fd401c3c754",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_vec_dot_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 511.41,
+        "attempts": 1,
+        "local_prompt_tokens": 743,
+        "local_completion_tokens": 138,
+        "rig_solver_ms": 0.0,
+        "rig_solver_ops": [],
+        "content_key": "ae9fea38d12e2d54dfda52c4d606cff3e6953be03d1a78b037b0c60432d3f646",
+        "body_digest": "65c76e6410f0604ee5736dbd53928976ad97e435cb7d707303417024290dfaaf",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_rms_inv_scale",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2225.32,
+        "attempts": 4,
+        "local_prompt_tokens": 2672,
+        "local_completion_tokens": 506,
+        "rig_solver_ms": 3.22,
+        "rig_solver_ops": [],
+        "content_key": "068dfdbd8aab50e80d5375cdfd394b8513330e2d3610f63b7265e271c58e6070",
+        "body_digest": "fc1f8d3bd9557f1871442440fcc016d86e53dd91bf5e84b2a6d3534462450165",
+        "error_detail": "rigc rejected patch with 'bad_literal' at line 45"
+      },
+      {
+        "fn_name": "riginfer_rope_apply_pair",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2636.62,
+        "attempts": 4,
+        "local_prompt_tokens": 2883,
+        "local_completion_tokens": 669,
+        "rig_solver_ms": 3.07,
+        "rig_solver_ops": [],
+        "content_key": "558f4cf6e37cd8e0a57646a194b229b83c31b9ab51e7e55dd3160390c40adbd3",
+        "body_digest": "68e062a7d7ca78144c154955cd11ecc2e2940dd369087d821ecd869c0a6087d4",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 77"
+      },
+      {
+        "fn_name": "riginfer_relu2_gate_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1740.84,
+        "attempts": 4,
+        "local_prompt_tokens": 2587,
+        "local_completion_tokens": 485,
+        "rig_solver_ms": 3.39,
+        "rig_solver_ops": [],
+        "content_key": "df5c29a74773d4b0e5d259643be0d821703483207f8371314064569a9ff9b959",
+        "body_digest": "4859768f3e731f86a9fe1c3aad46f91fa435f5bca83eceeed44f1914ab808de5",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 109"
+      },
+      {
+        "fn_name": "riginfer_k_residual_add_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 350.88,
+        "attempts": 1,
+        "local_prompt_tokens": 807,
+        "local_completion_tokens": 104,
+        "rig_solver_ms": 0.0,
+        "rig_solver_ops": [],
+        "content_key": "0ec31544f286cfabff1c05f925903c8a092a04ec01c883c9d647266fd324f152",
+        "body_digest": "0b33d6f4b8c79ffb557b94fc17c60f72aa2a36cbb46a91b8d1b8a4c4e3a0d24e",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_rmsnorm_f32",
+        "layer": 1,
+        "deps": [
+          "riginfer_rms_inv_scale"
+        ],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2178.81,
+        "attempts": 4,
+        "local_prompt_tokens": 3114,
+        "local_completion_tokens": 542,
+        "rig_solver_ms": 6.18,
+        "rig_solver_ops": [],
+        "content_key": "13e9103fed6a56707014622f99e1e471d53c179f48320883875a18bbffbd464d",
+        "body_digest": "c5b6b35848d72df65f254c91921956ae229ff9b44e213930d7dcde5dc1f8c0cc",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 140"
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_row",
+        "layer": 1,
+        "deps": [
+          "riginfer_dequant_q8_vec",
+          "riginfer_vec_dot_f32"
+        ],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 983.27,
+        "attempts": 2,
+        "local_prompt_tokens": 2468,
+        "local_completion_tokens": 97,
+        "rig_solver_ms": 1.29,
+        "rig_solver_ops": [],
+        "content_key": "6ded58f0fd63be58d323045276791f8c63928f01c26f83dbacc07aa62f7f13b6",
+        "body_digest": "ac4a806ee3b37605e8d5b095f5dfb581600b4cb170aa3964385c4a16e5b82172",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_mat",
+        "layer": 2,
+        "deps": [
+          "riginfer_q8_gemv_row"
+        ],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2268.43,
+        "attempts": 4,
+        "local_prompt_tokens": 2780,
+        "local_completion_tokens": 436,
+        "rig_solver_ms": 4.97,
+        "rig_solver_ops": [],
+        "content_key": "186abd09c88948f40b39bb4a1df03b4ed049514cb1a78af73dd48d90d1c82cd6",
+        "body_digest": "1de565f3aabf360ceeee2ab58dcd306de2ac02b985ee62cc6ea1e00d995bed04",
+        "error_detail": "rigc rejected patch with 'syntax' at line 180"
+      }
+    ]
+  },
+  "system_c_cold_puny_rigbuild": {
+    "frontier_spec_output_tokens": 579,
+    "frontier_escalation_output_tokens": 1866,
+    "frontier_total_output_tokens": 2445,
+    "frontier_output_compression_vs_a": 1.0,
+    "frontier_output_savings_pct": -0.5,
+    "local_verified": 2,
+    "nano_verified": 2,
+    "rigsolver_rescued": 0,
+    "frontier_escalated": 7,
+    "escalated_fns": [
+      "riginfer_dequant_q8_vec",
+      "riginfer_rms_inv_scale",
+      "riginfer_rope_apply_pair",
+      "riginfer_relu2_gate_f32",
+      "riginfer_rmsnorm_f32",
+      "riginfer_q8_gemv_row",
+      "riginfer_q8_gemv_mat"
+    ],
+    "local_elapsed_ms": 13375.75,
+    "local_prompt_tokens": 20970,
+    "local_completion_tokens": 3498,
+    "dag_layers": [
+      [
+        "riginfer_dequant_q8_vec",
+        "riginfer_vec_dot_f32",
+        "riginfer_rms_inv_scale",
+        "riginfer_rope_apply_pair",
+        "riginfer_relu2_gate_f32",
+        "riginfer_k_residual_add_f32"
+      ],
+      [
+        "riginfer_rmsnorm_f32",
+        "riginfer_q8_gemv_row"
+      ],
+      [
+        "riginfer_q8_gemv_mat"
+      ]
+    ],
+    "crux_ok": true,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 2.7,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    },
+    "hardware_profile": {
+      "ok": true,
+      "iters": 20000,
+      "wall_ns": 28250515,
+      "us_per_step": 1.413,
+      "steps_per_sec": 707951.7,
+      "cycles": 101568560,
+      "instructions": 289119203,
+      "ipc": 2.846,
+      "l1d_miss_rate": 0.0001,
+      "branch_miss_rate": 0.0023
+    },
+    "node_outcomes": [
+      {
+        "fn_name": "riginfer_dequant_q8_vec",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1892.87,
+        "attempts": 4,
+        "local_prompt_tokens": 2547,
+        "local_completion_tokens": 378,
+        "rig_solver_ms": 150.47,
+        "rig_solver_ops": [],
+        "content_key": "9a822f06d05a8bd6725a6a07719f1e3f0c8b1e46cbe21a0262f1ccfcc74d8016",
+        "body_digest": "56399dd0103bfd18ca1d63b3ce6e9c69059a7a470272396af1b6e6859114a0ff",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 10"
+      },
+      {
+        "fn_name": "riginfer_vec_dot_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 337.6,
+        "attempts": 1,
+        "local_prompt_tokens": 746,
+        "local_completion_tokens": 146,
+        "rig_solver_ms": 0.0,
+        "rig_solver_ops": [],
+        "content_key": "30495a913a29664078f9c47b0f64e4758f13b1c056dc72ebb2e0bf1d7158fac4",
+        "body_digest": "e24ce01b8189f170cec422200372050c6da0d0a895a85e6d1e010e879694485b",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_rms_inv_scale",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1504.8,
+        "attempts": 4,
+        "local_prompt_tokens": 2591,
+        "local_completion_tokens": 488,
+        "rig_solver_ms": 4.65,
+        "rig_solver_ops": [],
+        "content_key": "683a09c4961342bcede9d5806630eb94e047a56f424135874a72d4b73e1932e1",
+        "body_digest": "fc1f8d3bd9557f1871442440fcc016d86e53dd91bf5e84b2a6d3534462450165",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 59"
+      },
+      {
+        "fn_name": "riginfer_rope_apply_pair",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2308.21,
+        "attempts": 4,
+        "local_prompt_tokens": 2591,
+        "local_completion_tokens": 681,
+        "rig_solver_ms": 3.88,
+        "rig_solver_ops": [],
+        "content_key": "83395e38288a2d6232554b65673585c97b9d0088daf23ad38ace2c58304c3683",
+        "body_digest": "68e062a7d7ca78144c154955cd11ecc2e2940dd369087d821ecd869c0a6087d4",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 83"
+      },
+      {
+        "fn_name": "riginfer_relu2_gate_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1608.56,
+        "attempts": 4,
+        "local_prompt_tokens": 2527,
+        "local_completion_tokens": 499,
+        "rig_solver_ms": 3.78,
+        "rig_solver_ops": [],
+        "content_key": "548a9c99114752738f1a3f94a8185e86ae0869b5dc0bf1d4f812546bc18434c1",
+        "body_digest": "4859768f3e731f86a9fe1c3aad46f91fa435f5bca83eceeed44f1914ab808de5",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 113"
+      },
+      {
+        "fn_name": "riginfer_k_residual_add_f32",
+        "layer": 0,
+        "deps": [],
+        "resolution": "nano_verified",
+        "passed": true,
+        "elapsed_ms": 269.18,
+        "attempts": 1,
+        "local_prompt_tokens": 792,
+        "local_completion_tokens": 104,
+        "rig_solver_ms": 0.0,
+        "rig_solver_ops": [],
+        "content_key": "c352a3c64e59de7bad05ec682e0392fa995feb4ba38b14c7ff13d0f61b6a5e3c",
+        "body_digest": "0b33d6f4b8c79ffb557b94fc17c60f72aa2a36cbb46a91b8d1b8a4c4e3a0d24e",
+        "error_detail": null
+      },
+      {
+        "fn_name": "riginfer_rmsnorm_f32",
+        "layer": 1,
+        "deps": [
+          "riginfer_rms_inv_scale"
+        ],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 2433.72,
+        "attempts": 4,
+        "local_prompt_tokens": 3055,
+        "local_completion_tokens": 593,
+        "rig_solver_ms": 7.61,
+        "rig_solver_ops": [],
+        "content_key": "cbc2e40cebc93b53086c891034eafd09cad56b0a0aaf25ff95ba8f016f7e3358",
+        "body_digest": "c5b6b35848d72df65f254c91921956ae229ff9b44e213930d7dcde5dc1f8c0cc",
+        "error_detail": "rigc rejected patch with 'type_mismatch' at line 143"
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_row",
+        "layer": 1,
+        "deps": [
+          "riginfer_dequant_q8_vec",
+          "riginfer_vec_dot_f32"
+        ],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1127.67,
+        "attempts": 4,
+        "local_prompt_tokens": 3834,
+        "local_completion_tokens": 146,
+        "rig_solver_ms": 4.01,
+        "rig_solver_ops": [],
+        "content_key": "200cd1fb26344464a0ee2d8c20baa915585fabe58e3b4aaab357e82dbe5642fe",
+        "body_digest": "fa061f5f24370e5735dc86b6152e5be420ddf60b5e0e63bb38a95a11a839199a",
+        "error_detail": "rigc rejected patch with 'syntax' at line 166"
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_mat",
+        "layer": 2,
+        "deps": [
+          "riginfer_q8_gemv_row"
+        ],
+        "resolution": "frontier_escalated",
+        "passed": true,
+        "elapsed_ms": 1828.19,
+        "attempts": 4,
+        "local_prompt_tokens": 2287,
+        "local_completion_tokens": 463,
+        "rig_solver_ms": 7.98,
+        "rig_solver_ops": [],
+        "content_key": "ae8f10057b5d4a787c8941dda2ce26ced0e2bf23bc8a06ca7172d1485e484f5a",
+        "body_digest": "1de565f3aabf360ceeee2ab58dcd306de2ac02b985ee62cc6ea1e00d995bed04",
+        "error_detail": "rigc rejected patch with 'syntax' at line 173"
+      }
+    ]
+  },
+  "system_c_warm_noop": {
+    "frontier_output_tokens": 0,
+    "cache_hits": 9,
+    "local_elapsed_ms": 36.19,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 2.62,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    }
+  },
+  "system_c_partial_1leaf_edit": {
+    "frontier_total_output_tokens": 634,
+    "frontier_output_compression_vs_a": 3.84,
+    "cache_hits": 6,
+    "rebuilt_nodes": 3,
+    "frontier_escalated": 3,
+    "local_elapsed_ms": 3265.73,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 2.68,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    }
+  },
+  "rlef_egca_harvest": {
+    "exported": 0,
+    "blocked_eval": 0
+  }
+}

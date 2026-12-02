@@ -1402,3 +1402,30 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
 - **Artifact:** `results/dev_v3/exp207c.json`
 - **Analysis:** pre_route=none skip=0/160 esc=33; compile_errs=26, oracle_errs=16, scope_errs=1, runtime_errs=2.
 - **Next lead:** 
+
+### `exp301e` — Rai3-1.5B Track A (`WireBPE` SFT `1200` steps) IQ4_XS + `ngram-cache` + `RigSolver+RigSketch+RigTrace` (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-02T10:36:00Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Result:** `pass@1=99/144`, `pass@B=100/144 (69.4%)`, `repair=24/24`, `clarify=16/16 (FP=0)`, `verified/s=2.0110`, `tok/s=516.5`, `med=234.8ms` — decisively beat Track B `WireNative` (`exp301f`: `82/144`, `0/16` clarify, `1.9246 ver/s`).
+- **Artifact:** `results/dev_v3/exp301e_tracka_1.5b_cache_full.json`
+
+### `exp303a/c` — Rai3-1.5B-v6-RLVR (`300` steps Solver-Bridged RLVR) IQ4_XS (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-02T11:55:41Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Result:** Raw (`exp303a`): `98/144`, `24/24` repair, `16/16 (0 FP)`, **`2.5634 ver/s`**, `611.1 tok/s`, `210.7ms` med. Full (`exp303c` `+RigSolver+RigSketch`): **`102/144 (70.8%)`**, `24/24` repair, `16/16 (0 FP)`, **`2.4091 ver/s`**, `562.3 tok/s`, `227.6ms` med. (3× rep `exp309a`: `102/144 ± 0`, `2.326 ± 0.032 ver/s`.)
+- **Artifacts:** `results/dev_v3/exp303a_rai3_1.5b_rlvr_raw.json`, `results/dev_v3/exp303c_rai3_1.5b_rlvr_notrace.json`, `results/dev_v3/exp309a_rep{1,2,3}_rai3_1.5b_rlvr.json`
+
+### `exp307a/b` & `exp309b/c` — Rai3-7B-v6-RLVR + Pure-Wire & Cross-Protocol Resident Cascades (`dev_v3`, `measured`)
+- **Timestamp:** `2026-12-02T20:10:25Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Result:** `Rai3-7B-v6-RLVR` (`exp307a`): `107/144` p@1, `110/144 (76.4%)` p@B, `16/16 (0 FP)`, **`1.1452 ver/s`**, `522.2ms` med (`+1` `RigTrace` cfg_loop rescue in `exp305b`). Pure-Wire RLVR Cascade (`exp309b` 3×): **`118/144 ± 0 (81.9%)`**, `24/24` repair, `12/12` GPU, `16/16 (0 FP)`, **`1.604 ± 0.037 ver/s`**, `6,597 MiB` VRAM. Cross-Protocol Cascade (`exp309c` 3×): **`129/144 ± 0 (89.6%)`**, `24/24` repair, `12/12` GPU, `16/16 (0 FP)`, **`1.304 ± 0.012 ver/s`**, `6,620 MiB` VRAM.
+- **Artifacts:** `results/dev_v3/exp307a_rai3_7b_rlvr_full.json`, `results/dev_v3/exp309b_rep{1,2,3}_rai3_cascade_wire.json`, `results/dev_v3/exp309c_rep{1,2,3}_rai3_cascade_cross.json`
+
+### `exp308c` — `RigInfer` `System A/B/C` Post-Puny Fix with Rai3 Cross-Protocol Cascade (`riginfer`, `measured`)
+- **Timestamp:** `2026-12-02T20:34:41Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Result:** System B `4/9` (`0.63×`) → **System C-Cold `6/9` autonomous local (`1.53×` cold Frontier compression, `2,442 → 1,596` tokens — NEW ALL-TIME RECORD!)**, `C-Warm` `9/9` in `42.3ms`, `C-Partial` `4.23×` (`577` tokens), outer E2E `4.87e-06`.
+- **Artifacts:** `results/riginfer/exp308_riginfer_nano3_wire.json`, `results/riginfer/exp308b_riginfer_nano3_wire_fixed.json`, `results/riginfer/exp308c_riginfer_nano3_cross.json`
+
+### `exp310a–g` — ONE-SHOT SEALED `eval_holdout_v4` (`176` Unseen Tasks, Wave 2 `rigc @ 7af3215`, ZERO Post-Hoc Tuning)
+- **Timestamp:** `2026-12-02T20:31:25Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Result:**
+  - Phase 3.5 Anchors (`v3_compact`): `Rai2-1.5B-v5.2-RLVR` `85/160 @ 0.745 ver/s (FP=1)`; `Rai2-7B-v5.2` `108/160 @ 0.486 ver/s (FP=0)`; `Rai2 Cascade` `111/160 (69.4%) @ 0.503 ver/s (FP=0)`.
+  - Rai Nano 3 (`v4_wire` / Cross-Protocol): `Rai3-1.5B-v6-RLVR` `75/160 @ 1.006 ver/s (+34.9% speed, FP=0)`; `Rai3-7B-v6-RLVR` `87/160 @ 0.510 ver/s (FP=0)`; `Rai3 Pure-Wire RLVR Cascade` `99/160 @ 0.654 ver/s (+29.9% speed, FP=0)`; **🏆 `Rai3 Cross-Protocol Cascade` `114/160 (71.3%, +3 tasks) @ 0.585 ver/s (+16.3% speed, cfg_loop 9/24, num_quant 9/16, FP=0)` — Pareto-dominates Phase 3.5 on BOTH unseen accuracy and throughput!**
+- **Artifacts:** `results/holdout_v4/exp310{a,b,c,d,e,f,g}_*.json`

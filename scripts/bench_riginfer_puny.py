@@ -135,6 +135,7 @@ def main() -> int:
     ap.add_argument("--fast-lookup-cache", default="", help="Optional fast-tier override lookup cache")
     ap.add_argument("--strong-lookup-cache", default="", help="Optional strong-tier override lookup cache")
     ap.add_argument("--prompt-version", default="v3_compact", choices=("v1", "v2_compact", "v3_compact", "v4_wire"))
+    ap.add_argument("--strong-prompt-version", default="", choices=("", "v1", "v2_compact", "v3_compact", "v4_wire"), help="Optional override prompt version for strong tier (enables cross-protocol cascade)")
     ap.add_argument("--enable-rig-trace", action="store_true")
     ap.add_argument("--use-rig-sketch", action="store_true")
     ap.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
@@ -248,19 +249,24 @@ def main() -> int:
         print(f"[{args.exp_id}] Cascade servers ready | Combined VRAM: {vram}", flush=True)
 
         def _make_worker() -> CascadedWorker:
+            strong_pv = args.strong_prompt_version or args.prompt_version
             w_fast = OpenAICompatWorker(
                 base_url=f"http://127.0.0.1:{args.fast_port}",
                 model=f"{Path(args.fast_model).stem}:fast",
                 temperature=0.0,
                 max_tokens=512,
                 prompt_version=args.prompt_version,
+                capture_logprobs=bool(args.use_rig_sketch),
+                top_logprobs=5,
             )
             w_strong = OpenAICompatWorker(
                 base_url=f"http://127.0.0.1:{args.strong_port}",
                 model=f"{Path(args.strong_model).stem}:strong",
                 temperature=0.0,
                 max_tokens=512,
-                prompt_version=args.prompt_version,
+                prompt_version=strong_pv,
+                capture_logprobs=bool(args.use_rig_sketch),
+                top_logprobs=5,
             )
             return CascadedWorker(fast=w_fast, strong=w_strong)
 

@@ -58,17 +58,19 @@ from rigai.compiler import (  # noqa: E402
     default_rigc_bin,
     ensure_entry_wrapper,
     inspect_map,
+    run_sandboxed_binary,
     verify_map_scope,
 )
 from rigai.eval_guard import FORBIDDEN_EVAL_NAMES_V4  # noqa: E402
 from rigai.oracles import ORACLE_REGISTRY, OracleResult  # noqa: E402
 from rigai.protocol import AcceptanceSpec, ScopeSpec, TokenUsage, WorkOrder  # noqa: E402
+from rigai.rig_sketch import run_rig_sketch  # noqa: E402
 from rigai.rig_solver import (  # noqa: E402
     RigSolverConfig,
     solve_compile_failure,
     solve_semantic_failure,
 )
-from rigai.rig_source import RigSourceError, replace_function_body  # noqa: E402
+from rigai.rig_source import RigSourceError, parse_functions, replace_function_body  # noqa: E402
 from rigai.rig_wire import rig_to_wire  # noqa: E402
 from rigai.tasks_v3_common import default_stub_for  # noqa: E402
 from rigai.wave2_isa import sugar_wave2_ops  # noqa: E402
@@ -145,7 +147,7 @@ def compute_clipped_contrast_loss(
 
     margin = delta_pos - delta_neg
     dpo_loss = -F.logsigmoid(beta * margin)
-    nll_anchor = -(lp_pos * pos_mask).sum() / pos_denom
+    nll_anchor = ((-lp_pos).clamp(max=6.0) * pos_mask).sum() / pos_denom
     total = rescue_weight * (dpo_loss + nll_weight * nll_anchor)
 
     kl_pos = float((kl_schulman_k3(lp_pos.detach(), ref_pos.detach()) * pos_mask).sum().item() / float(pos_denom.item()))
@@ -169,9 +171,90 @@ def _fn_header_for_problem(p: ExecutableProblem) -> str:
     p_str = ", ".join(f"{n}: {t}" for n, t in p.params)
     eff = f" !{','.join(p.effects)}" if p.effects else ""
     if p.is_kernel:
-        wg = f" workgroup({', '.join(str(x) for x in p.workgroup)})" if p.workgroup else ""
-        return f"kernel {p.fn_name}({p_str}){wg}"
+        wg = f" workgroup [{', '.join(str(x) for x in p.workgroup)}]" if p.workgroup else ""
+        return f"kernel fn {p.fn_name}({p_str}) -> void{wg}"
     return f"fn {p.fn_name}({p_str}) -> {p.ret}{eff}"
+
+
+def _run_problem_oracle_v6(
+    p: ExecutableProblem,
+    rigc_bin: Path,
+    patched_path: Path,
+    target_filename: str,
+    timeout_s: float = 1.0,
+) -> OracleResult:
+    if p.oracle_kind != "custom_driver":
+        return _run_problem_oracle(p, rigc_bin, patched_path, target_filename)
+    import struct
+    t0 = time.perf_counter()
+    chk = f"rlvr6_{p.prob_id}"
+    payload = p.oracle_payload
+    cases = payload["cases"]
+    mode = payload.get("mode", "i64")
+    with tempfile.TemporaryDirectory(prefix="rigai_v6o_") as tmp:
+        tdir = Path(tmp)
+        (tdir / target_filename).write_bytes(patched_path.read_bytes())
+        drv = tdir / "_driver.rig"
+        drv.write_text(payload["driver"], encoding="utf-8")
+        bin_p = tdir / "oracle_bin"
+        comp = compile_rig(rigc_bin, drv, bin_p, stack_guard=True, timeout_s=5.0)
+        if not comp.ok:
+            return OracleResult(
+                check_name=chk, passed=False, elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                cases_checked=0, total_cases=len(cases),
+                summary=f"Oracle driver compile failed: {comp.stderr_raw[:160]}",
+                failure_kind="runtime_error",
+            )
+        rdir = tdir / "run"
+        rdir.mkdir()
+        rr = run_sandboxed_binary(bin_p, rdir, timeout_s=timeout_s)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    if not rr.ok:
+        return OracleResult(
+            check_name=chk, passed=False, elapsed_ms=elapsed_ms,
+            cases_checked=0, total_cases=len(cases),
+            summary=f"Runtime error/timeout (rc={rr.returncode})",
+            failure_kind="runtime_error",
+        )
+    if len(rr.stdout) != len(cases) * 8:
+        return OracleResult(
+            check_name=chk, passed=False, elapsed_ms=elapsed_ms,
+            cases_checked=0, total_cases=len(cases),
+            summary=f"Output bytes {len(rr.stdout)} != {len(cases) * 8}",
+            failure_kind="oracle_mismatch",
+        )
+    vals = list(struct.unpack(f"<{len(cases)}q", rr.stdout))
+    passed_n = 0
+    first_fail: tuple[dict[str, Any], Any, Any] | None = None
+    for got, c in zip(vals, cases):
+        if mode == "f32":
+            gf = struct.unpack("<f", struct.pack("<I", got & 0xFFFFFFFF))[0]
+            ef = float(c["expected_f32"])
+            ok = math.isfinite(gf) and abs(gf - ef) <= float(c.get("tol", 1e-3))
+            if ok:
+                passed_n += 1
+            elif first_fail is None:
+                first_fail = (c, ef, gf)
+        else:
+            ev = int(c["expected"])
+            if got == ev:
+                passed_n += 1
+            elif first_fail is None:
+                first_fail = (c, ev, got)
+    if passed_n == len(cases):
+        return OracleResult(
+            check_name=chk, passed=True, elapsed_ms=elapsed_ms,
+            cases_checked=passed_n, total_cases=len(cases),
+            summary="all cases passed",
+        )
+    fc, fexp, fact = first_fail  # type: ignore[misc]
+    return OracleResult(
+        check_name=chk, passed=False, elapsed_ms=elapsed_ms,
+        cases_checked=passed_n, total_cases=len(cases),
+        summary=f"expected {fexp}, got {fact}",
+        failure_kind="oracle_mismatch",
+        failing_input=fc, expected=fexp, actual=fact,
+    )
 
 
 def _dict_to_prob(d: dict[str, Any]) -> ExecutableProblem:
@@ -205,7 +288,7 @@ def load_bank_v6(bank_path: Path) -> list[ExecutableProblem]:
                 p = _dict_to_prob(json.loads(line))
                 check_name = f"rlvr6_{p.prob_id}"
                 ORACLE_REGISTRY[check_name] = (
-                    lambda rc, fp, fn, _to, _p=p: _run_problem_oracle(_p, rc, fp, fn)
+                    lambda rc, fp, fn, _to, _p=p: _run_problem_oracle_v6(_p, rc, fp, fn, timeout_s=_to)
                 )
                 probs.append(p)
     return probs
@@ -265,7 +348,7 @@ def _score_wire_rollout(
             return RolloutScore(0.20, None, "map_scope_err", norm_body, None, None)
 
         try:
-            ores = _run_problem_oracle(p, rigc_bin, fpath, fname)
+            ores = _run_problem_oracle_v6(p, rigc_bin, fpath, fname)
         except Exception:
             return RolloutScore(0.45, None, "runtime_err", norm_body, None, None)
 
@@ -337,7 +420,7 @@ def _run_async_solver_rescue(
         use_rig_sketch=use_rig_sketch,
         rig_sketch_budget_ms=min(budget_ms, 80.0),
     )
-    baseline_fns = {p.fn_name}
+    baseline_fns = set(parse_functions(stub_src).keys()) | {"main"}
     try:
         if score.oracle_res is not None and not score.oracle_res.passed:
             out = solve_semantic_failure(
@@ -371,11 +454,36 @@ def _run_async_solver_rescue(
     except Exception:
         return None
 
-    if not out.rescued or not out.verified_body:
+    verified_body = out.verified_body if (out.rescued and out.verified_body) else None
+    phase = out.repair_record.repair_phase if (out.rescued and out.repair_record) else "solver"
+    elapsed_ms = out.elapsed_ms
+
+    if verified_body is None and use_rig_sketch and score.oracle_res is not None and not score.oracle_res.passed:
+        try:
+            sk = run_rig_sketch(
+                rigc_bin=rigc_bin,
+                order=wo,
+                original_source=stub_src,
+                failed_body=score.parsed_body,
+                fn_header=fn_header,
+                target_filename=f"{p.prob_id}.rig",
+                baseline_fn_names=baseline_fns,
+                failing_oracle=score.oracle_res,
+                budget_ms=min(budget_ms, 120.0),
+                max_workers=max_workers,
+            )
+            if sk.rescued and sk.verified_body:
+                verified_body = sk.verified_body
+                phase = sk.mode or "rig_sketch"
+                elapsed_ms += sk.elapsed_ms
+        except Exception:
+            pass
+
+    if not verified_body:
         return None
 
     try:
-        w2_body, _ = sugar_wave2_ops(textwrap.dedent(out.verified_body).strip(), WAVE2_CORE_OPS)
+        w2_body, _ = sugar_wave2_ops(textwrap.dedent(verified_body).strip(), WAVE2_CORE_OPS)
         fixed_wire = f"```rigwire\n{rig_to_wire(w2_body, fn_header)}\n```"
     except Exception:
         return None
@@ -390,7 +498,6 @@ def _run_async_solver_rescue(
     if sum(pos_mask) < 1.0 or edit_ratio > max_edit_ratio:
         return None
 
-    phase = out.repair_record.repair_phase if out.repair_record else "solver"
     return RescuedContrastPair(
         prob_id=p.prob_id,
         family=p.family,
@@ -401,7 +508,7 @@ def _run_async_solver_rescue(
         pos_mask=pos_mask,
         edit_ratio=edit_ratio,
         repair_phase=phase,
-        elapsed_ms=out.elapsed_ms,
+        elapsed_ms=elapsed_ms,
     )
 
 
@@ -473,19 +580,45 @@ def run_rlvr_v6(args: argparse.Namespace) -> int:
         tok.pad_token = tok.eos_token
     tok.padding_side = "left"
 
-    base = AutoModelForCausalLM.from_pretrained(
-        args.model, dtype=torch.bfloat16, attn_implementation="sdpa", device_map={"": 0},
-    )
-    if args.init_adapter:
-        print(f"[RLVR-v6] Merging init adapter {args.init_adapter} into base...", flush=True)
-        tied = bool(getattr(base.config, "tie_word_embeddings", False))
-        base = PeftModel.from_pretrained(base, args.init_adapter).merge_and_unload()
-        if tied:
-            base.lm_head.weight = base.model.embed_tokens.weight
-            base.tie_weights()
-    base.config.use_cache = False
-    if args.grad_ckpt:
-        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    if getattr(args, "qlora_4bit", False):
+        import bitsandbytes as bnb
+        from transformers import BitsAndBytesConfig
+
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        )
+        base = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            quantization_config=bnb_cfg,
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+            device_map={"": 0},
+        )
+        if args.init_adapter:
+            raise ValueError("--init-adapter is not supported with --qlora-4bit; pass a merged BF16 base via --model")
+        base.config.use_cache = False
+        for p in base.parameters():
+            p.requires_grad = False
+        if args.grad_ckpt:
+            base.enable_input_require_grads()
+            base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    else:
+        base = AutoModelForCausalLM.from_pretrained(
+            args.model, dtype=torch.bfloat16, attn_implementation="sdpa", device_map={"": 0},
+        )
+        if args.init_adapter:
+            print(f"[RLVR-v6] Merging init adapter {args.init_adapter} into base...", flush=True)
+            tied = bool(getattr(base.config, "tie_word_embeddings", False))
+            base = PeftModel.from_pretrained(base, args.init_adapter).merge_and_unload()
+            if tied:
+                base.lm_head.weight = base.model.embed_tokens.weight
+                base.tie_weights()
+        base.config.use_cache = False
+        if args.grad_ckpt:
+            base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     # Attach fresh RLVR LoRA adapter so `model.disable_adapter()` gives exact frozen `pi_ref` at 0 VRAM!
     lora_cfg = LoraConfig(
@@ -499,12 +632,21 @@ def run_rlvr_v6(args: argparse.Namespace) -> int:
     model = get_peft_model(base, lora_cfg)
     model.print_trainable_parameters()
 
-    opt = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad],
-        lr=args.lr,
-        weight_decay=0.0,
-        fused=True,
-    )
+    if getattr(args, "qlora_4bit", False):
+        import bitsandbytes as bnb
+
+        opt = bnb.optim.PagedAdamW8bit(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=args.lr,
+            weight_decay=0.0,
+        )
+    else:
+        opt = torch.optim.AdamW(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=args.lr,
+            weight_decay=0.0,
+            fused=True,
+        )
     device = torch.device("cuda")
 
     # Clarify / clear anchor records from Corpus v6
@@ -752,6 +894,12 @@ def run_rlvr_v6(args: argparse.Namespace) -> int:
             mf.write(json.dumps(rec) + "\n")
             mf.flush()
 
+            if args.save_every > 0 and step % args.save_every == 0 and step < args.steps:
+                snap = out_dir / f"adapter_step{step}"
+                model.save_pretrained(snap)
+                tok.save_pretrained(snap)
+                print(f"  [RLVR SNAP] Saved -> {snap}", flush=True)
+
             if step % 10 == 0 or step == args.steps:
                 recent_pass = sum(pass_hist[-20:]) / max(1, len(pass_hist[-20:]))
                 recent_kl = sum(kl_hist[-20:]) / max(1, len(kl_hist[-20:])) if kl_hist else 0.0
@@ -789,7 +937,7 @@ def run_rlvr_v6(args: argparse.Namespace) -> int:
         "mean_grad_norm": round(sum(grad_hist) / max(1, len(grad_hist)), 4),
         "max_grad_norm": round(max(grad_hist) if grad_hist else 0.0, 4),
         "first_20_pass_rate": round(sum(pass_hist[:20]) / max(1, len(pass_hist[:20])), 4),
-        "final_20_pass_rate": round(sum(pass_hist[-20:]) / max(1, len(pass_hist[-20])), 4),
+        "final_20_pass_rate": round(sum(pass_hist[-20:]) / max(1, len(pass_hist[-20:])), 4),
         "adapter_dir": str(ad_dir),
         "elapsed_s": round(time.perf_counter() - t0, 1),
     }
@@ -812,6 +960,7 @@ def main() -> int:
     ap.add_argument("--lora-r", type=int, default=32)
     ap.add_argument("--lora-alpha", type=int, default=64)
     ap.add_argument("--grad-ckpt", action="store_true")
+    ap.add_argument("--qlora-4bit", action="store_true", help="Load base in NF4 4-bit + PagedAdamW8bit for 7B RLVR on 8 GB GPUs")
     ap.add_argument("--max-new-tokens", type=int, default=220)
     ap.add_argument("--temperature", type=float, default=0.75)
     ap.add_argument("--use-egca", action="store_true")
@@ -819,11 +968,12 @@ def main() -> int:
     ap.add_argument("--kl-cap", type=float, default=0.25)
     ap.add_argument("--contrast-beta", type=float, default=0.25)
     ap.add_argument("--contrast-clip", type=float, default=2.0)
-    ap.add_argument("--contrast-nll", type=float, default=0.08)
-    ap.add_argument("--rescue-weight", type=float, default=0.35)
-    ap.add_argument("--solver-budget-ms", type=float, default=120.0)
+    ap.add_argument("--contrast-nll", type=float, default=0.04)
+    ap.add_argument("--rescue-weight", type=float, default=0.25)
+    ap.add_argument("--solver-budget-ms", type=float, default=180.0)
     ap.add_argument("--solver-workers", type=int, default=4)
-    ap.add_argument("--max-solver-cands-per-group", type=int, default=2)
+    ap.add_argument("--max-solver-cands-per-group", type=int, default=1)
+    ap.add_argument("--save-every", type=int, default=0)
     ap.add_argument("--use-rig-sketch", action="store_true")
     ap.add_argument("--conciseness-weight", type=float, default=0.12)
     ap.add_argument("--clarify-anchor-jsonl", default="data/rig_sft_v6.jsonl")

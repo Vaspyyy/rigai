@@ -281,6 +281,7 @@ def main() -> int:
     ap.add_argument("--no-think", action="store_true", help="Pass enable_thinking=False to chat template (for Qwen3)")
     ap.add_argument("--grad-ckpt", action="store_true")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--shuffle-seed", type=int, default=0, help="Optional separate batch shuffle seed so resumed runs keep identical val split")
     ap.add_argument("--quants", default="Q4_K_M")
     ap.add_argument("--quantize-bin", default="llama-quantize")
     ap.add_argument("--prune-vocab", type=int, default=0, help="If >0, also prune vocab via COMPACT and export pruned GGUF")
@@ -304,6 +305,8 @@ def main() -> int:
     val_n = max(48, min(64, len(records) // 25))
     val_records = records[:val_n]
     train_records = records[val_n:]
+    if args.shuffle_seed:
+        rng = random.Random(args.shuffle_seed)
     if args.sample_limit > 0 and len(train_records) > args.sample_limit:
         train_records = train_records[: args.sample_limit]
 
@@ -319,6 +322,8 @@ def main() -> int:
     torch.cuda.reset_peak_memory_stats()
 
     if args.mode == "qlora-4bit":
+        import bitsandbytes as bnb
+
         bnb_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
@@ -333,7 +338,12 @@ def main() -> int:
             device_map={"": 0},
         )
         model.config.use_cache = False
-        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=args.grad_ckpt)
+        # Avoid prepare_model_for_kbit_training() upcasting frozen embed_tokens/lm_head to FP32 (~700 MiB wasted!).
+        for p in model.parameters():
+            p.requires_grad = False
+        if args.grad_ckpt:
+            model.enable_input_require_grads()
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         if args.init_adapter:
             print(f"Resuming QLoRA adapter {args.init_adapter} as trainable...", flush=True)
             model = PeftModel.from_pretrained(model, args.init_adapter, is_trainable=True)
@@ -348,11 +358,10 @@ def main() -> int:
             )
             model = get_peft_model(model, lora_cfg)
         model.print_trainable_parameters()
-        opt = torch.optim.AdamW(
+        opt = bnb.optim.PagedAdamW8bit(
             [p for p in model.parameters() if p.requires_grad],
             lr=args.lr,
             weight_decay=args.weight_decay,
-            fused=True,
         )
     else:
         model = AutoModelForCausalLM.from_pretrained(
