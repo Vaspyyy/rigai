@@ -96,6 +96,43 @@ def test_constrained_decoder_blocks_hallucinated_ops_types_and_ssa() -> None:
     assert t2i["group_shared"] not in a_done
 
 
+def test_constrained_decoder_v2_blocks_stage2_ladder_bugs() -> None:
+    """Verify v2 rules block splat literal mismatch, sitofp f32, redefined LHS, and inline parens/opcodes."""
+    toks = [
+        "<eos>",
+        "```", "rig", "\n", " ", "  ", ":", ": ", " = ", ", ", "(", ")", "%",
+        "entry:", "i64", "i32", "f32", "f32x4", "i32x8", "i32x4",
+        "splat.i32x8", "splat.f32x4", "sitofp.f32", "sub.f32x4", "mul.f32", "sar.i32x4", "zext",
+        "4", "28", "0", "x", "n", "eps", "s0", "1", "gv", "z0", "up",
+    ]
+    vidx = VocabConstraintIndex({i: t for i, t in enumerate(toks) if i != 0}, eos_token_id=0)
+    t2i = {t: i for i, t in enumerate(toks)}
+
+    # 1. splat.i32x8 4: -> allows i64, blocks i32/f32
+    d1 = RigConstrainedDecoder(vidx, "fn f(%n: i64) -> f32", mode="opcode_type_ssa")
+    a1 = d1.allowed_tokens("```rig\nentry:\n  %z4: i32x8 = splat.i32x8 4:")
+    assert a1 is not None and t2i["i64"] in a1 and t2i["i32"] not in a1 and t2i["f32"] not in a1
+
+    # 2. sitofp.f32 % -> allows i64 %n, blocks f32 %eps
+    d2 = RigConstrainedDecoder(vidx, "fn f(%n: i64, %eps: f32) -> f32", mode="opcode_type_ssa")
+    a2 = d2.allowed_tokens("```rig\nentry:\n  %e: f32 = sitofp.f32 %")
+    assert a2 is not None and t2i["n"] in a2 and t2i["eps"] not in a2
+
+    # 3. Redefined LHS `%s0` -> blocks `:`, allows fresh suffix `1`
+    d3 = RigConstrainedDecoder(vidx, "fn f(%x: f32) -> f32", mode="opcode_type_ssa")
+    a3 = d3.allowed_tokens("```rig\nentry:\n  %s0: f32 = mul.f32 %x, %x\n  %s0")
+    assert a3 is not None and t2i[":"] not in a3 and t2i["1"] in a3
+
+    # 4. Vector/scalar arg-start -> blocks `(` and `zext`, allows `%` (and scalar shift count on sar.i32x4)
+    d4 = RigConstrainedDecoder(vidx, "fn f(%z0: f32, %gv: f32x4, %up: i32x4) -> f32x4", mode="opcode_type_ssa")
+    a4 = d4.allowed_tokens("```rig\nentry:\n  %v: f32x4 = splat.f32x4 ")
+    assert a4 is not None and t2i["("] not in a4 and t2i["%"] in a4
+    a5 = d4.allowed_tokens("```rig\nentry:\n  %ng: f32x4 = sub.f32x4 ")
+    assert a5 is not None and t2i["zext"] not in a5 and t2i["0"] not in a5 and t2i["%"] in a5
+    a6 = d4.allowed_tokens("```rig\nentry:\n  %q: i32x4 = sar.i32x4 %up, ")
+    assert a6 is not None and t2i["28"] in a6 and t2i["%"] in a6
+
+
 def test_isa_table_covers_all_riginfer_reference_ops() -> None:
     """Every opcode in all 18 RigInfer references + k_gqa_attn must exist in our rigc ISA table."""
     repo = Path(__file__).resolve().parents[1]

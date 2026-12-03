@@ -51,17 +51,47 @@ RIGC_TYPES: tuple[str, ...] = (
 RIGC_TYPE_SET: frozenset[str] = frozenset(RIGC_TYPES)
 
 
+OpArgType = str | frozenset[str] | None
+
+_RIGC_VECTOR_TYPES: frozenset[str] = frozenset({"f32x4", "i32x4", "f32x8", "i32x8", "u8x32"})
+_RIGC_SCALAR_TYPES: frozenset[str] = frozenset({"i64", "i32", "f32", "f64", "bool", "ptr"})
+
+
+def _arg_type_matches(var_ty: str, req_ty: OpArgType) -> bool:
+    if req_ty is None:
+        return True
+    if isinstance(req_ty, frozenset):
+        return var_ty in req_ty
+    return var_ty == req_ty
+
+
+def _arg_type_set(req_ty: OpArgType) -> frozenset[str] | None:
+    if req_ty is None:
+        return None
+    if isinstance(req_ty, frozenset):
+        return req_ty
+    return frozenset({req_ty})
+
+
+def _is_vector_arg_type(req_ty: OpArgType) -> bool:
+    if isinstance(req_ty, str):
+        return req_ty in _RIGC_VECTOR_TYPES
+    if isinstance(req_ty, frozenset):
+        return bool(req_ty) and req_ty.issubset(_RIGC_VECTOR_TYPES)
+    return False
+
+
 def _build_rigc_isa_tables() -> tuple[
     dict[str, frozenset[str]],
     frozenset[str],
-    dict[str, tuple[str | None, ...]],
+    dict[str, tuple[OpArgType, ...]],
 ]:
     """Build exact `(ops_by_ret_type, void_stmts, op_arg_types)` tables from `rigc.c`."""
     by_ret: dict[str, set[str]] = {t: set() for t in RIGC_TYPES}
     # Optional known operand type per arg index (None = polymorphic / unconstrained)
-    arg_types: dict[str, tuple[str | None, ...]] = {}
+    arg_types: dict[str, tuple[OpArgType, ...]] = {}
 
-    def add_val(op: str, ret: str, args: tuple[str | None, ...] = ()) -> None:
+    def add_val(op: str, ret: str, args: tuple[OpArgType, ...] = ()) -> None:
         by_ret[ret].add(op)
         if args and op not in arg_types:
             arg_types[op] = args
@@ -122,8 +152,9 @@ def _build_rigc_isa_tables() -> tuple[
         for b in ("add", "sub", "and", "or", "xor", "andn", "eq", "gt", "min", "max"):
             add_val(f"{b}.{t}", t, (t, t))
     for t in ("i32x8", "i32x4"):
-        for b in ("mul", "shl", "shr", "sar"):
-            add_val(f"{b}.{t}", t, (t, t))
+        add_val(f"mul.{t}", t, (t, t))
+        for b in ("shl", "shr", "sar"):
+            add_val(f"{b}.{t}", t, (t, frozenset({t, "i64", "i32"})))
 
     # Vector lane & geometric ops
     add_val("extract.f32", "f32", ("f32x4", "i64"))
@@ -144,10 +175,10 @@ def _build_rigc_isa_tables() -> tuple[
 
     # Casts & splats (matching `rigc.c` including polymorphic zext/sitofp/bitcast)
     add_val("sext.i64", "i64", ("i32",))
-    add_val("zext.i64", "i64", (None,))  # accepts bool or i32
+    add_val("zext.i64", "i64", (frozenset({"bool", "i32"}),))
     add_val("trunc.i32", "i32", ("i64",))
-    add_val("sitofp.f64", "f64", (None,))
-    add_val("sitofp.f32", "f32", (None,))
+    add_val("sitofp.f64", "f64", (frozenset({"i64", "i32"}),))
+    add_val("sitofp.f32", "f32", (frozenset({"i64", "i32"}),))
     add_val("sitofp.f32x4", "f32x4", ("i32x4",))
     add_val("sitofp.f32x8", "f32x8", ("i32x8",))
     add_val("fptosi.i64", "i64", ("f64",))
@@ -159,8 +190,8 @@ def _build_rigc_isa_tables() -> tuple[
     add_val("inttoptr.ptr", "ptr", ("i64",))
     add_val("ptrtoint.i64", "i64", ("ptr",))
     add_val("bitcast.i32", "i32", ("f32",))
-    add_val("bitcast.i64", "i64", (None,))
-    add_val("bitcast.f32", "f32", (None,))
+    add_val("bitcast.i64", "i64", (frozenset({"f32", "f64"}),))
+    add_val("bitcast.f32", "f32", (frozenset({"i64", "i32"}),))
     add_val("bitcast.f64", "f64", ("i64",))
     add_val("bitcast.i32x4", "i32x4", ("f32x4",))
     add_val("bitcast.f32x4", "f32x4", ("i32x4",))
@@ -169,8 +200,8 @@ def _build_rigc_isa_tables() -> tuple[
     add_val("splat.f32x4", "f32x4", ("f32",))
     add_val("splat.f32x8", "f32x8", ("f32",))
     add_val("splat.i32x4", "i32x4", ("i32",))
-    add_val("splat.i32x8", "i32x8", (None,))
-    add_val("splat.u8x32", "u8x32", (None,))
+    add_val("splat.i32x8", "i32x8", ("i64",))
+    add_val("splat.u8x32", "u8x32", ("i64",))
     add_val("movemask.i64", "i64", ("u8x32",))
     for b in ("popcnt", "tzcnt", "lzcnt", "bswap"):
         add_val(f"{b}.i64", "i64", ("i64",))
@@ -350,6 +381,48 @@ class VocabConstraintIndex:
             or txt[1] == "%"
             or any(w.startswith(txt[1:].split(" ")[0].split("\n")[0]) for w in stmt_heads)
         )
+        # Precomputed O(1) argument-start whitelists (preventing `(sitofp...)` / `zext.f32x4` inline exprs!)
+        self.arg_start_vec_tokens: frozenset[int] = frozenset(
+            tid for tid, txt in self.by_first_char.get("%", ()) if "\n" not in txt[:-1]
+        )
+        self.arg_start_vec_sp_tokens: frozenset[int] = self.arg_start_vec_tokens | frozenset(
+            tid
+            for tid, txt in self.by_first_char.get(" ", ())
+            if txt == " " or (len(txt) >= 2 and txt[1] == "%" and "\n" not in txt[:-1])
+        )
+        scalar_first = ("%", "-", "$", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+        self.arg_start_scalar_tokens: frozenset[int] = frozenset(
+            tid
+            for ch in scalar_first
+            for tid, txt in self.by_first_char.get(ch, ())
+            if "\n" not in txt[:-1]
+        )
+        self.arg_start_scalar_sp_tokens: frozenset[int] = self.arg_start_scalar_tokens | frozenset(
+            tid
+            for tid, txt in self.by_first_char.get(" ", ())
+            if txt == " " or (len(txt) >= 2 and txt[1] in scalar_first and "\n" not in txt[:-1])
+        )
+        # Compact list of legal LHS identifier continuation tokens `[A-Za-z0-9_]*(:...)?`
+        # for O(k) `redefined_value` prevention whenever a partial LHS matches an existing SSA name.
+        lhs_tokens: list[tuple[int, str, bool]] = []
+        for tid, txt in id_to_text.items():
+            if not txt or "\n" in txt:
+                continue
+            cpos = txt.find(":")
+            if cpos == -1:
+                if all(c.isalnum() or c == "_" for c in txt):
+                    lhs_tokens.append((tid, txt, False))
+            else:
+                head = txt[:cpos]
+                tail = txt[cpos + 1 :]
+                if all(c.isalnum() or c == "_" for c in head) and (
+                    tail == ""
+                    or tail == " "
+                    or (tail.startswith(" ") and all(c.isalnum() or c == "_" for c in tail[1:]))
+                    or all(c.isalnum() or c == "_" for c in tail)
+                ):
+                    lhs_tokens.append((tid, head, True))
+        self.lhs_id_tokens: tuple[tuple[int, str, bool], ...] = tuple(lhs_tokens)
 
     @classmethod
     def from_tokenizer(cls, tokenizer: object) -> "VocabConstraintIndex":
@@ -437,7 +510,7 @@ class VocabConstraintIndex:
                     if c in delim_set:
                         if combined[:d_idx] in valid_words:
                             rest = combined[d_idx:]
-                            if "\n" not in rest[:-1]:
+                            if not rest.strip() or "\n" not in rest[:-1]:
                                 allowed.add(tid)
                         break
 
@@ -500,6 +573,7 @@ _ASSIGN_LINE_RE = re.compile(
 _BR_TARGET_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?")
 
 # Partial line parsers for the active (incomplete) current line
+_PARTIAL_ASSIGN_LHS_RE = re.compile(r"^  (?P<lhs>%[A-Za-z0-9_]*)$")
 _PARTIAL_ASSIGN_TY_RE = re.compile(r"^  %[A-Za-z_][A-Za-z0-9_]*:\s*(?P<ty_pfx>[A-Za-z0-9_]*)$")
 _PARTIAL_ASSIGN_OP_RE = re.compile(
     r"^  %[A-Za-z_][A-Za-z0-9_]*:\s*(?P<ty>[A-Za-z0-9_]+)\s*=(?P<sp>\s*)(?P<op_pfx>[A-Za-z0-9_.]*)$"
@@ -510,7 +584,10 @@ _PARTIAL_ASSIGN_ARGS_RE = re.compile(
 _PARTIAL_VOID_OP_RE = re.compile(r"^  (?P<head>[A-Za-z_][A-Za-z0-9_.]*)$")
 _PARTIAL_VOID_ARGS_RE = re.compile(r"^  (?P<op>[A-Za-z_][A-Za-z0-9_.]*)\s+(?P<args>.*)$")
 _TRAILING_SSA_RE = re.compile(r"(?P<var>%[A-Za-z0-9_]*)$")
-_TRAILING_LONG_DIGITS_RE = re.compile(r"-?[0-9]{30,}$")
+_TRAILING_LIT_TY_RE = re.compile(
+    r"(?:^|[\s,(])-?(?:[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|0x[0-9a-fA-F]+):(?P<tp>[A-Za-z0-9_]*)$"
+)
+_TRAILING_LONG_DIGITS_RE = re.compile(r"-?[0-9]{38,}$")
 
 
 @dataclass
@@ -758,6 +835,24 @@ class RigConstrainedDecoder:
                 return allowed
             return None
 
+        # 4b. LHS SSA redefinition prevention (`mode == "opcode_type_ssa"`):
+        # Prevent closing `:` on an already-defined `%name` (`redefined_value`).
+        if self.mode == "opcode_type_ssa":
+            m_lhs = _PARTIAL_ASSIGN_LHS_RE.match(active)
+            if m_lhs:
+                lhs_pfx = m_lhs.group("lhs")
+                all_defs = ctx.all_defined_vars
+                if len(lhs_pfx) >= 2 and any(v.startswith(lhs_pfx) for v in all_defs):
+                    allowed_lhs = frozenset(
+                        tid
+                        for tid, head, has_colon in self.vocab.lhs_id_tokens
+                        if not (has_colon and (lhs_pfx + head) in all_defs)
+                    )
+                    if allowed_lhs:
+                        self.mask_hits += 1
+                        return allowed_lhs
+                return None
+
         # 5. Partial LHS type: `  %name: <ty_pfx>`
         m_ty = _PARTIAL_ASSIGN_TY_RE.match(active)
         if m_ty:
@@ -825,45 +920,89 @@ class RigConstrainedDecoder:
                 self.mask_hits += 1
                 return lit_end
 
-        # 8. Dynamic SSA Dominance & Operand-Type Masking strictly on RHS operands (`mode == "opcode_type_ssa"`)
+        # 8. Dynamic SSA Dominance, Operand-Type, Argument-Start & Literal-Suffix Masking (`mode == "opcode_type_ssa"`)
         if self.mode == "opcode_type_ssa":
             m_aa = _PARTIAL_ASSIGN_ARGS_RE.match(active)
             m_va = None if m_aa else _PARTIAL_VOID_ARGS_RE.match(active)
             if m_aa or m_va:
                 args_part = m_aa.group("args") if m_aa else m_va.group("args")
-                m_ssa = _TRAILING_SSA_RE.search(args_part)
-                if m_ssa:
-                    cur_var = m_ssa.group("var")
-                    req_ty: str | None = None
-                    if m_aa:
-                        op_name = m_aa.group("op")
+                op_name = m_aa.group("op") if m_aa else m_va.group("op")
+                req_ty: OpArgType = None
+                sig_known = False
+                if m_aa:
+                    arg_idx = _count_commas_outside_parens(args_part)
+                    sig_args = RIGC_OP_ARG_TYPES.get(op_name)
+                    if sig_args and arg_idx < len(sig_args):
+                        req_ty = sig_args[arg_idx]
+                        sig_known = True
+                elif m_va:
+                    if op_name == "ret" and self.ret_type != "void":
+                        req_ty = self.ret_type
+                        sig_known = True
+                    elif op_name in ("br", "br.prob"):
+                        if "(" not in args_part and "," not in args_part:
+                            req_ty = "bool"
+                    else:
                         arg_idx = _count_commas_outside_parens(args_part)
                         sig_args = RIGC_OP_ARG_TYPES.get(op_name)
                         if sig_args and arg_idx < len(sig_args):
                             req_ty = sig_args[arg_idx]
-                    elif m_va:
-                        op_name = m_va.group("op")
-                        if op_name == "ret" and self.ret_type != "void":
-                            req_ty = self.ret_type
-                        elif op_name in ("br", "br.prob"):
-                            if "(" not in args_part and "," not in args_part:
-                                req_ty = "bool"
-                        else:
-                            arg_idx = _count_commas_outside_parens(args_part)
-                            sig_args = RIGC_OP_ARG_TYPES.get(op_name)
-                            if sig_args and arg_idx < len(sig_args):
-                                req_ty = sig_args[arg_idx]
+                            sig_known = True
 
+                # 8a. Argument-start masking: forbid inline parens `(sitofp...)` or bare opcodes `zext.f32x4`
+                if sig_known and (args_part == "" or args_part.endswith(", ") or args_part.endswith(",")):
+                    need_sp = args_part.endswith(",")
+                    if _is_vector_arg_type(req_ty):
+                        allowed_start = (
+                            self.vocab.arg_start_vec_sp_tokens if need_sp else self.vocab.arg_start_vec_tokens
+                        )
+                    else:
+                        allowed_start = (
+                            self.vocab.arg_start_scalar_sp_tokens if need_sp else self.vocab.arg_start_scalar_tokens
+                        )
+                    if allowed_start:
+                        self.mask_hits += 1
+                        return allowed_start
+
+                # 8b. Typed scalar literal suffix masking (e.g. `splat.i32x8 4:` -> ONLY `i64`!)
+                if sig_known:
+                    m_lt = _TRAILING_LIT_TY_RE.search(args_part)
+                    if m_lt:
+                        req_set = _arg_type_set(req_ty)
+                        if req_set is not None:
+                            scalar_req = req_set & _RIGC_SCALAR_TYPES
+                            if scalar_req:
+                                cache_k = "lit_ty_" + "_".join(sorted(scalar_req))
+                                allowed_lt = self.vocab.match_keyword_continuations(
+                                    cache_k,
+                                    m_lt.group("tp"),
+                                    scalar_req,
+                                    delims=" ,\n)",
+                                )
+                                if allowed_lt:
+                                    self.mask_hits += 1
+                                    return allowed_lt
+
+                # 8c. Dynamic SSA dominance + operand-type masking once `%` is emitted
+                m_ssa = _TRAILING_SSA_RE.search(args_part)
+                if m_ssa:
+                    cur_var = m_ssa.group("var")
                     dom_vars = ctx.current_dom_vars
                     all_vars = ctx.all_defined_vars
                     if req_ty is not None:
-                        typed_dom = [v for v, t in dom_vars.items() if t == req_ty and v.startswith(cur_var)]
+                        typed_dom = [
+                            v for v, t in dom_vars.items()
+                            if _arg_type_matches(t, req_ty) and v.startswith(cur_var)
+                        ]
                         if typed_dom:
                             allowed = self.vocab.match_ssa_var_continuations(cur_var, typed_dom)
                             if allowed:
                                 self.mask_hits += 1
                                 return allowed
-                        typed_all = [v for v, t in all_vars.items() if t == req_ty and v.startswith(cur_var)]
+                        typed_all = [
+                            v for v, t in all_vars.items()
+                            if _arg_type_matches(t, req_ty) and v.startswith(cur_var)
+                        ]
                         if typed_all:
                             allowed = self.vocab.match_ssa_var_continuations(cur_var, typed_all)
                             if allowed:
