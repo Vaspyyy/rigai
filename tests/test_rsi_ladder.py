@@ -14,7 +14,7 @@ def test_ladder_work_orders(tmp_path):
     rungs = build_rsi_ladder_rungs()
     assert [r.number for r in rungs] == [1, 2, 3, 4, 5]
     assert len({r.rung_id for r in rungs}) == 5
-    assert [r.min_speedup_x for r in rungs] == [1.15, 1.05, 1.05, 1.005, 1.005]
+    assert [r.min_speedup_x for r in rungs] == [1.15, 1.05, 1.05, 1.03, 1.03]
     for rung in rungs:
         order = rung.work_order(tmp_path, "test")
         source = Path(order.source.target_file).read_text()
@@ -180,3 +180,33 @@ def test_unclosed_fence_and_feedback_priority():
     # Truncation must never overwrite an oracle_mismatch from an earlier sample
     best = _pick_better_feedback(best, trunc_fb, is_truncated=True)
     assert best is orac_fb
+
+
+def test_alpha_rename_rejected():
+    from rigai.rsi_ladder import _alpha_normalize_rig_body
+
+    base = """entry:
+  %lid: i64 = local_id 0:i64
+  br sum_chk(%lid, 0.0:f32)
+sum_chk(%i: i64, %ss: f32):
+  %more: bool = lt.i64 %i, %n
+  br %more, sum_body(%i, %ss), done
+sum_body(%ib: i64, %ssb: f32):
+  %inext: i64 = add.i64 %ib, 256:i64
+  br sum_chk(%inext, %ssb)
+done:
+  ret
+"""
+    renamed = (
+        base.replace("%lid", "%l")
+        .replace("sum_chk", "loop_a")
+        .replace("%inext", "%j2")
+    )
+    params = (("%out", "ptr"), ("%x", "ptr"), ("%n", "i64"))
+    assert _alpha_normalize_rig_body(base, params) == _alpha_normalize_rig_body(
+        renamed, params
+    )
+    modified = base.replace("256:i64", "512:i64")
+    assert _alpha_normalize_rig_body(base, params) != _alpha_normalize_rig_body(
+        modified, params
+    )

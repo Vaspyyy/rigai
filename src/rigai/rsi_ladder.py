@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 import json
 import math
+import re
 import subprocess
 import tempfile
 import time
@@ -277,7 +278,7 @@ def build_rsi_ladder_rungs() -> tuple[RSILadderRung, ...]:
             "k_rmsnorm",
             "Use f32x4 loads/stores and dot4.f32 with subgroup/LDS reduction. Preserve the workgroup and Qwen2 parity.",
             "ladder-cpu-k-rmsnorm",
-            1.005,
+            1.03,
         ),
         RSILadderRung(
             5,
@@ -286,7 +287,7 @@ def build_rsi_ladder_rungs() -> tuple[RSILadderRung, ...]:
             "k_swiglu",
             "Optimize SwiGLU with f32x4 memory operations and fast SiLU while preserving Qwen2 parity.",
             "ladder-cpu-k-swiglu",
-            1.005,
+            1.03,
         ),
     )
 
@@ -308,6 +309,53 @@ class _SuppliedCandidate:
 
     def propose(self, context):
         return self.candidate
+
+
+_SSA_IDENT_RE = re.compile(r"%[A-Za-z_][A-Za-z0-9_]*")
+_BLK_HDR_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(\s*(?:\([^)]*\))?\s*:.*)$")
+_BR_LINE_RE = re.compile(r"^(\s*(?:br(?:\.prob\s+\S+)?)\s+)(.+)$")
+
+
+def _alpha_normalize_rig_body(
+    body: str, fn_params: tuple[tuple[str, str], ...] = ()
+) -> str:
+    """Canonicalize SSA variable names and block labels to reject cosmetic alpha-renames."""
+    lines = [ln.rstrip() for ln in (body or "").splitlines() if ln.strip()]
+    # Pass 1: collect all block labels defined at col-0
+    blk_map: dict[str, str] = {}
+    for ln in lines:
+        if not ln.startswith(" "):
+            m = _BLK_HDR_RE.match(ln)
+            if m and m.group(1) not in blk_map:
+                blk_map[m.group(1)] = f"b{len(blk_map)}"
+
+    # Pass 2: pre-bind immutable function parameters, then renumber local SSA names in order
+    var_map: dict[str, str] = {p[0]: f"%p{idx}" for idx, p in enumerate(fn_params)}
+
+    def _ren_var(match: re.Match[str]) -> str:
+        tok = match.group(0)
+        if tok not in var_map:
+            var_map[tok] = f"%v{len(var_map)}"
+        return var_map[tok]
+
+    blk_re = (
+        re.compile(r"\b(" + "|".join(sorted(map(re.escape, blk_map), key=len, reverse=True)) + r")\b")
+        if blk_map
+        else None
+    )
+    out: list[str] = []
+    for ln in lines:
+        if not ln.startswith(" "):
+            m = _BLK_HDR_RE.match(ln)
+            if m:
+                ln = blk_map[m.group(1)] + m.group(2)
+        elif blk_re is not None:
+            bm = _BR_LINE_RE.match(ln)
+            if bm:
+                ln = bm.group(1) + blk_re.sub(lambda mm: blk_map[mm.group(1)], bm.group(2))
+        ln = _SSA_IDENT_RE.sub(_ren_var, ln)
+        out.append(" ".join(ln.split()))
+    return "\n".join(out)
 
 
 def _strip_unclosed_fence(body: str) -> tuple[str, bool]:
@@ -638,10 +686,13 @@ class RSILadderRunner:
                     cand_fb = RepairFeedback(
                         "runtime_error", validation["error"], failed_body=body
                     )
-                elif body.strip() == fn.body.strip():
+                elif body.strip() == fn.body.strip() or (
+                    _alpha_normalize_rig_body(body, fn.params)
+                    == _alpha_normalize_rig_body(fn.body, fn.params)
+                ):
                     cand_fb = RepairFeedback(
                         "oracle_mismatch",
-                        "Candidate reproduces baseline",
+                        "Candidate is alpha-equivalent to baseline (cosmetic rename only)",
                         failed_body=body,
                     )
                 elif correctness_only or (controls and rung.number != 1):

@@ -39,28 +39,13 @@ import torch.nn.functional as F
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-SYSTEM_PROMPT_V3_COMPACT = (
-    "You are Rai Nano, a specialized Rig typed-SSA worker (`rigc` Wave 2).\n"
-    "RULES:\n"
-    "- Canonical typed-SSA only: `%dst: T = op.T a, b`; typed literals `0:i64`, `0.0:f32`; no comments/infix/C syntax.\n"
-    "- Types: `i64 i32 f64 f32 ptr bool f32x4 f32x8 i32x4 i32x8 u8x32` (NO `f16` type; use `load16.f32`/`store16.f32`).\n"
-    "- Integer (`i64`/`i32`): `add sub mul div rem udiv urem and or xor shl shr sar min max umin umax abs clamp uclamp` + signed/unsigned compares (`eq ne lt le gt ge ult ule ugt uge`).\n"
-    "- Float (`f32`/`f64`): `add sub mul div min max fma sqrt abs floor ceil round trunc` + compares (`exp/rsqrt/log/sin/cos` on `f32`).\n"
-    "- SIMD `f32x4`: `add sub mul div min max fma abs floor dot3.f32 dot4.f32 splat.f32x4 vec4.f32x4 extract.f32 insert.f32x4 load/loadu/store/storeu.f32x4`; `f32x8`: `splat/loadu/storeu/add/sub/mul/fma/min/max/abs.f32x8`.\n"
-    "- Memory: `ptradd.ptr %p, %bytes`, `elem_ptr.T %p, %idx`; `load/store.{i64,i32,f32,f64,ptr,f32x4}`, `load8/load16/load32.i64`, `load16/store16.{f32,f32x4}`.\n"
-    "- GPU `kernel fn`: `global_id/local_id/group_id 0:i64`, `sg_lane`, `sg_id`, `sg_add/sg_max/sg_min.{f32,i32}`, `lds_load/lds_store.{f32,i32,f32x4}`, `barrier` (shared mem is already declared in header `shared [N]`, never `group_shared`).\n"
-    "- Control flow: block params `loop(%i: i64, %acc: f32):`, `br %cond, t(...), f(...)`, dominating values only.\n\n"
-    "OUTPUT:\n"
-    "- Output ONLY the replacement body (starting with `entry:`, no `fn` header or `{}`) in a ```rig block."
-)
-
-_FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)\n```", re.DOTALL)
-
-
 from rigai.weight_fingerprint import (
     compute_torch_backbone_fingerprint,
     write_adapter_base_fingerprint,
 )
+from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT
+
+_FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)\n```", re.DOTALL)
 
 
 def render_header(rec: dict[str, Any]) -> str:
@@ -89,7 +74,11 @@ def render_module(rec: dict[str, Any], body: str) -> str:
 def build_prompt_messages(rec: dict[str, Any]) -> list[dict[str, str]]:
     hdr = render_header(rec)
     stub = rec.get("stub_body", "entry:\n  ret")
-    cur_def = f"{hdr} {{\n{stub.strip()}\n}}"
+    imports = rec.get("imports") or []
+    imp_prefix = "".join(f'import "{imp}"\n' for imp in imports)
+    if imp_prefix:
+        imp_prefix += "\n"
+    cur_def = f"{imp_prefix}{hdr} {{\n{stub.strip()}\n}}"
     param_types = [p[1] for p in rec["params"]]
     user_txt = (
         f"Task: Replace ONLY the body of `{rec['fn_name']}`.\n"
@@ -280,6 +269,13 @@ def kl_schulman_k3(logp_cur: torch.Tensor, logp_ref: torch.Tensor) -> torch.Tens
     return torch.expm1(logr) - logr
 
 
+def _set_use_cache(model: Any, flag: bool) -> None:
+    for obj in (model, getattr(model, "base_model", None), getattr(getattr(model, "base_model", None), "model", None)):
+        cfg = getattr(obj, "config", None)
+        if cfg is not None and hasattr(cfg, "use_cache"):
+            cfg.use_cache = flag
+
+
 @torch.no_grad()
 def evaluate_val_pass1(
     model: Any,
@@ -290,39 +286,56 @@ def evaluate_val_pass1(
     spirv_val_bin: str | None,
     max_new_tokens: int,
     pool: concurrent.futures.ThreadPoolExecutor,
+    batch_size: int = 4,
 ) -> dict[str, Any]:
     model.eval()
+    model.gradient_checkpointing_disable()
+    model.set_adapter("default")
+    _set_use_cache(model, True)
     comp_ok = 0
     oracle_ok = 0
     rewards: list[float] = []
     by_fam: dict[str, dict[str, int]] = {}
     t0 = time.perf_counter()
 
-    for rec in val_tasks:
-        msgs = build_prompt_messages(rec)
-        p_txt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
-        enc = tok(p_txt, return_tensors="pt").to(model.device)
+    for start in range(0, len(val_tasks), batch_size):
+        chunk = val_tasks[start : start + batch_size]
+        prompts = [
+            tok.apply_chat_template(build_prompt_messages(rec), tokenize=False, add_generation_prompt=True)
+            for rec in chunk
+        ]
+        enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
         p_len = enc["input_ids"].shape[1]
-        gen = model.generate(
+        gens = model.generate(
             **enc,
             max_new_tokens=max_new_tokens,
             do_sample=False,
             eos_token_id=tok.eos_token_id,
             pad_token_id=tok.pad_token_id,
+            use_cache=True,
         )
-        comp_ids = gen[0, p_len:].tolist()
-        raw = tok.decode(comp_ids, skip_special_tokens=True)
-        sc = score_rollout(rec, raw, rigc_bin=rigc_bin, spirv_val_bin=spirv_val_bin)
-        rewards.append(sc["reward"])
-        if sc["compile_ok"]:
-            comp_ok += 1
-        if sc["oracle_ok"]:
-            oracle_ok += 1
-        f = rec["family"]
-        fb = by_fam.setdefault(f, {"n": 0, "compile": 0, "pass": 0})
-        fb["n"] += 1
-        fb["compile"] += int(sc["compile_ok"])
-        fb["pass"] += int(sc["oracle_ok"])
+        raws = [tok.decode(gens[i, p_len:].tolist(), skip_special_tokens=True) for i in range(len(chunk))]
+        futs = [
+            pool.submit(score_rollout, rec, raw, rigc_bin=rigc_bin, spirv_val_bin=spirv_val_bin)
+            for rec, raw in zip(chunk, raws)
+        ]
+        for rec, fut in zip(chunk, futs):
+            sc = fut.result()
+            rewards.append(sc["reward"])
+            if sc["compile_ok"]:
+                comp_ok += 1
+            if sc["oracle_ok"]:
+                oracle_ok += 1
+            f = rec["family"]
+            fb = by_fam.setdefault(f, {"n": 0, "compile": 0, "pass": 0})
+            fb["n"] += 1
+            fb["compile"] += int(sc["compile_ok"])
+            fb["pass"] += int(sc["oracle_ok"])
+        print(
+            f"  [eval {min(start + len(chunk), len(val_tasks))}/{len(val_tasks)}] "
+            f"comp={comp_ok} pass={oracle_ok} ({time.perf_counter() - t0:.1f}s)",
+            flush=True,
+        )
 
     n = max(1, len(val_tasks))
     return {
@@ -504,6 +517,7 @@ def main() -> int:
                 # 1. Batched on-policy rollout generation (G copies) with KV cache
                 model.eval()
                 model.gradient_checkpointing_disable()
+                _set_use_cache(model, True)
                 model.set_adapter("default")
                 batch_in = p_ids.expand(args.group_size, -1).contiguous()
                 batch_mask = torch.ones_like(batch_in)
@@ -560,6 +574,7 @@ def main() -> int:
                 advs = [r - r_mean for r in rews]  # Dr. GRPO: unscaled mean-centered advantages
 
                 # 3. Compute exact frozen sft_ref logprobs & old policy logprobs, then accumulate backward micro-by-micro
+                _set_use_cache(model, False)
                 model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
                 norm_denom = float(args.max_new_tokens * args.group_size * args.grad_accum)
                 for gi in range(args.group_size):
