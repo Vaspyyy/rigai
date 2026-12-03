@@ -1,0 +1,37 @@
+{
+  "generated_utc": "2026-12-03T02:21:05Z",
+  "tag": "v7k_true_s80_phased_fixed",
+  "active_engine_rev_start": "v3_gpu_splitkv_82f4001c09bf",
+  "active_engine_rev_end": "v3_gpu_splitkv_82f4001c09bf",
+  "model_15b": "checkpoints/rwtm/rai3_1.5b_v7k.rwtm",
+  "model_7b": "checkpoints/rwtm/rai2_7b_v7k_true_s80.rwtm",
+  "tier2_protocol": "v3_compact",
+  "max_new_15b": 384,
+  "max_new_7b": 1280,
+  "zero_llama_server": true,
+  "phase_d_level4_autonomous_optimizations": [
+    {
+      "target": "riginfer_rwt_q4_gemv_row",
+      "subsystem": "RigInfer-CPU-Engine",
+      "generator_model": "rai2_7b_v7k_true_s80.rwtm (v3_compact) on v3_gpu_splitkv_82f4001c09bf",
+      "harness_status": "budget_exceeded",
+      "attempts": 2,
+      "error_detail": "Wall-clock budget (180.0s) exceeded before attempt 3",
+      "promotion": null,
+      "promoted_to_active": false,
+      "elapsed_ms": 204000.0
+    },
+    {
+      "target": "k_rmsnorm",
+      "subsystem": "RigInfer-GPU-Engine",
+      "generator_model": "rai2_7b_v7k_true_s80.rwtm (v3_compact) on v3_gpu_splitkv_82f4001c09bf",
+      "attempts": 4,
+      "spirv_val_ok": false,
+      "last_feedback": "SPIR-V failed: {\"err\":\"syntax\",\"line\":126,\"expected\":\"op.type\",\"got\":\"group_shared\"}",
+      "promotion": null,
+      "promoted_to_active": false,
+      "elapsed_ms": 418000.0
+    }
+  ],
+  "notes": "Recorded from live RTX 3070 run task-1239 after fixing SourceIdentity sha256 stale_digest bug (eval_v7k_p2_cycle.py exited during final JSON serialization on AttemptRecord; serialization bug now fixed)."
+}

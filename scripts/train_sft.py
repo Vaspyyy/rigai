@@ -27,6 +27,14 @@ from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from rigai.weight_fingerprint import (  # noqa: E402
+    compute_dir_backbone_fingerprint,
+    compute_torch_backbone_fingerprint,
+    verify_adapter_base_fingerprint,
+    verify_expected_base_fingerprint,
+    write_adapter_base_fingerprint,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -211,8 +219,17 @@ def main() -> int:
     ap.add_argument("--max-seq-len", type=int, default=1536)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--quants", default="Q4_K_M", help="Comma-separated llama-quantize types")
+    ap.add_argument("--save-steps", default="", help="Comma-separated intermediate opt steps to save adapters (e.g. 50,100)")
+    ap.add_argument("--expected-base-fingerprint", default="", help="Optional required backbone SHA-256 prefix/hash checked BEFORE training")
     ap.add_argument("--skip-export", action="store_true")
     args = ap.parse_args()
+    save_steps = {int(s.strip()) for s in args.save_steps.split(",") if s.strip()}
+
+    base_fp: dict[str, Any] | None = None
+    if Path(args.base_model).is_dir():
+        base_fp = compute_dir_backbone_fingerprint(args.base_model)
+        verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft")
+        print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']} ({args.base_model})", flush=True)
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -276,6 +293,10 @@ def main() -> int:
             dtype=torch.bfloat16,
             device_map={"": 0},
         )
+        if base_fp is None:
+            base_fp = compute_torch_backbone_fingerprint(model, source_label=args.base_model)
+            verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft")
+            print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']} ({args.base_model})", flush=True)
         model.config.use_cache = False
         model.gradient_checkpointing_enable()
         if args.mode == "full-muon":
@@ -366,6 +387,13 @@ def main() -> int:
                             f"| peak_vram={peak_gb:.2f} GiB | elapsed={elapsed_s:.1f}s",
                             flush=True,
                         )
+                if opt_step in save_steps and opt_step < total_opt_steps:
+                    ckpt_dir = out_dir / f"adapter_step{opt_step}"
+                    model.save_pretrained(ckpt_dir)
+                    tokenizer.save_pretrained(ckpt_dir)
+                    if base_fp is not None:
+                        write_adapter_base_fingerprint(ckpt_dir, base_fp)
+                    print(f"  [saved intermediate checkpoint -> {ckpt_dir}]", flush=True)
 
     peak_vram_gib = round(torch.cuda.max_memory_allocated() / (1024**3), 3)
     train_elapsed_s = round(time.perf_counter() - t0, 2)
@@ -375,6 +403,8 @@ def main() -> int:
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(adapter_dir, base_fp)
         del model
         del opt
         torch.cuda.empty_cache()
@@ -384,6 +414,8 @@ def main() -> int:
         base_cpu = AutoModelForCausalLM.from_pretrained(
             args.base_model, dtype=torch.bfloat16, device_map="cpu"
         )
+        if base_fp is not None:
+            verify_adapter_base_fingerprint(base_cpu, adapter_dir)
         merged = PeftModel.from_pretrained(base_cpu, str(adapter_dir)).merge_and_unload()
         merged.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
@@ -403,6 +435,7 @@ def main() -> int:
 
     summary = {
         "base_model": args.base_model,
+        "base_weight_fingerprint": base_fp["backbone_sha256"] if base_fp else None,
         "dataset": args.dataset,
         "mode": args.mode,
         "lora_r": args.lora_r if args.mode == "qlora" else None,

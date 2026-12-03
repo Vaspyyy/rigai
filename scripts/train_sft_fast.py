@@ -29,6 +29,78 @@ from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_t
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+try:
+    from rigai.weight_fingerprint import (  # noqa: E402
+        compute_dir_backbone_fingerprint,
+        compute_torch_backbone_fingerprint,
+        verify_adapter_base_fingerprint,
+        verify_expected_base_fingerprint,
+        write_adapter_base_fingerprint,
+    )
+except ImportError:
+    import hashlib
+    import re
+
+    def compute_torch_backbone_fingerprint(model: Any, *, source_label: str = "in_memory_torch") -> dict[str, Any]:
+        sd = model.state_dict()
+        clean_map: dict[str, str] = {}
+        layer_ids: set[int] = set()
+        for k in sd.keys():
+            if ".lora_" in k or ".modules_to_save." in k:
+                continue
+            ck = re.sub(r"^base_model\.model\.", "", k)
+            ck = re.sub(r"\.base_layer\.weight$", ".weight", ck)
+            clean_map[ck] = k
+            m = re.match(r"^model\.layers\.(\d+)\.", ck)
+            if m:
+                layer_ids.add(int(m.group(1)))
+        lo, hi = min(layer_ids), max(layer_ids)
+        mid = (lo + hi) // 2
+        probe_keys = [
+            c for c in (
+                f"model.layers.{lo}.self_attn.q_proj.weight",
+                f"model.layers.{mid}.mlp.down_proj.weight",
+                f"model.layers.{hi}.self_attn.o_proj.weight",
+            ) if c in clean_map
+        ]
+        h_all = hashlib.sha256()
+        digests: dict[str, Any] = {}
+        for ck in probe_keys:
+            t_bf16 = sd[clean_map[ck]].detach().to(device="cpu", dtype=torch.bfloat16).contiguous()
+            raw = t_bf16.view(torch.uint16).numpy().tobytes()
+            shape = list(t_bf16.shape)
+            digests[ck] = {"sha256": hashlib.sha256(raw).hexdigest(), "shape": shape, "source_dtype": "torch.bfloat16"}
+            h_all.update(ck.encode("utf-8"))
+            h_all.update(json.dumps(shape).encode("utf-8"))
+            h_all.update(raw)
+        return {"version": 1, "backbone_sha256": h_all.hexdigest(), "probe_tensors": digests, "source": source_label}
+
+    def compute_dir_backbone_fingerprint(model_dir: Path | str) -> dict[str, Any]:
+        raise RuntimeError("Install rigai or load BF16 model in-memory for standalone fingerprinting")
+
+    def verify_expected_base_fingerprint(actual: dict[str, Any], expected_sha256: str, *, context: str = "training") -> None:
+        exp = expected_sha256.strip().lower()
+        if exp and not str(actual["backbone_sha256"]).lower().startswith(exp):
+            raise ValueError(f"[{context}] BASE WEIGHT FINGERPRINT MISMATCH: expected={exp} actual={actual['backbone_sha256']}")
+
+    def write_adapter_base_fingerprint(adapter_dir: Path | str, fingerprint: dict[str, Any]) -> Path:
+        p = Path(adapter_dir) / "base_weight_fingerprint.json"
+        p.write_text(json.dumps(fingerprint, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return p
+
+    def verify_adapter_base_fingerprint(base_model_or_dir: Any, adapter_dir: Path | str, *, allow_missing: bool = False) -> dict[str, Any]:
+        fp_path = Path(adapter_dir) / "base_weight_fingerprint.json"
+        actual = compute_torch_backbone_fingerprint(base_model_or_dir)
+        if not fp_path.is_file():
+            if allow_missing:
+                return {"status": "missing_allowed", "actual_sha256": actual["backbone_sha256"]}
+            raise ValueError(f"Missing {fp_path}")
+        rec = json.loads(fp_path.read_text(encoding="utf-8"))
+        if str(rec.get("backbone_sha256", "")).lower() != str(actual["backbone_sha256"]).lower():
+            raise ValueError(f"OFF-MANIFOLD MERGE BLOCKED: recorded={rec.get('backbone_sha256')} actual={actual['backbone_sha256']}")
+        return {"status": "verified", "backbone_sha256": actual["backbone_sha256"]}
 
 
 def _zeropower_newtonschulz5(g: torch.Tensor, steps: int = 5) -> torch.Tensor:
@@ -286,6 +358,7 @@ def main() -> int:
     ap.add_argument("--quantize-bin", default="llama-quantize")
     ap.add_argument("--prune-vocab", type=int, default=0, help="If >0, also prune vocab via COMPACT and export pruned GGUF")
     ap.add_argument("--force-pre-tokenizer", default="", help="Optional --force-pre-tokenizer passed to convert_to_gguf.py (e.g. qwen2 for pre-pruned wire-vocab bases)")
+    ap.add_argument("--expected-base-fingerprint", default="", help="Optional required backbone SHA-256 prefix/hash checked BEFORE training")
     ap.add_argument("--skip-export", action="store_true")
     ap.add_argument("--keep-f16", action="store_true", help="Keep f16 gguf after quantizing")
     args = ap.parse_args()
@@ -320,8 +393,13 @@ def main() -> int:
 
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()
+    base_fp: dict[str, Any] | None = None
 
     if args.mode == "qlora-4bit":
+        if Path(args.base_model).is_dir():
+            base_fp = compute_dir_backbone_fingerprint(args.base_model)
+            verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft_fast:qlora")
+            print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']} ({args.base_model})", flush=True)
         import bitsandbytes as bnb
 
         bnb_cfg = BitsAndBytesConfig(
@@ -373,6 +451,11 @@ def main() -> int:
         if args.init_adapter:
             print(f"Merging init adapter {args.init_adapter} into base before training...", flush=True)
             model = PeftModel.from_pretrained(model, args.init_adapter).merge_and_unload()
+        base_fp = compute_torch_backbone_fingerprint(
+            model, source_label=f"{args.base_model}{('+' + args.init_adapter) if args.init_adapter else ''}"
+        )
+        verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft_fast")
+        print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']}", flush=True)
         model.config.use_cache = False
         if args.grad_ckpt:
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -513,6 +596,8 @@ def main() -> int:
                     snap_dir = out_dir / f"adapter_step{opt_step}"
                     model.save_pretrained(snap_dir)
                     tokenizer.save_pretrained(snap_dir)
+                    if base_fp is not None:
+                        write_adapter_base_fingerprint(snap_dir, base_fp)
                     print(f"  [SNAP] Saved intermediate adapter -> {snap_dir}", flush=True)
 
                 if opt_step % 25 == 0 or opt_step == total_opt_steps:
@@ -544,11 +629,15 @@ def main() -> int:
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(adapter_dir, base_fp)
         del model
         del opt
         torch.cuda.empty_cache()
         print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
         cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
+        if base_fp is not None:
+            verify_adapter_base_fingerprint(cpu_base, adapter_dir)
         merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
         merged.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
@@ -558,6 +647,8 @@ def main() -> int:
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(adapter_dir, base_fp)
         tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
         merged = model.merge_and_unload()
         if tied_merge:
@@ -615,6 +706,7 @@ def main() -> int:
 
     summary = {
         "base_model": args.base_model,
+        "base_weight_fingerprint": base_fp["backbone_sha256"] if base_fp else None,
         "dataset": args.dataset,
         "mode": args.mode,
         "lr": args.lr,
