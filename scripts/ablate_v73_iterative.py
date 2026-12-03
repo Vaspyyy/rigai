@@ -408,9 +408,14 @@ class LocalRigInferGenerator:
         self.max_new_tokens = int(max_new_tokens)
         self.temperature = float(temperature)
         self.constrained_mode = constrained_mode
-        self._prefill_cache: dict[tuple[int, ...], Any] = {}
+        # Only cache the SINGLE prompt currently resident in the GPU session's KV cache!
+        # Caching older prompts would skip KV prefill after another prompt overwrote KV slots.
+        self._last_prefill_key: tuple[int, ...] | None = None
+        self._last_prefill_logits: Any = None
 
     def close(self) -> None:
+        self._last_prefill_key = None
+        self._last_prefill_logits = None
         self.session.close()
 
     def generate(
@@ -426,7 +431,7 @@ class LocalRigInferGenerator:
     ) -> tuple[str, int, int, float]:
         prompt_ids = self.tokenizer.encode_chat(messages)
         key = tuple(prompt_ids)
-        cached_logits = self._prefill_cache.get(key)
+        cached_logits = self._last_prefill_logits if key == self._last_prefill_key else None
 
         decoder = (
             RigConstrainedDecoder(
@@ -468,8 +473,8 @@ class LocalRigInferGenerator:
             stop_fn=_stop,
             prefill_logits=cached_logits,
         )
-        if len(self._prefill_cache) < 32:
-            self._prefill_cache[key] = saved_logits
+        self._last_prefill_key = key
+        self._last_prefill_logits = saved_logits
         text = self.tokenizer.decode(res.generated_tokens, skip_special_tokens=True)
         return text, res.prompt_tokens, res.completion_tokens, res.wall_ms
 
