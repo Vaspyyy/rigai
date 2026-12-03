@@ -114,6 +114,8 @@ def main():
                     model_path=args.model,
                     engine_bin=args.step_bin,
                     max_new_tokens=args.max_new_tokens,
+                    max_seq_len=4096,
+                    persistent=True,
                     tokenizer=Qwen2BPETokenizer(
                         args.tokenizer or args.model.with_name("tokenizer.json")
                     ),

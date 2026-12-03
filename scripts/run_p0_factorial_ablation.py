@@ -542,6 +542,8 @@ def main() -> int:
     ap.add_argument("--rigvk-bin", type=Path, default=WAVE2_RIGVK)
     ap.add_argument("--step-bin", type=Path, default=DEFAULT_STEP_BIN)
     ap.add_argument("--arms", default="A,A_const,B,C,D,E")
+    ap.add_argument("--only-fns", default="", help="Optional comma-separated subset of Stage-2 function names")
+    ap.add_argument("--resume", action="store_true", help="Preserve existing completed arms/nodes in --out")
     ap.add_argument("--samples", type=int, default=8)
     ap.add_argument("--temperature", type=float, default=0.65)
     ap.add_argument("--rep-penalty", type=float, default=1.05)
@@ -593,19 +595,59 @@ def main() -> int:
         work_items.append((wo, fn.header, fn.full_text, helper_sigs))
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    only_fns = {f.strip() for f in args.only_fns.split(",") if f.strip()}
     solver_cfg = RigSolverConfig(enabled=True, budget_ms=args.solver_budget_ms, max_workers=8)
-    payload: dict[str, Any] = {
-        "generated_utc": _utc_now(),
-        "model": str(args.model),
-        "engine_bin": str(args.step_bin),
-        "samples_k": args.samples,
-        "temperature": args.temperature,
-        "rep_penalty": args.rep_penalty,
-        "max_new_tokens": args.max_new,
-        "zero_llama_server": True,
-        "arms": {},
-    }
+    if args.resume and args.out.is_file():
+        payload: dict[str, Any] = json.loads(args.out.read_text(encoding="utf-8"))
+        payload.setdefault("arms", {})
+        payload["updated_utc"] = _utc_now()
+    else:
+        payload = {
+            "generated_utc": _utc_now(),
+            "model": str(args.model),
+            "engine_bin": str(args.step_bin),
+            "samples_k": args.samples,
+            "temperature": args.temperature,
+            "rep_penalty": args.rep_penalty,
+            "max_new_tokens": args.max_new,
+            "zero_llama_server": True,
+            "arms": {},
+        }
 
+    def _summarize_and_save_arm(arm_name: str, rows: list[dict[str, Any]], elapsed_base: float) -> dict[str, Any]:
+        n_comp = sum(1 for r in rows if r["compile_ok"])
+        n_pass = sum(1 for r in rows if r["oracle_passed"])
+        n_direct = sum(1 for r in rows if r["oracle_passed"] and r["rescued_by"] is None)
+        n_rescued = sum(1 for r in rows if r["oracle_passed"] and r["rescued_by"] is not None)
+        tot_uniq = sum(r["unique_candidates"] for r in rows)
+        tot_prompt = sum(r.get("prompt_tokens", 0) for r in rows)
+        tot_cached = sum(r.get("cached_tokens", 0) for r in rows)
+        tot_comp = sum(r["completion_tokens"] for r in rows)
+        arm_wall_s = round(sum(r.get("wall_ms", 0.0) for r in rows) / 1000.0, 2)
+        summary = {
+            "arm": arm_name,
+            "compile_ok": n_comp,
+            "oracle_passed": n_pass,
+            "direct_passed": n_direct,
+            "solver_or_sketch_rescued": n_rescued,
+            "total_functions": len(rows),
+            "total_unique_candidates": tot_uniq,
+            "mean_unique_candidates": round(tot_uniq / max(1, len(rows)), 2),
+            "prompt_tokens_raw": tot_prompt,
+            "cached_prompt_tokens": tot_cached,
+            "effective_prompt_tokens": tot_prompt - tot_cached,
+            "completion_tokens": tot_comp,
+            "total_effective_tokens": (tot_prompt - tot_cached) + tot_comp,
+            "wall_s": arm_wall_s,
+            "nodes": rows,
+        }
+        payload["arms"][arm_name] = summary
+        payload["elapsed_s"] = round(elapsed_base + (time.perf_counter() - t_all), 2)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        return summary
+
+    prev_elapsed = float(payload.get("elapsed_s", 0.0)) if args.resume else 0.0
     t_all = time.perf_counter()
     with RigInferWorker(
         model_path=args.model,
@@ -619,10 +661,22 @@ def main() -> int:
         stop_on_fence_close=True,
     ) as worker:
         for arm_idx, arm in enumerate(arms, start=1):
-            t_arm = time.perf_counter()
+            existing_by_fn = {
+                r["fn_name"]: r
+                for r in payload["arms"].get(arm, {}).get("nodes", [])
+                if isinstance(r, dict) and "fn_name" in r
+            } if args.resume else {}
             print(f"\n[P0 Arm {arm_idx}/{len(arms)}: {arm}] Starting on {len(work_items)} unseen Stage-2 functions ...", flush=True)
             node_rows: list[dict[str, Any]] = []
             for ni, (wo, hdr, full_txt, helper_sigs) in enumerate(work_items, start=1):
+                fn_nm = wo.scope.function_name
+                if only_fns and fn_nm not in only_fns:
+                    if fn_nm in existing_by_fn:
+                        node_rows.append(existing_by_fn[fn_nm])
+                    continue
+                if args.resume and fn_nm in existing_by_fn and not only_fns:
+                    node_rows.append(existing_by_fn[fn_nm])
+                    continue
                 row = _run_arm_on_node(
                     arm,
                     worker,
@@ -651,41 +705,16 @@ def main() -> int:
                     f"wall={row['wall_ms']/1000:.1f}s",
                     flush=True,
                 )
+                _summarize_and_save_arm(arm, node_rows, prev_elapsed)
 
-            n_comp = sum(1 for r in node_rows if r["compile_ok"])
-            n_pass = sum(1 for r in node_rows if r["oracle_passed"])
-            n_direct = sum(1 for r in node_rows if r["oracle_passed"] and r["rescued_by"] is None)
-            n_rescued = sum(1 for r in node_rows if r["oracle_passed"] and r["rescued_by"] is not None)
-            tot_uniq = sum(r["unique_candidates"] for r in node_rows)
-            tot_prompt = sum(r["prompt_tokens"] for r in node_rows)
-            tot_cached = sum(r["cached_tokens"] for r in node_rows)
-            tot_comp = sum(r["completion_tokens"] for r in node_rows)
-            arm_wall_s = round(time.perf_counter() - t_arm, 2)
-            arm_summary = {
-                "arm": arm,
-                "compile_ok": n_comp,
-                "oracle_passed": n_pass,
-                "direct_passed": n_direct,
-                "solver_or_sketch_rescued": n_rescued,
-                "total_functions": len(node_rows),
-                "total_unique_candidates": tot_uniq,
-                "mean_unique_candidates": round(tot_uniq / max(1, len(node_rows)), 2),
-                "prompt_tokens_raw": tot_prompt,
-                "cached_prompt_tokens": tot_cached,
-                "effective_prompt_tokens": tot_prompt - tot_cached,
-                "completion_tokens": tot_comp,
-                "total_effective_tokens": (tot_prompt - tot_cached) + tot_comp,
-                "wall_s": arm_wall_s,
-                "nodes": node_rows,
-            }
-            payload["arms"][arm] = arm_summary
-            payload["elapsed_s"] = round(time.perf_counter() - t_all, 2)
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            arm_summary = _summarize_and_save_arm(arm, node_rows, prev_elapsed)
             print(
-                f"[P0 Arm {arm} DONE] compile={n_comp}/9 pass={n_pass}/9 "
-                f"(direct={n_direct}, rescued={n_rescued}) uniq={tot_uniq} "
-                f"comp_tok={tot_comp} cached_prompt={tot_cached} wall={arm_wall_s:.1f}s",
+                f"[P0 Arm {arm} DONE] compile={arm_summary['compile_ok']}/{arm_summary['total_functions']} "
+                f"pass={arm_summary['oracle_passed']}/{arm_summary['total_functions']} "
+                f"(direct={arm_summary['direct_passed']}, rescued={arm_summary['solver_or_sketch_rescued']}) "
+                f"uniq={arm_summary['total_unique_candidates']} "
+                f"comp_tok={arm_summary['completion_tokens']} cached_prompt={arm_summary['cached_prompt_tokens']} "
+                f"wall={arm_summary['wall_s']:.1f}s",
                 flush=True,
             )
 

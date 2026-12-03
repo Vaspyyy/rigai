@@ -559,6 +559,8 @@ class RSILadderRunner:
                     row["status"] = "control_passed"
                     return row
                 else:
+                    if rung.gpu and worker is not None and hasattr(worker, "close"):
+                        worker.close()
                     promotion = self._promote(rung, source, directory, model, mp)
                     row.update(
                         promotion=promotion.to_dict(),
