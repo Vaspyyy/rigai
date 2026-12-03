@@ -634,6 +634,34 @@ def _lower_missing_op(
     return None
 
 
+def _disambiguate_block(lines: list[str], idx: int) -> list[str] | None:
+    """Retarget branches by arity when two blocks share a label."""
+    duplicate = _BLOCK_HDR_RE.match(lines[idx])
+    if not duplicate:
+        return None
+    label = duplicate["label"]
+    headers = [m for ln in lines if (m := _BLOCK_HDR_RE.match(ln))]
+    arities = [len(_PARAM_DECL_RE.findall(m["params"] or "")) for m in headers if m["label"] == label]
+    if len(arities) != 2 or arities[0] == arities[1]:
+        return None
+    arity = len(_PARAM_DECL_RE.findall(duplicate["params"] or ""))
+    fresh = _fresh_name({m["label"] for m in headers}, base=f"{label}_r")
+    result = list(lines)
+    result[idx] = fresh + lines[idx][len(label):]
+    target = re.compile(rf"{re.escape(label)}(?:\(([^()]*)\))?")
+    for i, ln in enumerate(lines):
+        branch = re.fullmatch(r"(\s+br(?:\.prob\([^)]*\))?\s+)(.+)", ln)
+        if not branch:
+            continue
+        args = _split_top_args(branch[2])
+        for j, arg in enumerate(args):
+            dest = target.fullmatch(arg)
+            if dest and len(_split_top_args(dest[1] or "")) == arity:
+                args[j] = fresh + arg[len(label):]
+                result[i] = branch[1] + ", ".join(args)
+    return result
+
+
 def _propose_compile_fixes(
     body: str,
     diag: dict[str, Any] | None,
@@ -701,19 +729,26 @@ def _propose_compile_fixes(
         elif bm and bm.group("params"):
             # Redefined block parameter name (e.g. `exit(%r: i64):` when `%r` was already used)
             bad_v = got_str if got_str.startswith("%") else None
-            params_found = _PARAM_DECL_RE.findall(bm.group("params"))
-            targets = [bad_v] if bad_v else [p for p, _ in params_found]
-            for old_v in targets:
-                if not old_v:
+            for param in reversed(list(_PARAM_DECL_RE.finditer(cur_line))):
+                old_v = param[1]
+                if bad_v and old_v != bad_v:
                     continue
                 new_v = _fresh_name(set(used), base=f"{old_v}_b")
                 nl = list(lines)
-                nl[idx] = _replace_word_val(nl[idx], old_v, new_v)
+                # Rename a single declaration even when the name occurs twice
+                # in this block's parameter list.
+                start, end = param.span(1)
+                nl[idx] = cur_line[:start] + new_v + cur_line[end:]
                 j = idx + 1
                 while j < len(nl) and not _BLOCK_HDR_RE.match(nl[j]):
                     nl[j] = _replace_word_val(nl[j], old_v, new_v)
                     j += 1
                 _add(f"alpha_rename_bparam:{old_v}->{new_v}@L{idx+1}", nl)
+
+    if err == "redefined_block":
+        renamed = _disambiguate_block(lines, idx)
+        if renamed:
+            _add(f"rename_block@L{idx+1}", renamed)
 
     # --- 2. Inline `splat.*` hoisting (occurs as `syntax`) ---
     inline_splat = re.search(
@@ -1178,8 +1213,9 @@ _CAST_FLIPS: dict[str, str] = {
 }
 
 _STRIDE_SWAPS: dict[int, tuple[int, ...]] = {
-    4: (8, 1),
-    8: (4, 1),
+    2: (4, 8),
+    4: (8, 2, 1),
+    8: (4, 2, 1),
     16: (8, 4),
     32: (64, 31, 16),
     64: (32, 63),
@@ -1300,19 +1336,18 @@ def generate_semantic_mutations(
             )
         _emit("coupled:sext<->zext", nl, tuple(i + 1 for i in ext_lines), 7)
 
-    # 0e. Global stride 4:i64 <-> 8:i64 inside mul.i64 / add.i64 / ptradd
-    st4_lines = [i for i, ln in enumerate(lines) if "mul.i64" in ln and "4:i64" in ln]
-    st8_lines = [i for i, ln in enumerate(lines) if "mul.i64" in ln and "8:i64" in ln]
-    if len(st4_lines) >= 2:
-        nl = list(lines)
-        for i in st4_lines:
-            nl[i] = re.sub(r"(?<![A-Za-z0-9_%-])4:i64\b", "8:i64", nl[i])
-        _emit("coupled:stride_4->8", nl, tuple(i + 1 for i in st4_lines), 8)
-    if len(st8_lines) >= 2:
-        nl = list(lines)
-        for i in st8_lines:
-            nl[i] = re.sub(r"(?<![A-Za-z0-9_%-])8:i64\b", "4:i64", nl[i])
-        _emit("coupled:stride_8->4", nl, tuple(i + 1 for i in st8_lines), 8)
+    # 0e. Consistent byte-stride mistakes across index calculations.
+    for stride in (2, 4, 8):
+        literal = re.compile(rf"(?<![A-Za-z0-9_%-]){stride}:i64\b")
+        sites = [i for i, ln in enumerate(lines) if " = mul.i64 " in ln and literal.search(ln)]
+        if len(sites) >= 2:
+            for replacement in (2, 4, 8):
+                if replacement == stride:
+                    continue
+                nl = list(lines)
+                for i in sites:
+                    nl[i] = literal.sub(f"{replacement}:i64", nl[i])
+                _emit(f"coupled:stride_{stride}->{replacement}", nl, tuple(i + 1 for i in sites), 8)
 
     # 0f. Coupled swap of ALL `select` arms (when 2+ selects exist)
     sel_lines = [i for i, ln in enumerate(lines) if re.search(r"=\s*select\.", ln)]
@@ -1542,7 +1577,7 @@ def generate_semantic_mutations(
                             na[ai] = f"{sv}:{lty}"
                             nl = list(lines)
                             nl[idx] = f"{indent}{lhs}: {ty} = {op_full} {', '.join(na)}"
-                            prio = 8 if (base == "mul" and v_int in (4, 8)) else 24
+                            prio = 8 if (base == "mul" and v_int in (2, 4, 8)) else 24
                             _emit(f"const_swap:{v_int}->{sv}@L{idx+1}", nl, (idx + 1,), prio)
                     # Off-by-one (`c + 1`, `c - 1`)
                     if -1024 <= v_int <= 1024:

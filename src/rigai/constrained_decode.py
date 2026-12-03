@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal, Mapping, Sequence
 
 from rigai.rig_wire import parse_fn_header_sig
@@ -402,27 +403,24 @@ class VocabConstraintIndex:
             for tid, txt in self.by_first_char.get(" ", ())
             if txt == " " or (len(txt) >= 2 and txt[1] in scalar_first and "\n" not in txt[:-1])
         )
-        # Compact list of legal LHS identifier continuation tokens `[A-Za-z0-9_]*(:...)?`
-        # for O(k) `redefined_value` prevention whenever a partial LHS matches an existing SSA name.
-        lhs_tokens: list[tuple[int, str, bool]] = []
-        for tid, txt in id_to_text.items():
-            if not txt or "\n" in txt:
-                continue
-            cpos = txt.find(":")
-            if cpos == -1:
-                if all(c.isalnum() or c == "_" for c in txt):
-                    lhs_tokens.append((tid, txt, False))
-            else:
-                head = txt[:cpos]
-                tail = txt[cpos + 1 :]
-                if all(c.isalnum() or c == "_" for c in head) and (
-                    tail == ""
-                    or tail == " "
-                    or (tail.startswith(" ") and all(c.isalnum() or c == "_" for c in tail[1:]))
-                    or all(c.isalnum() or c == "_" for c in tail)
-                ):
-                    lhs_tokens.append((tid, head, True))
-        self.lhs_id_tokens: tuple[tuple[int, str, bool], ...] = tuple(lhs_tokens)
+        # Index tokens that can finish a declaration. A BPE token can contain
+        # some, all, or none of the identifier preceding its delimiter.
+        self.decl_closers: dict[str, set[int]] = {}
+        self.compound_decls: set[int] = set()
+        self.multiline_decls: set[int] = set()
+        identifier_tokens: set[int] = set()
+        for tid, txt in self.id_to_text.items():
+            if re.fullmatch(r"[A-Za-z0-9_]+|[A-Za-z0-9_]*[ \t]*:.*", txt, re.DOTALL):
+                identifier_tokens.add(tid)
+            if txt.count(":") >= 2 and "%" in txt:
+                self.compound_decls.add(tid)
+            if re.search(r"\n[^\n]*[:(]", txt):
+                self.multiline_decls.add(tid)
+            for match in re.finditer(r"([A-Za-z0-9_]*)[ \t]*[:(]", txt):
+                self.decl_closers.setdefault(match[1], set()).add(tid)
+        self.identifier_tokens = frozenset(identifier_tokens)
+        token_ids = frozenset(self.id_to_text) | {self.eos_token_id}
+        self.excluding = lru_cache(maxsize=8)(token_ids.difference)
 
     @classmethod
     def from_tokenizer(cls, tokenizer: object) -> "VocabConstraintIndex":
@@ -644,7 +642,7 @@ def _analyze_completed_lines(
         s = raw.rstrip()
         if not s:
             continue
-        if not raw.startswith(" "):
+        if not raw.startswith((" ", "\t")):
             bm = _BLOCK_HDR_LINE_RE.match(s)
             if bm:
                 lbl = bm.group("label")
@@ -729,6 +727,22 @@ def _analyze_completed_lines(
     return ctx
 
 
+def _duplicate_declaration(line: str, ctx: _ParsedBodyContext) -> bool:
+    if line.startswith((" ", "\t")):
+        lhs = re.match(r"[ \t]+(%\w+)[ \t]*:", line)
+        return bool(lhs and lhs[1] in ctx.all_defined_vars)
+    label = re.match(r"([A-Za-z_]\w*)(?:[ \t]*([:(])|[ \t]+(?:@|align\())", line)
+    if not label:
+        return False
+    if label[1] in ctx.block_out_vars:
+        return True
+    if label[2] == "(":
+        params = line[label.end():].split(")", 1)[0]
+        declared = re.findall(r"(%\w+)[ \t]*:", params)
+        return len(set(declared)) != len(declared) or any(v in ctx.all_defined_vars for v in declared)
+    return False
+
+
 def _count_commas_outside_parens(s: str) -> int:
     depth = 0
     n = 0
@@ -792,6 +806,53 @@ class RigConstrainedDecoder:
             self._cached_completed = completed
             self._cached_ctx = ctx
 
+        allowed = self._grammar_tokens(active, ctx)
+        if self.mode != "opcode_type_ssa":
+            return allowed
+        # Operands and literals also contain colons. Only inspect declaration
+        # positions, including a BPE piece spanning an identifier and colon.
+        blocked = set()
+        for tid in self.vocab.multiline_decls:
+            if allowed is not None and tid not in allowed:
+                continue
+            before = completed
+            for line in (active + self.vocab.id_to_text[tid]).split("\n"):
+                if _duplicate_declaration(line, _analyze_completed_lines(before, self.header_params)):
+                    blocked.add(tid)
+                    break
+                before += line + "\n"
+        indented = active.startswith((" ", "\t"))
+        if indented and not re.fullmatch(r"[ \t]*(?:%\w*[ \t]*)?", active):
+            return self._exclude(allowed, blocked)
+        names = set(ctx.all_defined_vars)
+        if not indented:
+            names.update(ctx.block_out_vars)
+            names.update(re.findall(r"(%\w+)\s*:", active))
+        tail = re.search(r"([A-Za-z0-9_]+)[ \t]*$", active)
+        prefix = tail[1] if tail else ""
+        possible = self.vocab.compound_decls.copy()
+        if re.match(r"^[A-Za-z_]\w*\s", active):
+            possible.update(self.vocab.decl_closers.get("", ()))
+        for name in names:
+            word = name.lstrip("%")
+            possible.update(self.vocab.decl_closers.get(word, ()))
+            if word.startswith(prefix):
+                possible.update(self.vocab.decl_closers.get(word[len(prefix):], ()))
+        if allowed is not None:
+            possible.intersection_update(allowed)
+        blocked.update(
+            tid for tid in possible
+            if _duplicate_declaration(active + self.vocab.id_to_text[tid], ctx)
+        )
+        return self._exclude(allowed, blocked)
+
+    def _exclude(self, allowed: frozenset[int] | None, blocked: set[int]) -> frozenset[int] | None:
+        if blocked:
+            self.mask_hits += int(allowed is None)
+            return self.vocab.excluding(frozenset(blocked)) if allowed is None else allowed - blocked
+        return allowed
+
+    def _grammar_tokens(self, active: str, ctx: _ParsedBodyContext) -> frozenset[int] | None:
         # 1. Start of body (before `entry:`): force `entry:`
         if not ctx.has_any_block:
             if "entry:".startswith(active):
@@ -835,23 +896,11 @@ class RigConstrainedDecoder:
                 return allowed
             return None
 
-        # 4b. LHS SSA redefinition prevention (`mode == "opcode_type_ssa"`):
-        # Prevent closing `:` on an already-defined `%name` (`redefined_value`).
-        if self.mode == "opcode_type_ssa":
-            m_lhs = _PARTIAL_ASSIGN_LHS_RE.match(active)
-            if m_lhs:
-                lhs_pfx = m_lhs.group("lhs")
-                all_defs = ctx.all_defined_vars
-                if len(lhs_pfx) >= 2 and any(v.startswith(lhs_pfx) for v in all_defs):
-                    allowed_lhs = frozenset(
-                        tid
-                        for tid, head, has_colon in self.vocab.lhs_id_tokens
-                        if not (has_colon and (lhs_pfx + head) in all_defs)
-                    )
-                    if allowed_lhs:
-                        self.mask_hits += 1
-                        return allowed_lhs
-                return None
+        lhs = _PARTIAL_ASSIGN_LHS_RE.match(active)
+        if self.mode == "opcode_type_ssa" and lhs and len(lhs["lhs"]) > 1:
+            if any(name.startswith(lhs["lhs"]) for name in ctx.all_defined_vars):
+                self.mask_hits += 1
+                return self.vocab.identifier_tokens
 
         # 5. Partial LHS type: `  %name: <ty_pfx>`
         m_ty = _PARTIAL_ASSIGN_TY_RE.match(active)

@@ -196,3 +196,25 @@ def test_buffer_and_compile_rig_traces() -> None:
     assert ctr.ok and ctr.trace_text is not None
     assert "%out:ptr" in ctr.trace_text
     assert "valid `f32` ops" in ctr.trace_text
+
+
+def test_declaration_collisions_across_bpe_boundaries() -> None:
+    pieces = [":", "x: f32", "%x:", "  %x:", "nish:", "finish(", "1:", "ending:",
+              "):", "lo", "op(%a: f32, %x:", "op(%a: f32, %a:"]
+    vocab = VocabConstraintIndex(dict(enumerate(pieces, 1)), 0)
+    decoder = RigConstrainedDecoder(vocab, "fn f(%x: ptr) -> void")
+    start = "entry:\n  br finish\nfinish:\n  br loop\n"
+
+    def permits(active: str, piece: str) -> bool:
+        mask = decoder.allowed_tokens(start + active)
+        return mask is None or pieces.index(piece) + 1 in mask
+
+    for active, piece in [
+        ("loop(%a: f32, %x", ":"), ("loop(%a: f32, %", "x: f32"),
+        ("loop(", "%x:"), ("loop(%a: f32, %a", ":"), ("lo", "op(%a: f32, %x:"),
+        ("lo", "op(%a: f32, %a:"), ("  %", "x: f32"), ("", "  %x:"),
+        ("", "finish("), ("fi", "nish:"), ("finish align(16", "):"),
+    ]:
+        assert not permits(active, piece), (active, piece)
+    assert permits("loop(%x", "1:")
+    assert permits("finish", "ending:")

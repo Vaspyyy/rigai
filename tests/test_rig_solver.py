@@ -351,3 +351,32 @@ def test_export_rlef_egca_enforces_eval_guard(tmp_path: Path) -> None:
     assert len(exported) == 1
     assert exported[0]["fn_name"] == "riginfer_rmsnorm_v1"
     assert exported[0]["egca_guilty_lines"] == [5]
+
+
+def test_redefined_block_retargets_only_matching_arity() -> None:
+    from rigai.rig_solver import _propose_compile_fixes
+
+    body = "entry:\n  br %flag, end, end(3:i64)\nend:\n  ret 0:i64\nend(%end: i64):\n  ret %end"
+    repairs = _propose_compile_fixes(body, {"err": "redefined_block"}, 5,
+                                     "fn f(%flag: bool) -> i64", "i64", ())
+    assert any("br %flag, end, end_r1(3:i64)" in fixed and
+               "end_r1(%end: i64):\n  ret %end" in fixed for _, fixed in repairs)
+
+
+def test_coupled_halfword_stride_is_literal_specific() -> None:
+    body = ("entry:\n  %a: i64 = mul.i64 %n, 2:i64\n  %b: i64 = mul.i64 2:i64, %a\n"
+            "  %c: i64 = mul.i64 %b, 32:i64\n  ret %c")
+    mutations = generate_semantic_mutations(body, "fn f(%n: i64) -> i64")
+    candidate = next(c for c in mutations if c.op_desc == "coupled:stride_2->4")
+    assert candidate.guilty_lines == (2, 3)
+    assert "mul.i64 %n, 4:i64" in candidate.body and "mul.i64 4:i64, %a" in candidate.body
+    assert "mul.i64 %b, 32:i64" in candidate.body
+
+
+def test_alpha_rename_repeated_block_parameter() -> None:
+    from rigai.rig_solver import _propose_compile_fixes
+
+    body = "entry:\n  br join(3:i64, 4:i64)\njoin(%x: i64, %x: i64):\n  ret %x"
+    fixes = _propose_compile_fixes(body, {"err": "redefined_value", "got": "%x"}, 3,
+                                   "fn f() -> i64", "i64", ())
+    assert any("join(%x: i64, %x_b1: i64):\n  ret %x_b1" in b for _, b in fixes)
