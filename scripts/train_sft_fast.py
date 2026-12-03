@@ -413,16 +413,18 @@ def main() -> int:
             print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']} ({args.base_model})", flush=True)
         import bitsandbytes as bnb
 
+        compute_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+        print(f"[qlora-4bit] compute_dtype={compute_dtype}", flush=True)
         bnb_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
             bnb_4bit_use_double_quant=True,
-            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_compute_dtype=compute_dtype,
         )
         model = AutoModelForCausalLM.from_pretrained(
             args.base_model,
             quantization_config=bnb_cfg,
-            dtype=torch.bfloat16,
+            dtype=compute_dtype,
             attn_implementation="sdpa",
             device_map={"": 0},
         )

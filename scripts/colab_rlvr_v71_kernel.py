@@ -48,6 +48,7 @@ from rigai.hf_constrained import (
 )
 from rigai.rsi_ladder import _alpha_normalize_rig_body
 from rigai.weight_fingerprint import (
+    compute_dir_backbone_fingerprint,
     compute_torch_backbone_fingerprint,
     write_adapter_base_fingerprint,
 )
@@ -539,6 +540,7 @@ def main() -> int:
     ap.add_argument("--save-every", type=int, default=20)
     ap.add_argument("--constrained-mode", choices=["none", "opcode_only", "opcode_type_ssa"], default="none")
     ap.add_argument("--opt-pair-ratio", type=float, default=0.5, help="Fraction of prompts sampled from optimization pairs when available")
+    ap.add_argument("--quant-4bit", action="store_true", help="Load base model in 4-bit NF4 QLoRA (auto-uses FP16 on SM<8.0 like T4, BF16 on SM>=8.0)")
     ap.add_argument("--seed", type=int, default=20261203)
     args = ap.parse_args()
 
@@ -581,29 +583,61 @@ def main() -> int:
     assert not stub_chk["oracle_ok"], f"Stub unexpectedly passed: {stub_chk}"
     print(f"[RLVR v7.1] Verifier sanity OK (stub reward={stub_chk['reward']}, reason={stub_chk['reason']})", flush=True)
 
-    # Load TRUE BF16 base model & verify mandatory base-weight fingerprint BEFORE training!
-    print(f"[RLVR v7.1] Loading BF16 base model from {args.base_model} ...", flush=True)
+    # Load TRUE base model & verify mandatory base-weight fingerprint BEFORE training!
     tok = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=True)
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
     tok.padding_side = "left"
 
-    base_model = AutoModelForCausalLM.from_pretrained(
-        args.base_model,
-        torch_dtype=torch.bfloat16,
-        device_map="auto",
-        attn_implementation="sdpa",
-        trust_remote_code=True,
-    )
-    fp = compute_torch_backbone_fingerprint(base_model)
-    got_sha = fp["backbone_sha256"]
-    print(f"[RLVR v7.1] Base BF16 backbone SHA-256: {got_sha}", flush=True)
-    if got_sha != args.expected_base_fingerprint:
-        raise RuntimeError(
-            f"BASE WEIGHT FINGERPRINT MISMATCH!\n"
-            f"  got:      {got_sha}\n"
-            f"  expected: {args.expected_base_fingerprint}"
+    if args.quant_4bit:
+        from transformers import BitsAndBytesConfig
+        import bitsandbytes as bnb
+
+        fp = compute_dir_backbone_fingerprint(args.base_model)
+        got_sha = fp["backbone_sha256"]
+        print(f"[RLVR v7.2] Base safetensors backbone SHA-256 (pre-4bit): {got_sha}", flush=True)
+        if got_sha != args.expected_base_fingerprint:
+            raise RuntimeError(
+                f"BASE WEIGHT FINGERPRINT MISMATCH!\n"
+                f"  got:      {got_sha}\n"
+                f"  expected: {args.expected_base_fingerprint}"
+            )
+        compute_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+        print(f"[RLVR v7.2] Loading 4-bit NF4 base ({compute_dtype}) from {args.base_model} ...", flush=True)
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=compute_dtype,
         )
+        base_model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            quantization_config=bnb_cfg,
+            dtype=compute_dtype,
+            device_map={"": 0},
+            attn_implementation="sdpa",
+            trust_remote_code=True,
+        )
+        for p in base_model.parameters():
+            p.requires_grad = False
+    else:
+        print(f"[RLVR v7.2] Loading BF16 base model from {args.base_model} ...", flush=True)
+        base_model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            torch_dtype=torch.bfloat16,
+            device_map="auto",
+            attn_implementation="sdpa",
+            trust_remote_code=True,
+        )
+        fp = compute_torch_backbone_fingerprint(base_model)
+        got_sha = fp["backbone_sha256"]
+        print(f"[RLVR v7.2] Base BF16 backbone SHA-256: {got_sha}", flush=True)
+        if got_sha != args.expected_base_fingerprint:
+            raise RuntimeError(
+                f"BASE WEIGHT FINGERPRINT MISMATCH!\n"
+                f"  got:      {got_sha}\n"
+                f"  expected: {args.expected_base_fingerprint}"
+            )
 
     # Load trainable policy LoRA ("default") AND frozen reference LoRA ("sft_ref") from init_adapter
     model = PeftModel.from_pretrained(base_model, args.init_adapter, adapter_name="default", is_trainable=True)
@@ -613,8 +647,12 @@ def main() -> int:
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     trainable_params = [p for n, p in model.named_parameters() if p.requires_grad and "sft_ref" not in n]
-    print(f"[RLVR] Trainable LoRA params: {sum(p.numel() for p in trainable_params):,} | constrained_mode={args.constrained_mode}", flush=True)
-    optim = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=0.01)
+    print(f"[RLVR] Trainable LoRA params: {sum(p.numel() for p in trainable_params):,} | constrained_mode={args.constrained_mode} | quant_4bit={args.quant_4bit}", flush=True)
+    if args.quant_4bit:
+        import bitsandbytes as bnb
+        optim = bnb.optim.PagedAdamW8bit(trainable_params, lr=args.lr, weight_decay=0.01)
+    else:
+        optim = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=0.01)
 
     vocab_idx = build_vocab_index_from_hf_tokenizer(tok) if args.constrained_mode != "none" else None
     mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] = OrderedDict()
