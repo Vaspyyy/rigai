@@ -381,6 +381,67 @@ _FEEDBACK_PRIORITY = {
 }
 
 
+_NUM_TOKEN_PAT = r"[-+]?(?:nan|inf|infinity|\d+(?:\.\d*)?(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?)"
+_EXP_GOT_RE = re.compile(
+    rf"expected\s+({_NUM_TOKEN_PAT})\s*,\s*got\s+({_NUM_TOKEN_PAT})", re.IGNORECASE
+)
+_GOT_EXP_RE = re.compile(
+    rf"got\s+({_NUM_TOKEN_PAT})\s*,\s*expected\s+({_NUM_TOKEN_PAT})", re.IGNORECASE
+)
+
+
+def _sanitize_json(obj: object) -> object:
+    """Convert non-finite floats into JSON-safe strings for strict `allow_nan=False` output."""
+    if isinstance(obj, float):
+        if math.isnan(obj):
+            return "NaN"
+        if math.isinf(obj):
+            return "Infinity" if obj > 0 else "-Infinity"
+        return obj
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
+def _to_float_or_none(val: object) -> float | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, (int, float)):
+        return float(val)
+    if isinstance(val, str):
+        try:
+            return float(val.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _feedback_numeric_pair(fb: RepairFeedback) -> tuple[float | None, float | None]:
+    exp = _to_float_or_none(fb.expected)
+    act = _to_float_or_none(fb.actual)
+    if exp is not None and act is not None:
+        return exp, act
+    summary = fb.summary or ""
+    m = _EXP_GOT_RE.search(summary)
+    if m:
+        return _to_float_or_none(m.group(1)), _to_float_or_none(m.group(2))
+    m = _GOT_EXP_RE.search(summary)
+    if m:
+        return _to_float_or_none(m.group(2)), _to_float_or_none(m.group(1))
+    return exp, act
+
+
+def _feedback_abs_err(fb: RepairFeedback) -> float | None:
+    exp, act = _feedback_numeric_pair(fb)
+    if exp is not None and act is not None and math.isfinite(exp) and math.isfinite(act):
+        return abs(act - exp)
+    return None
+
+
 def _pick_better_feedback(
     current: RepairFeedback | None,
     candidate: RepairFeedback,
@@ -392,7 +453,18 @@ def _pick_better_feedback(
         return candidate
     curr_trunc = "truncated before closing" in (current.summary or "")
     curr_score = 0 if curr_trunc else _FEEDBACK_PRIORITY.get(current.kind, 1)
-    return candidate if cand_score >= curr_score else current
+    if cand_score != curr_score:
+        return candidate if cand_score > curr_score else current
+    if candidate.kind == "oracle_mismatch" and current.kind == "oracle_mismatch":
+        cand_err = _feedback_abs_err(candidate)
+        curr_err = _feedback_abs_err(current)
+        if cand_err is not None and curr_err is None:
+            return candidate
+        if cand_err is None and curr_err is not None:
+            return current
+        if cand_err is not None and curr_err is not None:
+            return candidate if cand_err < curr_err else current
+    return candidate
 
 
 class RSILadderRunner:
@@ -578,6 +650,7 @@ class RSILadderRunner:
             from rigai.iterative_engineer import (
                 BudgetCap,
                 CandidateLineage,
+                OracleCaseFailure,
                 OracleSummary,
                 PerfSummary,
                 build_progressive_feedback,
@@ -628,8 +701,9 @@ class RSILadderRunner:
                 )
                 feedback = RepairFeedback(
                     "oracle_mismatch" if active_parent.oracle.compile_ok else "compile_error",
-                    f"[{fb_lvl}] Branching from working parent {active_parent.node_id}:\n{diag_txt}",
-                    failed_body=active_parent.body,
+                    f"[{fb_lvl}] Branching from working parent {active_parent.node_id} "
+                    f"(do NOT repeat this body unchanged — fix the failing calculation):\n{diag_txt}",
+                    failed_body=None,
                 )
             ctx = WorkerContext(
                 order, fn.header, cur_fn_text, (), (), attempt, feedback
@@ -717,6 +791,33 @@ class RSILadderRunner:
                         if lineage is not None and active_parent is not None:
                             pa_d = apply_localized_patch(active_parent.body, f"```rig\n{body}\n```", fn_params=fn.params)
                             c_ok = cand_fb.kind not in ("compile_error", "scope_error")
+                            exp_v, act_v = _feedback_numeric_pair(cand_fb)
+                            err_v = (
+                                abs(act_v - exp_v)
+                                if (exp_v is not None and act_v is not None and math.isfinite(exp_v) and math.isfinite(act_v))
+                                else None
+                            )
+                            ratio_v = (
+                                (act_v / exp_v)
+                                if (err_v is not None and exp_v is not None and abs(exp_v) > 1e-12)
+                                else None
+                            )
+                            first_fail = (
+                                OracleCaseFailure(
+                                    case_id="case_0",
+                                    input_desc=(
+                                        json.dumps(_sanitize_json(cand_fb.failing_input))
+                                        if cand_fb.failing_input
+                                        else (cand_fb.summary or "")[:180]
+                                    ),
+                                    expected=_sanitize_json(cand_fb.expected if cand_fb.expected is not None else exp_v),
+                                    actual=_sanitize_json(cand_fb.actual if cand_fb.actual is not None else act_v),
+                                    abs_err=err_v,
+                                    ratio=ratio_v,
+                                )
+                                if c_ok
+                                else None
+                            )
                             lineage.add_candidate(
                                 active_parent.node_id,
                                 body,
@@ -725,6 +826,8 @@ class RSILadderRunner:
                                     oracle_ok=False,
                                     cases_passed=0,
                                     cases_total=1,
+                                    max_abs_err=err_v,
+                                    first_failure=first_fail,
                                     compile_error=None if c_ok else (cand_fb.summary or cand_fb.kind),
                                     compile_error_code=cand_fb.kind,
                                     runtime_trace=cand_fb.runtime_trace,
@@ -921,5 +1024,5 @@ class RSILadderRunner:
             )
             if out is not None:
                 out.parent.mkdir(parents=True, exist_ok=True)
-                out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+                out.write_text(json.dumps(_sanitize_json(report), indent=2, allow_nan=False) + "\n")
         return report

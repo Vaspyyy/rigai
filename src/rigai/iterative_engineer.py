@@ -721,7 +721,7 @@ class CandidateLineage:
             if n.oracle.compile_ok:
                 no_reg = 1 if (n.retention is None or not n.retention.regressed_case_ids) else 0
                 err_bonus = (
-                    -math.log10(max(1e-9, float(n.oracle.max_abs_err)))
+                    max(-9.0, -math.log10(max(1e-9, float(n.oracle.max_abs_err))))
                     if (n.oracle.max_abs_err is not None and math.isfinite(n.oracle.max_abs_err))
                     else -10.0
                 )

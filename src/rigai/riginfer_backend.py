@@ -365,9 +365,18 @@ class RigInferSession:
         self.extra_args = tuple(str(a) for a in extra_args)
         self.cfg, _ = read_rwtm_header(self.model_path)
         self._proc: subprocess.Popen[bytes] | None = None
+        self._kv_tokens: list[int] = []
+        self._last_prompt_tokens: tuple[int, ...] | None = None
+        self._last_prompt_logits: array.array | None = None
         self._start()
 
+    def _reset_kv_state(self) -> None:
+        self._kv_tokens.clear()
+        self._last_prompt_tokens = None
+        self._last_prompt_logits = None
+
     def _start(self) -> None:
+        self._reset_kv_state()
         cmd = [str(self.engine_bin), str(self.model_path), *self.extra_args]
         self._proc = subprocess.Popen(
             cmd,
@@ -428,6 +437,8 @@ class RigInferSession:
                 raise RuntimeError("Truncated persistent logits payload")
             logits = tuple(float(v) for v in struct.unpack(f"<{self.cfg.vocab_size}f", lg_bytes))
         wall_ms = (time.perf_counter() - t0) * 1000.0
+        # Non-step `generate()` overwrites GPU KV cache starting at pos=0.
+        self._reset_kv_state()
 
         gen_toks = tuple(int(t) for t in struct.unpack(f"<{n_gen}q", tok_bytes)) if n_gen > 0 else ()
         prefill_ms = pre_ns / 1e6
@@ -497,6 +508,15 @@ class RigInferSession:
             raise RuntimeError(f"Truncated step_logits payload: {len(lg_bytes)}/{need_bytes}")
         lg = array.array("f")
         lg.frombytes(lg_bytes)
+        sp = int(start_pos)
+        if self._last_prompt_tokens is not None and sp < len(self._last_prompt_tokens):
+            self._last_prompt_tokens = None
+            self._last_prompt_logits = None
+        if sp > len(self._kv_tokens):
+            self._kv_tokens.extend([-1] * (sp - len(self._kv_tokens)))
+        else:
+            del self._kv_tokens[sp:]
+        self._kv_tokens.extend(int(t) for t in token_ids)
         return lg, pre_ns / 1e6
 
     def generate_sampled(
@@ -517,17 +537,33 @@ class RigInferSession:
         """Step-by-step GPU generation supporting sampling, compiler logit masks, and zero-copy KV prefix reuse."""
         if not prompt_tokens:
             raise ValueError("prompt_tokens must be non-empty")
+        if not self.is_alive():
+            self._start()
         t_wall0 = time.perf_counter()
         eos = int(eos_token_id) if eos_token_id is not None else int(self.cfg.eos_token_id)
         rng = random.Random(int(seed))
 
-        if prefill_logits is None:
-            cur_logits, prefill_ms = self.step_logits(prompt_tokens, start_pos=0)
-            saved_prefill_logits = cur_logits
-        else:
+        prompt_tup = tuple(int(t) for t in prompt_tokens)
+        if prefill_logits is not None and self._last_prompt_tokens == prompt_tup:
             cur_logits = prefill_logits
             saved_prefill_logits = prefill_logits
             prefill_ms = 0.0
+        elif self._last_prompt_tokens == prompt_tup and self._last_prompt_logits is not None:
+            cur_logits = self._last_prompt_logits
+            saved_prefill_logits = self._last_prompt_logits
+            prefill_ms = 0.0
+        else:
+            lcp = 0
+            lim = min(len(self._kv_tokens), len(prompt_tup))
+            while lcp < lim and self._kv_tokens[lcp] == prompt_tup[lcp]:
+                lcp += 1
+            # Never pass empty suffix to bin_v3_gpu_step (`n_prompt <= 0` exits the session).
+            if lcp == len(prompt_tup):
+                lcp = len(prompt_tup) - 1
+            cur_logits, prefill_ms = self.step_logits(prompt_tup[lcp:], start_pos=lcp)
+            saved_prefill_logits = cur_logits
+            self._last_prompt_tokens = prompt_tup
+            self._last_prompt_logits = cur_logits
 
         gen_ids: list[int] = []
         decode_gpu_ms = 0.0
@@ -582,6 +618,7 @@ class RigInferSession:
     def close(self) -> None:
         proc = self._proc
         self._proc = None
+        self._reset_kv_state()
         if proc is None:
             return
         try:

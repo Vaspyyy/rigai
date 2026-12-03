@@ -459,3 +459,127 @@ def test_v73_trajectory_dataset_builder_and_eval_isolation(tmp_path: Path) -> No
     )
     with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
         build_v73_sft_from_authentic_trajectories(bad_traj, bank_p, out_sft)
+
+
+def test_riginfer_session_lcp_kv_prefix_reuse() -> None:
+    import array
+    from types import SimpleNamespace
+    from rigai.riginfer_backend import RigInferSession
+
+    sess = RigInferSession.__new__(RigInferSession)
+    sess.engine_bin = Path("/fake/engine")
+    sess.engine_sha256 = "deadbeef"
+    sess.model_path = Path("/fake/model.rwtm")
+    sess.max_seq_len = 128
+    sess.cfg = SimpleNamespace(vocab_size=8, eos_token_id=7)
+    sess._proc = None
+    sess._kv_tokens = []
+    sess._last_prompt_tokens = None
+    sess._last_prompt_logits = None
+
+    calls: list[tuple[tuple[int, ...], int]] = []
+
+    def fake_step(token_ids, *, start_pos: int = 0):
+        toks = tuple(int(t) for t in token_ids)
+        assert len(toks) > 0, "bin_v3_gpu_step rejects n_prompt == 0"
+        calls.append((toks, int(start_pos)))
+        if sess._last_prompt_tokens is not None and start_pos < len(sess._last_prompt_tokens):
+            sess._last_prompt_tokens = None
+            sess._last_prompt_logits = None
+        if start_pos > len(sess._kv_tokens):
+            sess._kv_tokens.extend([-1] * (start_pos - len(sess._kv_tokens)))
+        else:
+            del sess._kv_tokens[start_pos:]
+        sess._kv_tokens.extend(toks)
+        lg = array.array("f", [0.0] * 8)
+        lg[7] = 10.0  # emit EOS immediately after 1 step
+        return lg, 1.0
+
+    sess.is_alive = lambda: True  # type: ignore[method-assign]
+    sess.step_logits = fake_step  # type: ignore[method-assign]
+
+    # 1. Cold prompt prefills from pos=0
+    p1 = [1, 2, 3, 4]
+    _, lg1 = sess.generate_sampled(p1, max_new_tokens=1, temperature=0.0)
+    assert calls == [((1, 2, 3, 4), 0)]
+
+    # 2. Identical prompt reuses cached logits with 0 step_logits calls
+    calls.clear()
+    sess.generate_sampled(p1, max_new_tokens=1, temperature=0.0)
+    assert calls == []
+
+    # 3. Repair turn sharing prefix [1, 2, 3] prefills ONLY delta [5, 6] from start_pos=3
+    p2 = [1, 2, 3, 5, 6]
+    calls.clear()
+    # Also pass stale `prefill_logits=lg1` to confirm stale cache cannot corrupt KV!
+    sess.generate_sampled(p2, max_new_tokens=1, temperature=0.0, prefill_logits=lg1)
+    assert calls == [((5, 6), 3)]
+
+    # 4. Strict prefix [1, 2, 3] re-runs ONLY final token (3,) at start_pos=2 (never empty!)
+    p3 = [1, 2, 3]
+    calls.clear()
+    sess.generate_sampled(p3, max_new_tokens=1, temperature=0.0)
+    assert calls == [((3,), 2)]
+
+    # 5. External step_logits overwriting pos=1 invalidates exact prompt cache
+    calls.clear()
+    sess.step_logits([9], start_pos=1)
+    assert sess._last_prompt_tokens is None
+    sess.generate_sampled(p3, max_new_tokens=1, temperature=0.0)
+    assert calls[-1] == ((2, 3), 1)
+
+    # 6. close() clears KV tracking
+    sess.close()
+    assert sess._kv_tokens == []
+    assert sess._last_prompt_tokens is None
+
+
+def test_rsi_ladder_nan_json_and_finite_error_selection() -> None:
+    from rigai.protocol import RepairFeedback
+    from rigai.rsi_ladder import _pick_better_feedback, _sanitize_json
+
+    raw = {"actual": float("nan"), "hi": float("inf"), "lo": float("-inf"), "nested": [1.5, float("nan")]}
+    encoded = json.dumps(_sanitize_json(raw), allow_nan=False)
+    decoded = json.loads(encoded)
+    assert decoded == {"actual": "NaN", "hi": "Infinity", "lo": "-Infinity", "nested": [1.5, "NaN"]}
+
+    fb_nan = RepairFeedback(
+        "oracle_mismatch",
+        "riginfer_rmsnorm_f32 slot 2: got nan, expected 0.182574",
+        expected=0.182574,
+        actual=float("nan"),
+    )
+    fb_2x = RepairFeedback(
+        "oracle_mismatch",
+        "riginfer_rmsnorm_f32 slot 2: got 0.365148, expected 0.182574",
+        expected=0.182574,
+        actual=0.365148,
+    )
+    fb_far = RepairFeedback(
+        "oracle_mismatch",
+        "riginfer_rmsnorm_f32 slot 2: got 5.0, expected 0.182574",
+    )
+    assert _pick_better_feedback(fb_nan, fb_2x) is fb_2x
+    assert _pick_better_feedback(fb_2x, fb_nan) is fb_2x
+    assert _pick_better_feedback(fb_far, fb_2x) is fb_2x
+    assert _pick_better_feedback(fb_2x, fb_far) is fb_2x
+
+    # Even huge finite errors (1e20) must beat NaN/None in select_next_parent!
+    lin = CandidateLineage(
+        task_id="r3",
+        fn_name="f",
+        fn_params=(("%a", "i64"), ("%n", "i64"), ("%scale", "f32")),
+        baseline_body=_SCALAR_LOOP_BODY,
+        baseline_oracle=OracleSummary(compile_ok=True, oracle_ok=True, cases_passed=1, cases_total=1),
+    )
+    lin.add_candidate(
+        "c0",
+        _SCALAR_LOOP_BODY.replace("4:i64", "8:i64"),
+        OracleSummary(compile_ok=True, oracle_ok=False, cases_passed=0, cases_total=1, max_abs_err=None),
+    )
+    huge_node = lin.add_candidate(
+        "c0",
+        _SCALAR_LOOP_BODY.replace("4:i64", "2:i64"),
+        OracleSummary(compile_ok=True, oracle_ok=False, cases_passed=0, cases_total=1, max_abs_err=1e20),
+    )
+    assert lin.select_next_parent().node_id == huge_node.node_id
