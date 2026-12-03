@@ -409,6 +409,7 @@ class RSILadderRunner:
         gpu_bench_model: Path | None = None,
         max_attempts: int | None = None,
         wall_clock_s: int | None = None,
+        stateful_v73: bool = False,
     ):
         if samples < 1:
             raise ValueError("samples must be positive")
@@ -422,6 +423,7 @@ class RSILadderRunner:
         self.gpu_bench_model = gpu_bench_model
         self.max_attempts = max_attempts
         self.wall_clock_s = wall_clock_s
+        self.stateful_v73 = bool(stateful_v73)
 
     def _validate(self, rung, source, directory, model, expected, *, execute):
         path = directory / "engine.rig"
@@ -570,13 +572,67 @@ class RSILadderRunner:
         deadline = time.monotonic() + budget_s
 
         fn = parse_functions(rung.baseline_source)[rung.function]
+        lineage = None
+        active_parent = None
+        if self.stateful_v73 and not controls:
+            from rigai.iterative_engineer import (
+                BudgetCap,
+                CandidateLineage,
+                OracleSummary,
+                PerfSummary,
+                build_progressive_feedback,
+                compute_engineering_metrics,
+            )
+            from rigai.ssa_patch import apply_localized_patch
+
+            lineage = CandidateLineage(
+                task_id=rung.rung_id,
+                fn_name=rung.function,
+                fn_params=fn.params,
+                baseline_body=fn.body,
+                baseline_oracle=OracleSummary(
+                    compile_ok=bool(baseline.get("compile_ok")),
+                    spirv_ok=baseline.get("spirv_ok"),
+                    oracle_ok=not baseline.get("error"),
+                    cases_passed=1 if not baseline.get("error") else 0,
+                    cases_total=1,
+                    passing_case_ids=("full_engine_parity",) if not baseline.get("error") else (),
+                ),
+                baseline_perf=PerfSummary(measured=True, speedup_x=1.0),
+                split="val",
+                family=rung.rung_id,
+                budget=BudgetCap(
+                    max_wall_clock_s=float(budget_s),
+                    max_iterations=max_att * self.samples,
+                    min_speedup_x=rung.min_speedup_x,
+                ),
+            )
+            active_parent = lineage.root
+
         feedback = None
         for attempt in range(1, (1 if controls else max_att) + 1):
             if time.monotonic() >= deadline:
                 row["error"] = "Work order time budget exhausted"
                 break
+            cur_fn_text = fn.full_text
+            if lineage is not None and active_parent is not None and active_parent.node_id != "c0":
+                cur_fn_text = f"{fn.header} {{\n{active_parent.body}\n}}"
+                gp = lineage.nodes[active_parent.parent_id] if active_parent.parent_id else None
+                fb_lvl, diag_txt = build_progressive_feedback(
+                    active_parent,
+                    parent=gp,
+                    min_speedup_x=rung.min_speedup_x,
+                    is_gpu=rung.gpu,
+                    localized_patch=False,
+                    profile_guided=True,
+                )
+                feedback = RepairFeedback(
+                    "oracle_mismatch" if active_parent.oracle.compile_ok else "compile_error",
+                    f"[{fb_lvl}] Branching from working parent {active_parent.node_id}:\n{diag_txt}",
+                    failed_body=active_parent.body,
+                )
             ctx = WorkerContext(
-                order, fn.header, fn.full_text, (), (), attempt, feedback
+                order, fn.header, cur_fn_text, (), (), attempt, feedback
             )
             if controls:
                 candidates = [WorkerCandidate("patch", rung.reference_optimized_body)]
@@ -658,6 +714,27 @@ class RSILadderRunner:
                         )
                         record["feedback"] = asdict(cand_fb)
                         best_batch_fb = _pick_better_feedback(best_batch_fb, cand_fb)
+                        if lineage is not None and active_parent is not None:
+                            pa_d = apply_localized_patch(active_parent.body, f"```rig\n{body}\n```", fn_params=fn.params)
+                            c_ok = cand_fb.kind not in ("compile_error", "scope_error")
+                            lineage.add_candidate(
+                                active_parent.node_id,
+                                body,
+                                OracleSummary(
+                                    compile_ok=c_ok,
+                                    oracle_ok=False,
+                                    cases_passed=0,
+                                    cases_total=1,
+                                    compile_error=None if c_ok else (cand_fb.summary or cand_fb.kind),
+                                    compile_error_code=cand_fb.kind,
+                                    runtime_trace=cand_fb.runtime_trace,
+                                    reason=cand_fb.kind,
+                                ),
+                                edit_mode="full_rewrite",
+                                unified_diff=pa_d.unified_diff,
+                                lines_changed=pa_d.lines_changed,
+                                lines_preserved=pa_d.lines_preserved,
+                            )
                         print(
                             f"  [cand {cand_idx}/{len(candidates)}] {cand_fb.kind}: "
                             f"{(cand_fb.summary or '')[:100]}",
@@ -708,15 +785,70 @@ class RSILadderRunner:
                     )
                     record["promotion"] = promotion.to_dict()
                     if promotion.status == "promoted":
+                        if lineage is not None and active_parent is not None:
+                            pa_d = apply_localized_patch(active_parent.body, f"```rig\n{body}\n```", fn_params=fn.params)
+                            lineage.add_candidate(
+                                active_parent.node_id,
+                                body or "",
+                                OracleSummary(
+                                    compile_ok=True,
+                                    spirv_ok=validation.get("spirv_ok"),
+                                    oracle_ok=True,
+                                    cases_passed=1,
+                                    cases_total=1,
+                                    passing_case_ids=("full_engine_parity",),
+                                ),
+                                perf=PerfSummary(
+                                    measured=True,
+                                    speedup_x=promotion.independent_perf_delta_x,
+                                    noise_verified=True,
+                                    reason="promoted",
+                                ),
+                                edit_mode="full_rewrite",
+                                unified_diff=pa_d.unified_diff,
+                                lines_changed=pa_d.lines_changed,
+                                lines_preserved=pa_d.lines_preserved,
+                            )
+                            row["lineage"] = lineage.to_dict()
+                            row["engineering_metrics"] = compute_engineering_metrics([lineage]).to_dict()
                         row["status"] = "promoted"
                         return row
+                    if lineage is not None and active_parent is not None:
+                        pa_d = apply_localized_patch(active_parent.body, f"```rig\n{body}\n```", fn_params=fn.params)
+                        lineage.add_candidate(
+                            active_parent.node_id,
+                            body or "",
+                            OracleSummary(
+                                compile_ok=True,
+                                spirv_ok=validation.get("spirv_ok"),
+                                oracle_ok=True,
+                                cases_passed=1,
+                                cases_total=1,
+                                passing_case_ids=("full_engine_parity",),
+                            ),
+                            perf=PerfSummary(
+                                measured=promotion.independent_perf_delta_x is not None,
+                                speedup_x=promotion.independent_perf_delta_x,
+                                noise_verified=False,
+                                reason=promotion.rejection_reason or "below_threshold",
+                            ),
+                            edit_mode="full_rewrite",
+                            unified_diff=pa_d.unified_diff,
+                            lines_changed=pa_d.lines_changed,
+                            lines_preserved=pa_d.lines_preserved,
+                        )
                     cand_fb = RepairFeedback(
                         "oracle_mismatch", promotion.rejection_reason, failed_body=body
                     )
                 record["feedback"] = asdict(cand_fb)
                 best_batch_fb = _pick_better_feedback(best_batch_fb, cand_fb)
+            if lineage is not None:
+                active_parent = lineage.select_next_parent()
             if best_batch_fb is not None:
                 feedback = best_batch_fb
+        if lineage is not None:
+            row["lineage"] = lineage.to_dict()
+            row["engineering_metrics"] = compute_engineering_metrics([lineage]).to_dict()
         return row
 
     def run(

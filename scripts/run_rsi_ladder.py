@@ -86,6 +86,7 @@ def main():
     parser.add_argument("--max-new-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=0.65)
     parser.add_argument("--solver", action="store_true")
+    parser.add_argument("--stateful-v73", action="store_true", help="Enable v7.3 persistent candidate lineage, progressive IR profiling, and adaptive branch pruning")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument(
         "--out", type=Path, default=Path("results/rsi/rsi_ladder_report.json")
@@ -137,6 +138,7 @@ def main():
             solver=RigSolverConfig(enabled=True) if args.solver else None,
             max_attempts=args.max_attempts,
             wall_clock_s=args.wall_clock_s,
+            stateful_v73=args.stateful_v73,
         )
         report = runner.run(
             rungs,
