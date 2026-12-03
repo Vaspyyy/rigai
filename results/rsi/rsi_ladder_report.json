@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "verify_controls": true,
+  "correctness_only": false,
+  "require_pulse_quiet_for_perf_gate": false,
+  "compiler_revision": "7af3215717194f7d66e41bdd5f0b772004d3e115",
+  "rungs": [
+    {
+      "rung_id": "rung1_cpu_q4_gemv_naive",
+      "source_sha256": "dc5ff273ff1858b1d9770fdfe900305702baf839cc1f97ea28dddd49eb09516d",
+      "min_speedup_x": 1.15,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 4.084131661308277e-06
+            },
+            "error": null,
+            "oracle_cases": 4
+          },
+          "feedback": null,
+          "source_sha256": "d1cd020b361386eb1cab02615bd6492915e90a64aab2e48e490c95365e2589dd",
+          "body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, start\nret_zero:\n  ret 0.0:f32\nstart:\n  %n_words: i64 = shr.i64 %k, 3:i64\n  br wloop(0:i64, 0.0:f32)\nwloop(%wi: i64, %acc: f32):\n  %woff: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %woff\n  %word: i64 = load32.i64 %wp\n  %tile: i64 = shr.i64 %wi, 3:i64\n  %soff: i64 = mul.i64 %tile, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %soff\n  %sc: f32 = load16.f32 %sp\n  %base_e: i64 = shl.i64 %wi, 3:i64\n  br jloop(%wi, %acc, %word, %sc, %base_e, 0:i64, 0.0:f32)\njloop(%wi2: i64, %acc_out: f32, %wd: i64, %sc2: f32, %be: i64, %j: i64, %d8: f32):\n  %sh: i64 = shl.i64 %j, 2:i64\n  %tmp: i64 = shr.i64 %wd, %sh\n  %nib: i64 = and.i64 %tmp, 15:i64\n  %q: i64 = sub.i64 %nib, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %ei: i64 = add.i64 %be, %j\n  %xoff: i64 = mul.i64 %ei, 4:i64\n  %xp: ptr = ptradd.ptr %x, %xoff\n  %xv: f32 = load.f32 %xp\n  %d8_2: f32 = fma.f32 %qf, %xv, %d8\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, 8:i64\n  br %jmore, jloop(%wi2, %acc_out, %wd, %sc2, %be, %j2, %d8_2), next_w(%wi2, %acc_out, %sc2, %d8_2)\nnext_w(%wi3: i64, %acc3: f32, %sc3: f32, %dot8: f32):\n  %acc4: f32 = fma.f32 %dot8, %sc3, %acc3\n  %wi4: i64 = add.i64 %wi3, 1:i64\n  %wmore: bool = lt.i64 %wi4, %n_words\n  br %wmore, wloop(%wi4, %acc4), done(%acc4)\ndone(%r: f32):\n  ret %r\n",
+          "promotion": {
+            "candidate_rev": "rung1_cpu_q4_gemv_naive_5559c22ae921",
+            "active_rev_before": "v0_baseline_bc8b346a5b1e",
+            "active_rev_after": "rung1_cpu_q4_gemv_naive_5559c22ae921",
+            "status": "promoted",
+            "compile_ok": true,
+            "parity_exact_tokens": true,
+            "parity_max_logit_err": 4.1e-06,
+            "regression_count": 0,
+            "regression_total": 1,
+            "active_median_total_ms": 35.908,
+            "candidate_median_total_ms": 5.315,
+            "independent_perf_delta_x": 6.756,
+            "pulse_quiet": false,
+            "pulse_status": "busy: gpu draws 158 of 240 W, most from t3code agents \u00d75 (68%)",
+            "rejection_reason": null
+          }
+        }
+      ],
+      "promotion": {
+        "candidate_rev": "rung1_cpu_q4_gemv_naive_5559c22ae921",
+        "active_rev_before": "v0_baseline_bc8b346a5b1e",
+        "active_rev_after": "rung1_cpu_q4_gemv_naive_5559c22ae921",
+        "status": "promoted",
+        "compile_ok": true,
+        "parity_exact_tokens": true,
+        "parity_max_logit_err": 4.1e-06,
+        "regression_count": 0,
+        "regression_total": 1,
+        "active_median_total_ms": 35.908,
+        "candidate_median_total_ms": 5.315,
+        "independent_perf_delta_x": 6.756,
+        "pulse_quiet": false,
+        "pulse_status": "busy: gpu draws 158 of 240 W, most from t3code agents \u00d75 (68%)",
+        "rejection_reason": null
+      },
+      "speedup_x": 6.756,
+      "status": "promoted",
+      "elapsed_ms": 1355.2673020167276
+    },
+    {
+      "rung_id": "rung2_cpu_q4_gemv_scalar",
+      "source_sha256": "d1cd020b361386eb1cab02615bd6492915e90a64aab2e48e490c95365e2589dd",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 1.9113929274894303e-06
+            },
+            "error": null,
+            "oracle_cases": 4
+          },
+          "feedback": null,
+          "source_sha256": "115614aa254a8090119853170dc849bb50eaf3b8726707e1fc76879445f74e67",
+          "body": "entry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, start\nret_zero:\n  ret 0.0:f32\nstart:\n  %sh_buf: ptr = alloca 32:i64\n  %s0p: ptr = ptradd.ptr %sh_buf, 0:i64\n  store.i32 %s0p, 0:i32\n  %s1p: ptr = ptradd.ptr %sh_buf, 4:i64\n  store.i32 %s1p, 4:i32\n  %s2p: ptr = ptradd.ptr %sh_buf, 8:i64\n  store.i32 %s2p, 8:i32\n  %s3p: ptr = ptradd.ptr %sh_buf, 12:i64\n  store.i32 %s3p, 12:i32\n  %s4p: ptr = ptradd.ptr %sh_buf, 16:i64\n  store.i32 %s4p, 16:i32\n  %s5p: ptr = ptradd.ptr %sh_buf, 20:i64\n  store.i32 %s5p, 20:i32\n  %s6p: ptr = ptradd.ptr %sh_buf, 24:i64\n  store.i32 %s6p, 24:i32\n  %s7p: ptr = ptradd.ptr %sh_buf, 28:i64\n  store.i32 %s7p, 28:i32\n  %sh_vec: i32x8 = loadu.i32x8 %sh_buf\n  %mask15: i32x8 = splat.i32x8 15:i64\n  %bias8: i32x8 = splat.i32x8 8:i64\n  %z8: f32x8 = splat.f32x8 0.0:f32\n  %tmp8: ptr = alloca 32:i64\n  %n_tiles: i64 = shr.i64 %k, 6:i64\n  br tloop(0:i64, %z8)\ntloop(%t: i64, %acc: f32x8):\n  %soff: i64 = shl.i64 %t, 1:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %soff\n  %sc: f32 = load16.f32 %sp\n  %sc8: f32x8 = splat.f32x8 %sc\n  %w_base: i64 = shl.i64 %t, 3:i64\n  br wloop(%t, %acc, %sc8, %w_base, 0:i64, %z8)\nwloop(%t2: i64, %acc_out: f32x8, %scv: f32x8, %wb: i64, %wl: i64, %tacc: f32x8):\n  %wi: i64 = add.i64 %wb, %wl\n  %woff: i64 = shl.i64 %wi, 2:i64\n  %wp: ptr = ptradd.ptr %w_q4, %woff\n  %word: i64 = load32.i64 %wp\n  %w8: i32x8 = splat.i32x8 %word\n  %shifted: i32x8 = shr.i32x8 %w8, %sh_vec\n  %nibs: i32x8 = and.i32x8 %shifted, %mask15\n  %qs: i32x8 = sub.i32x8 %nibs, %bias8\n  %wf: f32x8 = sitofp.f32x8 %qs\n  %xoff: i64 = shl.i64 %wi, 5:i64\n  %xp: ptr = ptradd.ptr %x, %xoff\n  %xv: f32x8 = loadu.f32x8 %xp\n  %tacc2: f32x8 = fma.f32x8 %wf, %xv, %tacc\n  %wl2: i64 = add.i64 %wl, 1:i64\n  %wmore: bool = lt.i64 %wl2, 8:i64\n  br %wmore, wloop(%t2, %acc_out, %scv, %wb, %wl2, %tacc2), next_t(%t2, %acc_out, %scv, %tacc2)\nnext_t(%t3: i64, %acc3: f32x8, %scv3: f32x8, %tile_dot: f32x8):\n  %acc4: f32x8 = fma.f32x8 %tile_dot, %scv3, %acc3\n  %t4: i64 = add.i64 %t3, 1:i64\n  %tmore: bool = lt.i64 %t4, %n_tiles\n  br %tmore, tloop(%t4, %acc4), reduce(%acc4)\nreduce(%vsum: f32x8):\n  storeu.f32x8 %tmp8, %vsum\n  %p0: ptr = ptradd.ptr %tmp8, 0:i64\n  %p1: ptr = ptradd.ptr %tmp8, 4:i64\n  %p2: ptr = ptradd.ptr %tmp8, 8:i64\n  %p3: ptr = ptradd.ptr %tmp8, 12:i64\n  %p4: ptr = ptradd.ptr %tmp8, 16:i64\n  %p5: ptr = ptradd.ptr %tmp8, 20:i64\n  %p6: ptr = ptradd.ptr %tmp8, 24:i64\n  %p7: ptr = ptradd.ptr %tmp8, 28:i64\n  %r0: f32 = load.f32 %p0\n  %r1: f32 = load.f32 %p1\n  %r2: f32 = load.f32 %p2\n  %r3: f32 = load.f32 %p3\n  %r4: f32 = load.f32 %p4\n  %r5: f32 = load.f32 %p5\n  %r6: f32 = load.f32 %p6\n  %r7: f32 = load.f32 %p7\n  %s01: f32 = add.f32 %r0, %r1\n  %s23: f32 = add.f32 %r2, %r3\n  %s45: f32 = add.f32 %r4, %r5\n  %s67: f32 = add.f32 %r6, %r7\n  %s03: f32 = add.f32 %s01, %s23\n  %s47: f32 = add.f32 %s45, %s67\n  %hsum: f32 = add.f32 %s03, %s47\n  ret %hsum"
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "control_passed",
+      "elapsed_ms": 449.0686870121863
+    },
+    {
+      "rung_id": "rung3_cpu_rmsnorm_simd_unroll",
+      "source_sha256": "a6f6d67df075a3d44127e22602d6907ecff36a07f4c660da48d48066770cff15",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 37
+      },
+      "attempts": [
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 4.084131661308277e-06
+            },
+            "error": null,
+            "oracle_cases": 37
+          },
+          "feedback": null,
+          "source_sha256": "313c9cc402395ce4eab9b4cddfd93634c17bd9316016164ae6bcf8fbc4de17be",
+          "body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, pair_check(0:i64, 0.0:f32)\npair_check(%p: i64, %ps: f32):\n  %p1: i64 = add.i64 %p, 1:i64\n  %two: bool = lt.i64 %p1, %n\n  br %two, pair_sum, sum_loop(%p, %ps)\npair_sum:\n  %po: i64 = shl.i64 %p, 2:i64\n  %pp: ptr = ptradd.ptr %x, %po\n  %pp1: ptr = ptradd.ptr %pp, 4:i64\n  %v0: f32 = load.f32 %pp\n  %v1: f32 = load.f32 %pp1\n  %s0: f32 = fma.f32 %v0, %v0, %ps\n  %s1: f32 = fma.f32 %v1, %v1, %s0\n  %p2: i64 = add.i64 %p1, 1:i64\n  %again: bool = lt.i64 %p2, %n\n  br %again, pair_check(%p2, %s1), finish_inv(%s1)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  %iv8: f32x8 = splat.f32x8 %inv\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %iv8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vw: f32 = load.f32 %jw\n  %sx: f32 = mul.f32 %vx, %iv\n  %outv: f32 = mul.f32 %sx, %vw\n  store.f32 %jd, %outv\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n"
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "control_passed",
+      "elapsed_ms": 454.24280400038697
+    },
+    {
+      "rung_id": "rung4_gpu_k_rmsnorm_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": null,
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "cpu_dispatch_control_passed",
+      "elapsed_ms": 137.10133801214397
+    },
+    {
+      "rung_id": "rung5_gpu_k_swiglu_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": null,
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "cpu_dispatch_control_passed",
+      "elapsed_ms": 126.89579598372802
+    }
+  ]
+}

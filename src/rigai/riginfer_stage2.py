@@ -1939,7 +1939,7 @@ def validate_rig_spirv(
         src_p.write_text(source_text, encoding="utf-8")
         t0 = time.perf_counter()
         proc = subprocess.run(
-            [str(rb), str(src_p), "--spirv", str(spv_p)],
+            [str(rb), str(src_p), "--spirv", str(spv_p), "-o", str(td / "host")],
             capture_output=True,
             text=True,
             timeout=timeout_s,

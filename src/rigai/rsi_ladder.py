@@ -1,0 +1,620 @@
+"""Progressive, isolated optimization challenges for the RigInfer runtime."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+import json
+import math
+import subprocess
+import tempfile
+import time
+
+from rigai.compiler import compile_rig, get_rigc_git_revision
+from rigai.constrained_decode import ConstrainedMode
+from rigai.harness import HarnessConfig, run_work_order
+from rigai.oracles import run_oracle
+from rigai.oracles_v3 import make_kernel_oracle, register_oracle_v3
+from rigai.protocol import (
+    AcceptanceSpec,
+    BudgetSpec,
+    RepairFeedback,
+    ScopeSpec,
+    SourceIdentity,
+    Status,
+    WorkOrder,
+    WorkerCandidate,
+    WorkerContext,
+)
+from rigai.rig_solver import RigSolverConfig
+from rigai.rig_source import parse_functions, replace_function_body, sha256_text
+from rigai.riginfer_backend import (
+    RIGINFER_ENGINE_FIXTURE,
+    build_v3_gpu_source,
+    run_riginfer_engine,
+)
+from rigai.riginfer_stage2 import RIGINFER_RWT_Q4_GEMV_ROW_AVX2_BODY, validate_rig_spirv
+from rigai.rsi_promote import (
+    PromotionGateConfig,
+    RuntimePromoter,
+    RuntimeRegistry,
+    check_pulse_quiet,
+)
+from rigai.rwt_model import (
+    build_synthetic_qwen2_rwtm,
+    qwen2_rwtm_generate_ref,
+    write_rwtm_model,
+)
+from rigai.workers import WorkerBackend
+
+Q4 = "riginfer_rwt_q4_gemv_row"
+RMS = "riginfer_rmsnorm_f32"
+PROMPT = (5, 17, 3, 42, 9, 11)
+DEFAULT_RIGC = Path(
+    "/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a4708a2e617d74/build/rigc"
+)
+
+# Decode each indexed nibble independently, walking from the low end of its
+# packed word. Preserve the production eight-term FMA grouping exactly.
+NAIVE = """entry:
+  %empty: bool = le.i64 %k, 0:i64
+  br %empty, zero, element(0:i64, 0.0:f32, 0.0:f32)
+zero:
+  ret 0.0:f32
+element(%i: i64, %acc: f32, %partial: f32):
+  %wi: i64 = div.i64 %i, 8:i64
+  %wo: i64 = mul.i64 %wi, 4:i64
+  %wp: ptr = ptradd.ptr %w_q4, %wo
+  %word: i64 = load32.i64 %wp
+  %bi: i64 = div.i64 %i, 64:i64
+  %so: i64 = mul.i64 %bi, 2:i64
+  %sp: ptr = ptradd.ptr %scales_f16, %so
+  %scale: f32 = load16.f32 %sp
+  %lane: i64 = rem.i64 %i, 8:i64
+  br seek(%lane, %word)
+seek(%left: i64, %bits: i64):
+  %ready: bool = eq.i64 %left, 0:i64
+  br %ready, decode, shift
+shift:
+  %next: i64 = shr.i64 %bits, 4:i64
+  %less: i64 = sub.i64 %left, 1:i64
+  br seek(%less, %next)
+decode:
+  %nib: i64 = and.i64 %bits, 15:i64
+  %q: i64 = sub.i64 %nib, 8:i64
+  %qf: f32 = sitofp.f32 %q
+  %xo: i64 = mul.i64 %i, 4:i64
+  %xp: ptr = ptradd.ptr %x, %xo
+  %v: f32 = load.f32 %xp
+  %dot: f32 = fma.f32 %qf, %v, %partial
+  %j: i64 = add.i64 %i, 1:i64
+  %endword: bool = eq.i64 %lane, 7:i64
+  br %endword, finish, element(%j, %acc, %dot)
+finish:
+  %sum: f32 = fma.f32 %dot, %scale, %acc
+  %more: bool = lt.i64 %j, %k
+  br %more, element(%j, %sum, 0.0:f32), done
+done:
+  ret %sum"""
+
+SIMD_APPLY = """  %iv8: f32x8 = splat.f32x8 %inv
+  br check8(0:i64)
+check8(%idx: i64):
+  %after: i64 = add.i64 %idx, 8:i64
+  %wide: bool = le.i64 %after, %n
+  br %wide, apply8, tail
+apply8:
+  %off8: i64 = shl.i64 %idx, 2:i64
+  %px8: ptr = ptradd.ptr %x, %off8
+  %pw8: ptr = ptradd.ptr %weight, %off8
+  %pd8: ptr = ptradd.ptr %dst, %off8
+  %x8: f32x8 = loadu.f32x8 %px8
+  %w8: f32x8 = loadu.f32x8 %pw8
+  %scaled: f32x8 = mul.f32x8 %x8, %iv8
+  %out8: f32x8 = mul.f32x8 %scaled, %w8
+  storeu.f32x8 %pd8, %out8
+  br check8(%after)
+tail:
+  %tailmore: bool = lt.i64 %idx, %n
+  br %tailmore, apply_loop(%idx, %inv), done"""
+
+
+@dataclass(frozen=True)
+class RSILadderRung:
+    number: int
+    rung_id: str
+    baseline_source: str
+    function: str
+    contract: str
+    oracle: str
+    min_speedup_x: float
+    reference_optimized_body: str | None = None
+
+    @property
+    def gpu(self):
+        return self.number >= 4
+
+    def oracle_source(self, function_text: str) -> str:
+        # cpu_dispatch lowers the GPU exp.f32 intrinsic to std/math's exp_f32.
+        imports = 'import "std/math.rig"\n' if self.gpu else ""
+        return imports + function_text + "\n"
+
+    def work_order(self, directory: Path, compiler_revision: str) -> WorkOrder:
+        # The oracle imports only the target function. Importing the complete
+        # executable would also import its main into the oracle driver.
+        fn = parse_functions(self.baseline_source)[self.function]
+        path = directory / (self.rung_id + ".rig")
+        source = self.oracle_source(fn.full_text)
+        path.write_text(source)
+        return WorkOrder(
+            self.rung_id,
+            SourceIdentity(
+                "ladder-v1",
+                compiler_revision,
+                str(path),
+                self.function,
+                sha256_text(source),
+            ),
+            ScopeSpec(fn.name, fn.params, fn.ret, fn.effects, is_kernel=fn.is_kernel),
+            self.contract,
+            AcceptanceSpec(
+                self.oracle, f"Qwen2 parity and {self.min_speedup_x}x speedup"
+            ),
+            BudgetSpec(4, 600),
+        )
+
+
+def _register_gpu_oracles():
+    # More than one workgroup of elements exercises the RMSNorm stride,
+    # subgroup reduction, and the final partially populated SwiGLU group.
+    n = 320
+    x = [(i % 19 - 9) / 8 for i in range(n)]
+    weight = [(i % 13 - 6) / 4 for i in range(n)]
+    inv = 1 / math.sqrt(sum(v * v for v in x) / n + 1e-5)
+    register_oracle_v3(
+        "ladder-cpu-k-rmsnorm",
+        make_kernel_oracle(
+            "ladder-cpu-k-rmsnorm",
+            "k_rmsnorm",
+            "f32",
+            n,
+            8,
+            [
+                ("out_buf", None),
+                ("in_f32", x),
+                ("in_f32", weight),
+                ("i64", n),
+                ("f32", 1e-5),
+            ],
+            (1, 1, 1),
+            [v * inv * w for v, w in zip(x, weight)],
+        ),
+    )
+    register_oracle_v3(
+        "ladder-cpu-k-swiglu",
+        make_kernel_oracle(
+            "ladder-cpu-k-swiglu",
+            "k_swiglu",
+            "f32",
+            n,
+            8,
+            [("out_buf", None), ("in_f32", weight), ("i64", n)],
+            (2, 1, 1),
+            [w * v / (1 + math.exp(-v)) for v, w in zip(x, weight)],
+            init_out=x,
+        ),
+    )
+
+
+_register_gpu_oracles()
+
+
+# Peel two sum terms per iteration and hand the final term to the original
+# loop. Inputs with an even length finish directly at finish_inv.
+RMS_PAIR = """pair_check(%p: i64, %ps: f32):
+  %p1: i64 = add.i64 %p, 1:i64
+  %two: bool = lt.i64 %p1, %n
+  br %two, pair_sum, sum_loop(%p, %ps)
+pair_sum:
+  %po: i64 = shl.i64 %p, 2:i64
+  %pp: ptr = ptradd.ptr %x, %po
+  %pp1: ptr = ptradd.ptr %pp, 4:i64
+  %v0: f32 = load.f32 %pp
+  %v1: f32 = load.f32 %pp1
+  %s0: f32 = fma.f32 %v0, %v0, %ps
+  %s1: f32 = fma.f32 %v1, %v1, %s0
+  %p2: i64 = add.i64 %p1, 1:i64
+  %again: bool = lt.i64 %p2, %n
+  br %again, pair_check(%p2, %s1), finish_inv(%s1)
+"""
+
+
+def build_rsi_ladder_rungs() -> tuple[RSILadderRung, ...]:
+    cpu = RIGINFER_ENGINE_FIXTURE.read_text()
+    gpu = build_v3_gpu_source()
+    funcs = parse_functions(cpu)
+    rms = funcs[RMS].body.replace("  br apply_loop(0:i64, %inv)", SIMD_APPLY)
+    simd, _ = replace_function_body(cpu, RMS, rms)
+    naive, _ = replace_function_body(cpu, Q4, NAIVE)
+    q4 = "riginfer-rwt-q4-gemv-row"
+    return (
+        RSILadderRung(
+            1,
+            "rung1_cpu_q4_gemv_naive",
+            naive,
+            Q4,
+            "Hoist repeated addressing and scale loads. Preserve the eight-term Q4_S64 dot products.",
+            q4,
+            1.15,
+            funcs[Q4].body,
+        ),
+        RSILadderRung(
+            2,
+            "rung2_cpu_q4_gemv_scalar",
+            cpu,
+            Q4,
+            "Vectorize Q4_S64 with AVX2 f32x8/i32x8. k is a multiple of 64. Preserve zero for nonpositive k.",
+            q4,
+            1.05,
+            RIGINFER_RWT_Q4_GEMV_ROW_AVX2_BODY,
+        ),
+        RSILadderRung(
+            3,
+            "rung3_cpu_rmsnorm_simd_unroll",
+            simd,
+            RMS,
+            "Unroll RMSNorm by 2x or 4x with independent FMA accumulators. Preserve scalar tails and nonpositive n.",
+            "riginfer-rmsnorm-f32",
+            1.05,
+            rms.replace("done, sum_loop(0:i64", "done, pair_check(0:i64").replace(
+                "sum_loop(%i: i64", RMS_PAIR + "sum_loop(%i: i64"
+            ),
+        ),
+        RSILadderRung(
+            4,
+            "rung4_gpu_k_rmsnorm_f32x4",
+            gpu,
+            "k_rmsnorm",
+            "Use f32x4 loads/stores and dot4.f32 with subgroup/LDS reduction. Preserve the workgroup and Qwen2 parity.",
+            "ladder-cpu-k-rmsnorm",
+            1.005,
+        ),
+        RSILadderRung(
+            5,
+            "rung5_gpu_k_swiglu_f32x4",
+            gpu,
+            "k_swiglu",
+            "Optimize SwiGLU with f32x4 memory operations and fast SiLU while preserving Qwen2 parity.",
+            "ladder-cpu-k-swiglu",
+            1.005,
+        ),
+    )
+
+
+def _check_quiet():
+    quiet, status = check_pulse_quiet()
+    if not quiet or status == "pulse_not_found":
+        raise RuntimeError(f"Cannot certify a performance run: {status}")
+
+
+class _SuppliedCandidate:
+    def __init__(self, candidate):
+        self.candidate = candidate
+
+    def propose(self, context):
+        return self.candidate
+
+
+class RSILadderRunner:
+    def __init__(
+        self,
+        rigc_bin: Path = DEFAULT_RIGC,
+        *,
+        require_pulse_quiet_for_perf_gate=True,
+        samples=1,
+        temperature=0.65,
+        constrained_mode: ConstrainedMode = "opcode_type_ssa",
+        solver: RigSolverConfig | None = None,
+        rigvk_bin: Path | None = None,
+        gpu_bench_model: Path | None = None,
+    ):
+        if samples < 1:
+            raise ValueError("samples must be positive")
+        self.rigc = rigc_bin
+        self.require_quiet = require_pulse_quiet_for_perf_gate
+        self.samples = samples
+        self.temperature = temperature
+        self.constrained_mode = constrained_mode
+        self.solver = solver
+        self.rigvk = rigvk_bin
+        self.gpu_bench_model = gpu_bench_model
+
+    def _validate(self, rung, source, directory, model, expected, *, execute):
+        path = directory / "engine.rig"
+        binary = directory / "engine"
+        path.write_text(source)
+        comp = compile_rig(self.rigc, path, binary, stack_guard=True)
+        result = dict(
+            compile_ok=comp.ok,
+            spirv_ok=None,
+            oracle_ok=None,
+            parity=None,
+            error=None if comp.ok else comp.stderr_raw or "Native compilation failed",
+        )
+        if not comp.ok:
+            return result
+        if rung.gpu:
+            spv = validate_rig_spirv(source, rigc_bin=self.rigc)
+            result["spirv_ok"] = spv.spirv_val_available and spv.spirv_val_ok
+            if not result["spirv_ok"]:
+                result["error"] = spv.error or "spirv-val unavailable"
+                return result
+        target = directory / "kernel.rig"
+        target.write_text(
+            rung.oracle_source(parse_functions(source)[rung.function].full_text)
+        )
+        oracle = run_oracle(rung.oracle, self.rigc, target, target.name)
+        result["oracle_ok"] = oracle.passed
+        result["oracle_cases"] = oracle.cases_checked
+        if not oracle.passed:
+            result["error"] = oracle.summary
+            return result
+        if execute:
+            if rung.gpu:
+                _check_quiet()
+            try:
+                run = run_riginfer_engine(
+                    binary,
+                    model,
+                    PROMPT,
+                    max_new_tokens=4,
+                    dump_logits=True,
+                    extra_args=(str(self.rigvk),) if rung.gpu else (),
+                )
+            except (RuntimeError, subprocess.TimeoutExpired) as exc:
+                result["error"] = str(exc)
+                return result
+            toks, logits = expected
+            errors = [abs(a - b) for a, b in zip(run.final_logits, logits, strict=True)]
+            finite = all(map(math.isfinite, errors))
+            exact = tuple(toks) == run.generated_tokens
+            result["parity"] = dict(
+                exact_tokens=exact, max_logit_err=max(errors) if finite else None
+            )
+            if not exact or not finite or max(errors) >= 1e-3:
+                result["error"] = "Qwen2 parity failed"
+        return result
+
+    def _promote(self, rung, source, directory, model, model_path):
+        extra_args = (str(self.rigvk),) if rung.gpu else ()
+        regression_prompt = (11, 42, 17)
+        tokens, logits = qwen2_rwtm_generate_ref(
+            model, regression_prompt, max_new_tokens=2
+        )
+
+        def regression_check(binary):
+            run = run_riginfer_engine(
+                binary,
+                model_path,
+                regression_prompt,
+                max_new_tokens=2,
+                dump_logits=True,
+                extra_args=extra_args,
+            )
+            passed = run.generated_tokens == tuple(tokens) and all(
+                abs(x - y) < 1e-3 for x, y in zip(run.final_logits, logits, strict=True)
+            )
+            return int(passed), 1
+
+        if self.require_quiet or rung.gpu:
+            _check_quiet()
+        promoter = RuntimePromoter(
+            RuntimeRegistry(directory / "registry"),
+            rigc_bin=self.rigc,
+            gate_config=PromotionGateConfig(
+                min_speedup_x=rung.min_speedup_x,
+                require_pulse_quiet_for_perf_gate=self.require_quiet,
+                require_human_approval=False,
+            ),
+        )
+        promoter.bootstrap_baseline(rung.baseline_source)
+        return promoter.evaluate_and_stage(
+            source,
+            label=rung.rung_id,
+            parity_model=model,
+            parity_prompt=PROMPT,
+            parity_max_new=4,
+            regression_check_fn=regression_check,
+            bench_model_path=self.gpu_bench_model if rung.gpu else None,
+            persistent_bench=rung.gpu,
+            bench_prompt=PROMPT * 4,
+            bench_max_new=16,
+            extra_args=extra_args,
+        )
+
+    def _run_rung(self, rung, directory, worker, controls, correctness_only):
+        order = rung.work_order(directory, get_rigc_git_revision(self.rigc))
+        model = build_synthetic_qwen2_rwtm(hidden_size=128, inter_size=256, n_layers=1)
+        mp = directory / "model.rwtm"
+        write_rwtm_model(mp, model)
+        execute = not rung.gpu or not controls
+        if rung.gpu and execute and self.rigvk is None:
+            raise ValueError("Live GPU promotion requires an explicit rigvk_bin")
+        expected = (
+            qwen2_rwtm_generate_ref(model, PROMPT, max_new_tokens=4)
+            if execute
+            else None
+        )
+
+        def validate(source):
+            return self._validate(
+                rung, source, directory, mp, expected, execute=execute
+            )
+
+        baseline = validate(rung.baseline_source)
+        row = dict(
+            rung_id=rung.rung_id,
+            source_sha256=sha256_text(rung.baseline_source),
+            min_speedup_x=rung.min_speedup_x,
+            baseline=baseline,
+            attempts=[],
+            promotion=None,
+            speedup_x=None,
+            status="failed",
+        )
+        if baseline["error"]:
+            return row
+        if controls and rung.reference_optimized_body is None:
+            row["status"] = (
+                "cpu_dispatch_control_passed" if rung.gpu else "control_passed"
+            )
+            return row
+        deadline = time.monotonic() + order.budget.wall_clock_s
+
+        fn = parse_functions(rung.baseline_source)[rung.function]
+        feedback = None
+        for attempt in range(1, (1 if controls else order.budget.max_attempts) + 1):
+            if time.monotonic() >= deadline:
+                row["error"] = "Work order time budget exhausted"
+                break
+            ctx = WorkerContext(
+                order, fn.header, fn.full_text, (), (), attempt, feedback
+            )
+            if controls:
+                candidates = [WorkerCandidate("patch", rung.reference_optimized_body)]
+            else:
+                if self.require_quiet or rung.gpu:
+                    _check_quiet()
+                batch = getattr(worker, "propose_batch", None)
+                candidates = (
+                    batch(
+                        ctx,
+                        self.samples,
+                        temperature=self.temperature,
+                        base_seed=100 + (attempt - 1) * self.samples,
+                        include_greedy_first=self.samples > 1,
+                        constrained_mode=self.constrained_mode,
+                    )
+                    if batch
+                    else [worker.propose(ctx)]
+                )
+            for candidate in candidates:
+                if candidate.kind == "clarify":
+                    question = (
+                        candidate.question
+                        or candidate.reason
+                        or "Worker requested clarification"
+                    )
+                    row["attempts"].append({"clarification": question})
+                    if len(candidates) == 1:
+                        return row
+                    feedback = RepairFeedback("scope_error", question)
+                    continue
+                body = candidate.body
+                record = dict(validation=None, feedback=None)
+                row["attempts"].append(record)
+                if not controls:
+                    single = replace(
+                        order, budget=replace(order.budget, max_attempts=1)
+                    )
+                    checked = run_work_order(
+                        single,
+                        _SuppliedCandidate(candidate),
+                        config=HarnessConfig(
+                            self.rigc, rig_solver=self.solver, enable_rig_trace=True
+                        ),
+                    )
+                    if checked.status != Status.PASSED:
+                        feedback = (
+                            checked.attempts[-1].feedback if checked.attempts else None
+                        ) or RepairFeedback(
+                            "scope_error", checked.error_detail or checked.status.value
+                        )
+                        record["feedback"] = asdict(feedback)
+                        continue
+                    body = checked.patched_body
+                try:
+                    source, _ = replace_function_body(
+                        rung.baseline_source, rung.function, body or ""
+                    )
+                except ValueError as exc:
+                    feedback = RepairFeedback("scope_error", str(exc), failed_body=body)
+                    record["feedback"] = asdict(feedback)
+                    continue
+                record["source_sha256"] = sha256_text(source)
+                record["body"] = body
+                validation = validate(source)
+                record["validation"] = validation
+                if validation["error"]:
+                    feedback = RepairFeedback(
+                        "runtime_error", validation["error"], failed_body=body
+                    )
+                elif body.strip() == fn.body.strip():
+                    feedback = RepairFeedback(
+                        "oracle_mismatch",
+                        "Candidate reproduces baseline",
+                        failed_body=body,
+                    )
+                elif correctness_only or (controls and rung.number != 1):
+                    row["status"] = "control_passed"
+                    return row
+                else:
+                    promotion = self._promote(rung, source, directory, model, mp)
+                    row.update(
+                        promotion=promotion.to_dict(),
+                        speedup_x=promotion.independent_perf_delta_x,
+                    )
+                    record["promotion"] = promotion.to_dict()
+                    if promotion.status == "promoted":
+                        row["status"] = "promoted"
+                        return row
+                    feedback = RepairFeedback(
+                        "oracle_mismatch", promotion.rejection_reason, failed_body=body
+                    )
+                record["feedback"] = asdict(feedback)
+        return row
+
+    def run(
+        self,
+        rungs=(1, 2, 3, 4, 5),
+        *,
+        worker: WorkerBackend | None = None,
+        verify_controls=False,
+        correctness_only=False,
+        out: Path | None = None,
+    ):
+        if correctness_only and not verify_controls:
+            raise ValueError("correctness_only requires verify_controls")
+        if worker is None and not verify_controls:
+            raise ValueError("Live evaluation requires a worker")
+        selected = tuple(rungs)
+        by_number = {r.number: r for r in build_rsi_ladder_rungs()}
+        if (
+            not selected
+            or len(set(selected)) != len(selected)
+            or set(selected) - by_number.keys()
+        ):
+            raise ValueError("Select distinct rungs from 1 to 5")
+        rows = []
+        for number in selected:
+            rung = by_number[number]
+            with tempfile.TemporaryDirectory(prefix=rung.rung_id) as tmp:
+                start = time.monotonic()
+                rows.append(
+                    self._run_rung(
+                        rung, Path(tmp), worker, verify_controls, correctness_only
+                    )
+                )
+                rows[-1]["elapsed_ms"] = (time.monotonic() - start) * 1000
+        report = dict(
+            schema_version=1,
+            verify_controls=verify_controls,
+            correctness_only=correctness_only,
+            require_pulse_quiet_for_perf_gate=self.require_quiet,
+            compiler_revision=get_rigc_git_revision(self.rigc),
+            rungs=rows,
+        )
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+        return report
