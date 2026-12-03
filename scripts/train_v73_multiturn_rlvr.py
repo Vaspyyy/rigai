@@ -1,0 +1,686 @@
+#!/usr/bin/env python3
+"""v7.3 Multi-Turn Trajectory-Level Credit Constrained Dr. GRPO RLVR Trainer.
+
+Advances RigAI from single-shot RLVR to trajectory-level iterative engineering:
+1. Multi-Turn On-Policy Rollouts (`G` trajectories x up to `max_turns` turns):
+   - Turn 1: Generate candidate `y_1` under `opcode_type_ssa` constrained decoding.
+     Verify via Wave-2 `rigc` + per-case oracle + interleaved noise-aware perf +
+     deterministic Rig IR profiler (`ir_profiler.py`).
+   - Turn 2+ (whenever Turn 1 compiles with numerical error, fails compilation with
+     an actionable diagnostic, or passes parity below speedup target):
+     Construct progressive verifier feedback (`L1_concise` -> `L2_slice_trace` ->
+     `L3_diff_profile`), preserve working parent `c_t`, and sample a targeted repair
+     or profile-guided optimization (`y_2`) via localized `rigpatch` or full body.
+2. Trajectory-Level Credit Assignment (`compute_trajectory_credit`, `gamma=0.85`):
+   - Assigns discounted terminal credit `delta_Phi_t + gamma^(T-t) * R_terminal_gain`
+     to every productive intermediate turn, strictly blocking credit on case regressions
+     or cosmetic alpha-renames.
+   - Applies Dr. GRPO per-turn group-centered advantages with exact constrained-policy
+     masked PG (zero illegal-token leakage) + unmasked frozen `sft_ref` KL anchor.
+3. Evaluates true multi-turn unseen-family generalization (`turn1_pass`, `final_pass`,
+   `repair_success_rate`, `correctness_retention_rate`, `verified_imp_per_10k_tok`)
+   across strictly isolated holdout families.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import random
+import shutil
+import sys
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import torch
+from peft import PeftModel
+from transformers import AutoModelForCausalLM, AutoTokenizer, LogitsProcessorList, StoppingCriteriaList
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (str(ROOT / "src"), str(ROOT / "scripts")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from ablate_v73_iterative import (  # noqa: E402
+    build_base_user_prompt,
+    evaluate_task_candidate,
+    render_header,
+)
+from colab_rlvr_v71_kernel import (  # noqa: E402
+    _set_use_cache,
+    extract_rig_body,
+    kl_schulman_k3,
+    save_adapter_with_fp,
+    sequence_token_logprobs,
+)
+from rigai.hf_constrained import (  # noqa: E402
+    FenceCloseStoppingCriteria,
+    RigConstrainedLogitsProcessor,
+    build_vocab_index_from_hf_tokenizer,
+)
+from rigai.iterative_engineer import (  # noqa: E402
+    BudgetCap,
+    CandidateLineage,
+    OracleSummary,
+    PerfSummary,
+    build_progressive_feedback,
+    compute_engineering_metrics,
+    compute_trajectory_credit,
+)
+from rigai.ssa_patch import apply_localized_patch  # noqa: E402
+from rigai.weight_fingerprint import (  # noqa: E402
+    compute_dir_backbone_fingerprint,
+    compute_torch_backbone_fingerprint,
+)
+from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT  # noqa: E402
+
+
+@dataclass
+class TurnRollout:
+    turn_idx: int
+    prompt_ids: torch.Tensor  # [1, P]
+    comp_ids: list[int]
+    step_masks: list[frozenset[int] | None] | None
+    node_id: str
+    credit: float = 0.0
+
+
+def _generate_batch_with_masks(
+    model: Any,
+    tok: Any,
+    prompts: list[str],
+    *,
+    headers: list[str],
+    vocab_idx: Any,
+    constrained_mode: str,
+    use_constrained: bool,
+    max_new_tokens: int,
+    do_sample: bool,
+    temperature: float,
+    top_p: float,
+    record_masks: bool,
+) -> tuple[list[torch.Tensor], list[list[int]], list[list[frozenset[int] | None] | None], list[str]]:
+    model.eval()
+    model.gradient_checkpointing_disable()
+    _set_use_cache(model, True)
+    model.set_adapter("default")
+
+    enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
+    p_len = int(enc["input_ids"].shape[1])
+    gen_kwargs: dict[str, Any] = dict(
+        max_new_tokens=max_new_tokens,
+        do_sample=do_sample,
+        eos_token_id=tok.eos_token_id,
+        pad_token_id=tok.pad_token_id,
+        use_cache=True,
+    )
+    if do_sample:
+        gen_kwargs["temperature"] = temperature
+        gen_kwargs["top_p"] = top_p
+
+    proc = None
+    if vocab_idx is not None and use_constrained and constrained_mode != "none":
+        proc = RigConstrainedLogitsProcessor(
+            vocab_idx,
+            headers,
+            prompt_len=p_len,
+            mode=constrained_mode,
+            record_masks=record_masks,
+            stop_on_fence_close=True,
+        )
+        gen_kwargs["logits_processor"] = LogitsProcessorList([proc])
+        gen_kwargs["stopping_criteria"] = StoppingCriteriaList([FenceCloseStoppingCriteria(proc)])
+
+    with torch.no_grad():
+        gens = model.generate(**enc, **gen_kwargs)
+
+    eos_id = int(tok.eos_token_id)
+    pad_id = int(tok.pad_token_id)
+    p_list: list[torch.Tensor] = []
+    c_list: list[list[int]] = []
+    m_list: list[list[frozenset[int] | None] | None] = []
+    raw_texts: list[str] = []
+
+    for i in range(len(prompts)):
+        # Re-encode individual unpadded prompt so backward has zero left-pad waste
+        p_single = tok(prompts[i], return_tensors="pt")["input_ids"].to(model.device)
+        p_list.append(p_single)
+        row = gens[i, p_len:].tolist()
+        trimmed: list[int] = []
+        for tid in row:
+            if tid == pad_id and tid != eos_id:
+                break
+            trimmed.append(int(tid))
+            if tid == eos_id:
+                break
+        if not trimmed:
+            trimmed = [eos_id]
+        c_list.append(trimmed)
+        raw_texts.append(tok.decode(trimmed, skip_special_tokens=True))
+        if proc is not None and record_masks:
+            m_list.append(proc.step_masks[i][: len(trimmed)])
+        else:
+            m_list.append(None)
+
+    return p_list, c_list, m_list, raw_texts
+
+
+def _rollout_multiturn_group(
+    model: Any,
+    tok: Any,
+    rec: dict[str, Any],
+    *,
+    group_size: int,
+    max_turns: int,
+    allow_localized_patch: bool,
+    vocab_idx: Any,
+    constrained_mode: str,
+    max_new_tokens: int,
+    do_sample: bool,
+    temperature: float,
+    top_p: float,
+    gamma: float,
+    rigc_bin: Path,
+    spirv_val_bin: str | None,
+    budget: BudgetCap,
+    pool: concurrent.futures.ThreadPoolExecutor,
+    record_masks: bool,
+) -> tuple[list[CandidateLineage], list[list[TurnRollout]]]:
+    """Run `group_size` parallel multi-turn trajectories on `rec` and assign trajectory credits."""
+    fn_params = tuple((p[0], p[1]) for p in rec["params"])
+    base_body = (rec.get("baseline_body") or rec.get("stub_body") or "entry:\n  ret").strip("\n")
+    hdr = render_header(rec)
+    is_opt = bool(rec.get("is_optimization_pair"))
+    is_kernel = bool(rec.get("is_kernel"))
+
+    base_o, base_p = evaluate_task_candidate(
+        rec,
+        base_body,
+        rigc_bin=rigc_bin,
+        spirv_val_bin=spirv_val_bin,
+        budget=budget,
+        bench_repeats=3,
+    )
+    lineages = [
+        CandidateLineage(
+            task_id=rec["prob_id"],
+            fn_name=rec["fn_name"],
+            fn_params=fn_params,
+            baseline_body=base_body,
+            baseline_oracle=base_o,
+            baseline_perf=base_p,
+            split=str(rec.get("split", "train")),
+            family=str(rec.get("family", "unknown")),
+            budget=budget,
+        )
+        for _ in range(group_size)
+    ]
+    trajs: list[list[TurnRollout]] = [[] for _ in range(group_size)]
+    active_ids: list[int] = list(range(group_size))
+    cur_node_ids: list[str] = ["c0"] * group_size
+
+    for turn in range(1, max_turns + 1):
+        if not active_ids:
+            break
+        prompts: list[str] = []
+        hdrs: list[str] = []
+        turn_uses_patch: list[bool] = []
+        turn_diags: list[tuple[str, str]] = []
+
+        for gi in active_ids:
+            lin = lineages[gi]
+            parent = lin.nodes[cur_node_ids[gi]]
+            if turn == 1 and not is_opt:
+                user_txt = build_base_user_prompt(rec, parent.body)
+                fb_lvl, diag = "L1_concise", ""
+                use_patch = False
+            else:
+                gp = lin.nodes[parent.parent_id] if parent.parent_id else None
+                use_patch = bool(allow_localized_patch and turn > 1 and parent.oracle.compile_ok)
+                fb_lvl, diag = build_progressive_feedback(
+                    parent,
+                    parent=gp,
+                    min_speedup_x=budget.min_speedup_x,
+                    is_gpu=is_kernel,
+                    localized_patch=use_patch,
+                    profile_guided=True,
+                )
+                user_txt = build_base_user_prompt(rec, parent.body) + "\n\n" + diag
+            msgs = [
+                {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
+                {"role": "user", "content": user_txt},
+            ]
+            prompts.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
+            hdrs.append(hdr)
+            turn_uses_patch.append(use_patch)
+            turn_diags.append((fb_lvl, diag))
+
+        # Split batch by constrained vs localized-patch (usually all same within a turn)
+        any_patch = any(turn_uses_patch)
+        p_list, c_list, m_list, raw_texts = _generate_batch_with_masks(
+            model,
+            tok,
+            prompts,
+            headers=hdrs,
+            vocab_idx=vocab_idx,
+            constrained_mode=constrained_mode,
+            use_constrained=(not any_patch),
+            max_new_tokens=512 if any_patch else max_new_tokens,
+            do_sample=do_sample,
+            temperature=temperature,
+            top_p=top_p,
+            record_masks=record_masks,
+        )
+
+        # Apply patches/extract bodies and verify in parallel CPU pool
+        eval_items: list[tuple[int, str, str, str, str, int, int, str | None]] = []
+        for slot, gi in enumerate(active_ids):
+            parent = lineages[gi].nodes[cur_node_ids[gi]]
+            raw = raw_texts[slot]
+            if turn_uses_patch[slot]:
+                pa = apply_localized_patch(parent.body, raw, fn_params=fn_params)
+                if not pa.ok or pa.patched_body is None:
+                    eval_items.append((gi, parent.body, "invalid", pa.raw_patch, "", 0, 0, pa.error))
+                else:
+                    eval_items.append(
+                        (gi, pa.patched_body, pa.edit_mode, pa.raw_patch, pa.unified_diff, pa.lines_changed, pa.lines_preserved, None)
+                    )
+            else:
+                body, _closed = extract_rig_body(raw)
+                cand = body or raw.strip()
+                pa_d = apply_localized_patch(parent.body, f"```rig\n{cand}\n```", fn_params=fn_params)
+                eval_items.append(
+                    (gi, cand, "full_rewrite", "", pa_d.unified_diff, pa_d.lines_changed, pa_d.lines_preserved, None)
+                )
+
+        futs = {}
+        for slot, item in enumerate(eval_items):
+            gi, cand_body, _emode, _ptxt, _ud, _lc, _lp, perr = item
+            if perr is None:
+                futs[slot] = pool.submit(
+                    evaluate_task_candidate,
+                    rec,
+                    cand_body,
+                    rigc_bin=rigc_bin,
+                    spirv_val_bin=spirv_val_bin,
+                    budget=budget,
+                    bench_repeats=3,
+                )
+
+        next_active: list[int] = []
+        for slot, item in enumerate(eval_items):
+            gi, cand_body, emode, ptxt, ud, lc, lp, perr = item
+            fb_lvl, diag = turn_diags[slot]
+            if perr is not None:
+                o_sum = OracleSummary(
+                    compile_ok=False,
+                    cases_total=base_o.cases_total,
+                    compile_error=f"Patch apply error: {perr}",
+                    compile_error_code="patch_apply_error",
+                    reason="patch_apply_error",
+                )
+                p_sum = PerfSummary(measured=False, reason="patch_apply_error")
+            else:
+                o_sum, p_sum = futs[slot].result()
+
+            node = lineages[gi].add_candidate(
+                cur_node_ids[gi],
+                cand_body,
+                o_sum,
+                perf=p_sum,
+                edit_mode=emode,
+                patch_text=ptxt,
+                unified_diff=ud,
+                lines_changed=lc,
+                lines_preserved=lp,
+                prompt_tokens=int(p_list[slot].shape[1]),
+                completion_tokens=len(c_list[slot]),
+                feedback_level=fb_lvl,
+                diagnostics_text=diag,
+            )
+            trajs[gi].append(
+                TurnRollout(
+                    turn_idx=turn,
+                    prompt_ids=p_list[slot],
+                    comp_ids=c_list[slot],
+                    step_masks=m_list[slot],
+                    node_id=node.node_id,
+                )
+            )
+            cur_node_ids[gi] = node.node_id
+            # Continue to Turn t+1 if terminal success not yet reached
+            done = node.promoted if is_opt else (node.oracle.oracle_ok and not node.alpha_equivalent_to_root)
+            if not done:
+                next_active.append(gi)
+        active_ids = next_active
+
+    # Assign trajectory-level discounted credit to every step in every trajectory!
+    for gi in range(group_size):
+        if not trajs[gi]:
+            continue
+        leaf_id = trajs[gi][-1].node_id
+        credits = compute_trajectory_credit(lineages[gi], leaf_id, gamma=gamma)
+        for tr_step, sc in zip(trajs[gi], credits):
+            tr_step.credit = sc.total_credit
+
+    return lineages, trajs
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="v7.3 Trajectory-Level Credit Multi-Turn Constrained Dr. GRPO RLVR")
+    ap.add_argument("--base-model", required=True)
+    ap.add_argument("--init-adapter", required=True)
+    ap.add_argument("--expected-base-fingerprint", required=True)
+    ap.add_argument("--rlvr-bank", type=Path, required=True)
+    ap.add_argument("--rigc-bin", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--group-size", type=int, default=4)
+    ap.add_argument("--max-turns", type=int, default=2)
+    ap.add_argument("--gamma", type=float, default=0.85, help="Trajectory-level credit discount factor")
+    ap.add_argument("--allow-localized-patch", action="store_true", help="Use localized rigpatch edits on compiling Turn 2+ states")
+    ap.add_argument("--max-new-tokens", type=int, default=1280)
+    ap.add_argument("--temperature", type=float, default=0.80)
+    ap.add_argument("--top-p", type=float, default=0.95)
+    ap.add_argument("--lr", type=float, default=1.5e-5)
+    ap.add_argument("--beta-kl", type=float, default=0.03)
+    ap.add_argument("--clip-eps", type=float, default=0.20)
+    ap.add_argument("--grad-accum", type=int, default=2)
+    ap.add_argument("--eval-every", type=int, default=10)
+    ap.add_argument("--eval-n", type=int, default=14)
+    ap.add_argument("--save-every", type=int, default=10)
+    ap.add_argument("--constrained-mode", choices=["none", "opcode_only", "opcode_type_ssa"], default="opcode_type_ssa")
+    ap.add_argument("--opt-pair-ratio", type=float, default=0.5)
+    ap.add_argument("--quant-4bit", action="store_true")
+    ap.add_argument("--seed", type=int, default=20261204)
+    args = ap.parse_args()
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    spirv_val_bin = shutil.which("spirv-val")
+
+    train_tasks: list[dict[str, Any]] = []
+    val_by_fam: dict[str, list[dict[str, Any]]] = {}
+    for ln in args.rlvr_bank.read_text(encoding="utf-8").splitlines():
+        if not ln.strip():
+            continue
+        rec = json.loads(ln)
+        if rec["fn_name"].startswith("riginfer_"):
+            raise RuntimeError(f"Eval leakage blocked: {rec['fn_name']}")
+        if rec.get("split") == "val":
+            val_by_fam.setdefault(rec["family"], []).append(rec)
+        else:
+            train_tasks.append(rec)
+
+    train_fams = {r["family"] for r in train_tasks}
+    val_fams = set(val_by_fam.keys())
+    assert train_fams.isdisjoint(val_fams), f"Train/Val overlap: {train_fams & val_fams}"
+
+    val_tasks: list[dict[str, Any]] = []
+    per_vf = max(1, args.eval_n // max(1, len(val_fams)))
+    for fam in sorted(val_fams):
+        val_tasks.extend(val_by_fam[fam][:per_vf])
+
+    tok = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=True)
+    if tok.pad_token_id is None:
+        tok.pad_token_id = tok.eos_token_id
+    tok.padding_side = "left"
+
+    if args.quant_4bit:
+        from transformers import BitsAndBytesConfig
+        import bitsandbytes as bnb
+
+        fp = compute_dir_backbone_fingerprint(args.base_model)
+        got_sha = fp["backbone_sha256"]
+        if got_sha != args.expected_base_fingerprint:
+            raise RuntimeError(f"FINGERPRINT MISMATCH: got={got_sha} expected={args.expected_base_fingerprint}")
+        compute_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=compute_dtype,
+        )
+        base_model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            quantization_config=bnb_cfg,
+            dtype=compute_dtype,
+            device_map={"": 0},
+            attn_implementation="sdpa",
+            trust_remote_code=True,
+        )
+        for p in base_model.parameters():
+            p.requires_grad = False
+    else:
+        base_model = AutoModelForCausalLM.from_pretrained(
+            args.base_model,
+            torch_dtype=torch.bfloat16,
+            device_map="auto",
+            attn_implementation="sdpa",
+            trust_remote_code=True,
+        )
+        fp = compute_torch_backbone_fingerprint(base_model)
+        got_sha = fp["backbone_sha256"]
+        if got_sha != args.expected_base_fingerprint:
+            raise RuntimeError(f"FINGERPRINT MISMATCH: got={got_sha} expected={args.expected_base_fingerprint}")
+
+    model = PeftModel.from_pretrained(base_model, args.init_adapter, adapter_name="default", is_trainable=True)
+    model.load_adapter(args.init_adapter, adapter_name="sft_ref", is_trainable=False)
+    model.set_adapter("default")
+    model.enable_input_require_grads()
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+
+    trainable_params = [p for n, p in model.named_parameters() if p.requires_grad and "sft_ref" not in n]
+    if args.quant_4bit:
+        import bitsandbytes as bnb
+        optim = bnb.optim.PagedAdamW8bit(trainable_params, lr=args.lr, weight_decay=0.01)
+    else:
+        optim = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=0.01)
+
+    vocab_idx = build_vocab_index_from_hf_tokenizer(tok) if args.constrained_mode != "none" else None
+    mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] = OrderedDict()
+    budget = BudgetCap(max_iterations=args.max_turns)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(4, args.group_size))
+
+    rng = random.Random(args.seed + 11)
+    train_opt = [t for t in train_tasks if t.get("is_optimization_pair")]
+    train_fresh = [t for t in train_tasks if not t.get("is_optimization_pair")]
+    rng.shuffle(train_opt)
+    rng.shuffle(train_fresh)
+    cur_opt = 0
+    cur_fresh = 0
+
+    metrics_log: list[dict[str, Any]] = []
+    eval_log: list[dict[str, Any]] = []
+    best_eval_key = (-1, -1.0, -1.0)
+
+    def run_eval(step_n: int) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        eval_lins: list[CandidateLineage] = []
+        for rec in val_tasks:
+            lins, _ = _rollout_multiturn_group(
+                model,
+                tok,
+                rec,
+                group_size=1,
+                max_turns=args.max_turns,
+                allow_localized_patch=args.allow_localized_patch,
+                vocab_idx=vocab_idx,
+                constrained_mode=args.constrained_mode,
+                max_new_tokens=args.max_new_tokens,
+                do_sample=False,
+                temperature=0.0,
+                top_p=1.0,
+                gamma=args.gamma,
+                rigc_bin=args.rigc_bin,
+                spirv_val_bin=spirv_val_bin,
+                budget=budget,
+                pool=pool,
+                record_masks=False,
+            )
+            eval_lins.extend(lins)
+        m = compute_engineering_metrics(eval_lins)
+        out = {"step": step_n, "elapsed_s": round(time.perf_counter() - t0, 1), **m.to_dict()}
+        return out
+
+    try:
+        ev0 = run_eval(0)
+        eval_log.append(ev0)
+        best_eval_key = (ev0["verified_improvements_total"], ev0["repair_success_rate"], ev0["correctness_retention_rate"])
+        save_adapter_with_fp(model, tok, args.out_dir / "adapter_best", fp)
+        print(f"[v7.3 EVAL step 0/{args.steps}] {json.dumps(ev0)}", flush=True)
+
+        optim.zero_grad(set_to_none=True)
+        for step in range(1, args.steps + 1):
+            t_s = time.perf_counter()
+            step_lins: list[CandidateLineage] = []
+            step_kls: list[float] = []
+            active_groups = 0
+
+            for ga in range(args.grad_accum):
+                pick_opt = bool(train_opt) and (not train_fresh or (ga % 2 == 0 and rng.random() < args.opt_pair_ratio * 2.0))
+                if pick_opt:
+                    if cur_opt >= len(train_opt):
+                        rng.shuffle(train_opt)
+                        cur_opt = 0
+                    rec = train_opt[cur_opt]
+                    cur_opt += 1
+                else:
+                    if cur_fresh >= len(train_fresh):
+                        rng.shuffle(train_fresh)
+                        cur_fresh = 0
+                    rec = train_fresh[cur_fresh]
+                    cur_fresh += 1
+
+                lins, trajs = _rollout_multiturn_group(
+                    model,
+                    tok,
+                    rec,
+                    group_size=args.group_size,
+                    max_turns=args.max_turns,
+                    allow_localized_patch=args.allow_localized_patch,
+                    vocab_idx=vocab_idx,
+                    constrained_mode=args.constrained_mode,
+                    max_new_tokens=args.max_new_tokens,
+                    do_sample=True,
+                    temperature=args.temperature,
+                    top_p=args.top_p,
+                    gamma=args.gamma,
+                    rigc_bin=args.rigc_bin,
+                    spirv_val_bin=spirv_val_bin,
+                    budget=budget,
+                    pool=pool,
+                    record_masks=(args.constrained_mode != "none"),
+                )
+                step_lins.extend(lins)
+
+                # Group-center trajectory credits per turn index (Dr. GRPO multi-turn credit assignment)
+                by_turn: dict[int, list[TurnRollout]] = {}
+                for tr in trajs:
+                    for ts in tr:
+                        by_turn.setdefault(ts.turn_idx, []).append(ts)
+
+                has_var = any(
+                    (max(x.credit for x in items) - min(x.credit for x in items) >= 1e-4)
+                    for items in by_turn.values()
+                    if len(items) >= 2
+                )
+                if not has_var:
+                    continue
+                active_groups += 1
+
+                _set_use_cache(model, False)
+                model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                norm_denom = float(args.max_new_tokens * args.group_size * args.grad_accum * args.max_turns)
+
+                for _t_idx, items in sorted(by_turn.items()):
+                    if len(items) < 2:
+                        continue
+                    c_vals = [x.credit for x in items]
+                    if max(c_vals) - min(c_vals) < 1e-4:
+                        continue
+                    c_mean = sum(c_vals) / len(c_vals)
+                    for ts in items:
+                        adv = ts.credit - c_mean
+                        p_len = int(ts.prompt_ids.shape[1])
+                        c_len = len(ts.comp_ids)
+                        full_ids = torch.cat(
+                            [ts.prompt_ids, torch.tensor([ts.comp_ids], device=model.device, dtype=ts.prompt_ids.dtype)],
+                            dim=1,
+                        )
+                        with torch.no_grad():
+                            model.eval()
+                            model.set_adapter("sft_ref")
+                            lp_ref_raw, _ = sequence_token_logprobs(model, full_ids, p_len, c_len)
+
+                        model.train()
+                        model.set_adapter("default")
+                        lp_cur_raw, lp_cur_masked = sequence_token_logprobs(
+                            model, full_ids, p_len, c_len, step_masks=ts.step_masks, mask_cache=mask_cache
+                        )
+                        lp_old = lp_cur_masked.detach()
+                        ratio = torch.exp((lp_cur_masked - lp_old).clamp(-10.0, 10.0))
+                        ratio_clip = ratio.clamp(1.0 - args.clip_eps, 1.0 + args.clip_eps)
+                        pg = torch.minimum(ratio * adv, ratio_clip * adv)
+                        kl = kl_schulman_k3(lp_cur_raw, lp_ref_raw)
+                        loss_i = -(pg - args.beta_kl * kl).sum() / norm_denom
+                        loss_i.backward()
+                        step_kls.append(float(kl.mean().item()))
+
+            if active_groups > 0:
+                torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+                optim.step()
+            optim.zero_grad(set_to_none=True)
+
+            sm = compute_engineering_metrics(step_lins)
+            row = {
+                "step": step,
+                "active_groups": active_groups,
+                "mean_kl": round(sum(step_kls) / max(1, len(step_kls)), 5) if step_kls else 0.0,
+                "elapsed_s": round(time.perf_counter() - t_s, 1),
+                **sm.to_dict(),
+            }
+            metrics_log.append(row)
+            print(
+                f"step {step}/{args.steps} | ver_imp={sm.verified_improvements_total} "
+                f"repair_sr={sm.repair_success_rate:.2f} ret={sm.correctness_retention_rate:.2f} "
+                f"active={active_groups}/{args.grad_accum} kl={row['mean_kl']:.4f} ({row['elapsed_s']}s)",
+                flush=True,
+            )
+
+            if args.save_every > 0 and step % args.save_every == 0:
+                save_adapter_with_fp(model, tok, args.out_dir / f"adapter_step{step}", fp)
+
+            if args.eval_every > 0 and (step % args.eval_every == 0 or step == args.steps):
+                ev = run_eval(step)
+                eval_log.append(ev)
+                cur_key = (ev["verified_improvements_total"], ev["repair_success_rate"], ev["correctness_retention_rate"])
+                tag = ""
+                if cur_key > best_eval_key:
+                    best_eval_key = cur_key
+                    save_adapter_with_fp(model, tok, args.out_dir / "adapter_best", fp)
+                    tag = " *NEW BEST*"
+                print(f"[v7.3 EVAL step {step}/{args.steps}] {json.dumps(ev)}{tag}", flush=True)
+                (args.out_dir / "v73_rlvr_metrics.json").write_text(
+                    json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+
+        save_adapter_with_fp(model, tok, args.out_dir / "adapter_final", fp)
+        (args.out_dir / "v73_rlvr_metrics.json").write_text(
+            json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"[v7.3 MULTI-TURN RLVR DONE] Saved to {args.out_dir}", flush=True)
+    finally:
+        pool.shutdown(wait=False)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

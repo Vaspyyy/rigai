@@ -387,3 +387,75 @@ def test_ablation_runner_enforces_matched_budget_across_all_4_arms() -> None:
     assert results["single_turn"].tasks_promoted == 0
     assert results["profile_guided_opt"].tasks_promoted == 1
     assert results["profile_guided_opt"].verified_improvements_per_10k_tokens > 0
+
+
+def test_v73_trajectory_dataset_builder_and_eval_isolation(tmp_path: Path) -> None:
+    import py_compile
+    from rigai.v73_trajectory_dataset import build_v73_sft_from_authentic_trajectories
+
+    # Verify multi-turn RLVR trainer compiles cleanly
+    py_compile.compile(str(ROOT / "scripts" / "train_v73_multiturn_rlvr.py"), doraise=True)
+
+    params = (("%a", "i64"), ("%n", "i64"), ("%scale", "f32"))
+    buggy = _SCALAR_LOOP_BODY.replace("4:i64", "8:i64")
+    base_o = OracleSummary(
+        compile_ok=True, oracle_ok=False, cases_passed=1, cases_total=2, passing_case_ids=("c0",)
+    )
+    lin = CandidateLineage(
+        task_id="train_opt_0",
+        fn_name="train_scale_sum",
+        fn_params=params,
+        baseline_body=buggy,
+        baseline_oracle=base_o,
+        split="train",
+        family="opt_hoist_nib_dot",
+    )
+    ok_o = OracleSummary(
+        compile_ok=True, oracle_ok=True, cases_passed=2, cases_total=2, passing_case_ids=("c0", "c1")
+    )
+    lin.add_candidate(
+        "c0",
+        _SCALAR_LOOP_BODY,
+        ok_o,
+        perf=PerfSummary(measured=True, speedup_x=1.40, speedup_ci_low=1.32, noise_verified=True),
+        edit_mode="localized_patch",
+        diagnostics_text="First failure [c1]: expected=2.0 got=1.0 ratio=0.5x",
+    )
+    traj_p = tmp_path / "traj.jsonl"
+    export_authentic_trajectories([lin], traj_p)
+
+    bank_p = tmp_path / "bank.jsonl"
+    bank_p.write_text(
+        json.dumps(
+            {
+                "prob_id": "train_opt_0",
+                "fn_name": "train_scale_sum",
+                "params": [["%a", "i64"], ["%n", "i64"], ["%scale", "f32"]],
+                "ret": "f32",
+                "effects": [],
+                "contract": "Compute scaled sum.",
+                "baseline_body": buggy,
+                "split": "train",
+                "family": "opt_hoist_nib_dot",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    out_sft = tmp_path / "v73_sft.jsonl"
+    st = build_v73_sft_from_authentic_trajectories(traj_p, bank_p, out_sft)
+    assert st.sft_records_written == 1
+    assert st.localized_patch_records == 1
+    assert st.profile_guided_records == 1
+    row = json.loads(out_sft.read_text().splitlines()[0])
+    assert "```rigpatch" in row["messages"][-1]["content"]
+    assert row["trajectory_credit"] > 0.5
+
+    # Hard block any contaminated trajectory
+    bad_traj = tmp_path / "bad_traj.jsonl"
+    bad_traj.write_text(
+        json.dumps({"task_id": "v1", "fn_name": "riginfer_q4_gemv", "split": "val", "eval_contaminated_do_not_train": True}) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+        build_v73_sft_from_authentic_trajectories(bad_traj, bank_p, out_sft)
