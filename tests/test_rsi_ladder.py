@@ -150,3 +150,33 @@ def test_busy_host_blocks_generation(monkeypatch):
     monkeypatch.setattr(rsi_ladder, "check_pulse_quiet", lambda: (False, "busy: test"))
     with pytest.raises(RuntimeError, match="busy: test"):
         RSILadderRunner().run([1], worker=object())
+
+
+def test_unclosed_fence_and_feedback_priority():
+    from rigai.protocol import RepairFeedback
+    from rigai.rsi_ladder import _pick_better_feedback, _strip_unclosed_fence
+
+    clean, unclosed = _strip_unclosed_fence("```rig\nentry:\n  ret 0.0:f32\n```")
+    assert clean == "entry:\n  ret 0.0:f32" and not unclosed
+
+    clean2, unclosed2 = _strip_unclosed_fence("```rig\nentry:\n  %x: f32 = fma.f")
+    assert clean2 == "entry:\n  %x: f32 = fma.f" and unclosed2
+
+    clean3, unclosed3 = _strip_unclosed_fence("entry:\n  ret 0.0:f32")
+    assert clean3 == "entry:\n  ret 0.0:f32" and not unclosed3
+
+    trunc_fb = RepairFeedback(
+        "scope_error",
+        "Candidate output was truncated before closing ``` fence.",
+    )
+    comp_fb = RepairFeedback("compile_error", "unknown type")
+    orac_fb = RepairFeedback("oracle_mismatch", "expected 1, got 0")
+
+    best = _pick_better_feedback(None, trunc_fb, is_truncated=True)
+    best = _pick_better_feedback(best, comp_fb)
+    assert best is comp_fb
+    best = _pick_better_feedback(best, orac_fb)
+    assert best is orac_fb
+    # Truncation must never overwrite an oracle_mismatch from an earlier sample
+    best = _pick_better_feedback(best, trunc_fb, is_truncated=True)
+    assert best is orac_fb

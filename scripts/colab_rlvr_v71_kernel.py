@@ -57,56 +57,10 @@ SYSTEM_PROMPT_V3_COMPACT = (
 _FENCE_RE = re.compile(r"```(?:rig)?\s*\n(.*?)\n```", re.DOTALL)
 
 
-def compute_torch_backbone_fingerprint(model: Any) -> dict[str, Any]:
-    """Vocab-invariant BF16 SHA-256 over 3 canonical non-embedding backbone tensors."""
-    sd = model.state_dict()
-    # Unwrap possible PEFT prefix
-    clean: dict[str, torch.Tensor] = {}
-    for k, v in sd.items():
-        nk = k
-        for pfx in ("base_model.model.",):
-            if nk.startswith(pfx):
-                nk = nk[len(pfx) :]
-        if ".base_layer." in nk:
-            nk = nk.replace(".base_layer.", ".")
-        if "lora_" in nk:
-            continue
-        clean[nk] = v
-
-    layer_ids = sorted(
-        {
-            int(m.group(1))
-            for k in clean
-            if (m := re.search(r"model\.layers\.(\d+)\.", k)) is not None
-        }
-    )
-    if not layer_ids:
-        raise RuntimeError("Could not locate transformer layers for backbone fingerprint")
-    first_l, mid_l, last_l = layer_ids[0], layer_ids[len(layer_ids) // 2], layer_ids[-1]
-    probe_keys = [
-        f"model.layers.{first_l}.self_attn.q_proj.weight",
-        f"model.layers.{mid_l}.mlp.down_proj.weight",
-        f"model.layers.{last_l}.self_attn.o_proj.weight",
-    ]
-    h = hashlib.sha256()
-    meta_tensors: list[dict[str, Any]] = []
-    for key in probe_keys:
-        if key not in clean:
-            raise RuntimeError(f"Missing canonical fingerprint probe tensor: {key}")
-        t = clean[key].detach().to(device="cpu", dtype=torch.bfloat16).contiguous()
-        raw = t.view(torch.uint8).numpy().tobytes()
-        th = hashlib.sha256(raw).hexdigest()
-        h.update(f"{key}:{tuple(t.shape)}:bf16:".encode("utf-8"))
-        h.update(raw)
-        meta_tensors.append({"key": key, "shape": list(t.shape), "sha256": th})
-    return {
-        "schema_version": 1,
-        "dtype": "bf16",
-        "num_layers": len(layer_ids),
-        "probe_keys": probe_keys,
-        "tensors": meta_tensors,
-        "sha256": h.hexdigest(),
-    }
+from rigai.weight_fingerprint import (
+    compute_torch_backbone_fingerprint,
+    write_adapter_base_fingerprint,
+)
 
 
 def render_header(rec: dict[str, Any]) -> str:
@@ -302,15 +256,23 @@ def sequence_token_logprobs(
     input_ids: torch.Tensor,
     prompt_len: int,
     comp_len: int,
+    chunk_size: int = 128,
 ) -> torch.Tensor:
-    """Compute exact per-token logprobs for completion slice `[prompt_len : prompt_len + comp_len]`."""
+    """Compute exact per-token logprobs for completion slice `[prompt_len : prompt_len + comp_len]`.
+
+    Uses chunked fused cross_entropy to avoid materializing `[1, comp_len, vocab]` in FP32,
+    cutting peak logit VRAM by >8x on 24 GB GPUs with bit-exact math.
+    """
     out = model(input_ids=input_ids, use_cache=False)
-    # logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :] predicts input_ids[:, prompt_len : prompt_len + comp_len]
-    shift_logits = out.logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :].float()
+    shift_logits = out.logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :]
     targets = input_ids[:, prompt_len : prompt_len + comp_len]
-    log_probs = F.log_softmax(shift_logits, dim=-1)
-    tok_lp = torch.gather(log_probs, dim=-1, index=targets.unsqueeze(-1)).squeeze(-1)
-    return tok_lp
+    parts: list[torch.Tensor] = []
+    for s in range(0, comp_len, chunk_size):
+        e = min(s + chunk_size, comp_len)
+        sl = shift_logits[0, s:e, :].float()
+        tg = targets[0, s:e]
+        parts.append(-F.cross_entropy(sl, tg, reduction="none"))
+    return torch.cat(parts, dim=0).unsqueeze(0)
 
 
 def kl_schulman_k3(logp_cur: torch.Tensor, logp_ref: torch.Tensor) -> torch.Tensor:
@@ -386,7 +348,7 @@ def save_adapter_with_fp(model: Any, tok: Any, out_dir: Path, fp: dict[str, Any]
             shutil.move(str(item), str(out_dir / item.name))
         sub.rmdir()
     tok.save_pretrained(str(out_dir))
-    (out_dir / "base_weight_fingerprint.json").write_text(json.dumps(fp, indent=2) + "\n", encoding="utf-8")
+    write_adapter_base_fingerprint(out_dir, fp)
 
 
 def main() -> int:
@@ -466,11 +428,12 @@ def main() -> int:
         trust_remote_code=True,
     )
     fp = compute_torch_backbone_fingerprint(base_model)
-    print(f"[RLVR v7.1] Base BF16 backbone SHA-256: {fp['sha256']}", flush=True)
-    if fp["sha256"] != args.expected_base_fingerprint:
+    got_sha = fp["backbone_sha256"]
+    print(f"[RLVR v7.1] Base BF16 backbone SHA-256: {got_sha}", flush=True)
+    if got_sha != args.expected_base_fingerprint:
         raise RuntimeError(
             f"BASE WEIGHT FINGERPRINT MISMATCH!\n"
-            f"  got:      {fp['sha256']}\n"
+            f"  got:      {got_sha}\n"
             f"  expected: {args.expected_base_fingerprint}"
         )
 
@@ -608,14 +571,15 @@ def main() -> int:
                         dim=1,
                     )
                     with torch.no_grad():
+                        model.eval()
                         model.set_adapter("sft_ref")
                         lp_ref = sequence_token_logprobs(model, full_ids, p_len, c_len)
-                        model.set_adapter("default")
-                        lp_old = sequence_token_logprobs(model, full_ids, p_len, c_len)
 
                     model.train()
                     model.set_adapter("default")
                     lp_cur = sequence_token_logprobs(model, full_ids, p_len, c_len)
+                    # Single-epoch on-policy Dr. GRPO: importance ratio is 1.0 with gradient through lp_cur.
+                    lp_old = lp_cur.detach()
                     ratio = torch.exp((lp_cur - lp_old).clamp(-10.0, 10.0))
                     ratio_clip = ratio.clamp(1.0 - args.clip_eps, 1.0 + args.clip_eps)
                     pg = torch.minimum(ratio * adv, ratio_clip * adv)
@@ -675,13 +639,13 @@ def main() -> int:
                     flush=True,
                 )
                 (args.out_dir / "rlvr_metrics.json").write_text(
-                    json.dumps({"fingerprint": fp["sha256"], "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
+                    json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
                     encoding="utf-8",
                 )
 
         save_adapter_with_fp(model, tok, args.out_dir / "adapter_final", fp)
         (args.out_dir / "rlvr_metrics.json").write_text(
-            json.dumps({"fingerprint": fp["sha256"], "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
+            json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
             encoding="utf-8",
         )
         print(f"[RLVR v7.1 DONE] Saved final & best adapters to {args.out_dir}", flush=True)

@@ -553,6 +553,8 @@ def main() -> int:
     running_n = 0
     warmup_steps = max(5, total_opt_steps // 10)
     history: list[dict[str, float]] = [{"step": 0, "val_loss": round(init_val, 4)}]
+    best_val_loss = init_val
+    best_val_step = 0
 
     while opt_step < total_opt_steps:
         # Length-bucketed shuffle: sort into chunks of 32*micro_batch, shuffle within chunk, shuffle batches
@@ -597,7 +599,13 @@ def main() -> int:
                 opt.step()
                 opt.zero_grad(set_to_none=True)
 
-                if args.save_every > 0 and opt_step % args.save_every == 0 and opt_step < total_opt_steps and args.mode in ("lora-bf16", "qlora-4bit"):
+                is_snap = (
+                    args.save_every > 0
+                    and opt_step % args.save_every == 0
+                    and opt_step < total_opt_steps
+                    and args.mode in ("lora-bf16", "qlora-4bit")
+                )
+                if is_snap:
                     snap_dir = out_dir / f"adapter_step{opt_step}"
                     model.save_pretrained(snap_dir)
                     tokenizer.save_pretrained(snap_dir)
@@ -605,17 +613,27 @@ def main() -> int:
                         write_adapter_base_fingerprint(snap_dir, base_fp)
                     print(f"  [SNAP] Saved intermediate adapter -> {snap_dir}", flush=True)
 
-                if opt_step % 25 == 0 or opt_step == total_opt_steps:
+                if is_snap or opt_step % 25 == 0 or opt_step == total_opt_steps:
                     avg_tr = running_loss / max(1, running_n)
                     running_loss = 0.0
                     running_n = 0
                     peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
                     elapsed_s = time.perf_counter() - t0
-                    if opt_step % 100 == 0 or opt_step == total_opt_steps:
+                    if is_snap or opt_step % 100 == 0 or opt_step == total_opt_steps:
                         vl = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch)
                         history.append({"step": opt_step, "train_loss": round(avg_tr, 4), "val_loss": round(vl, 4)})
+                        best_tag = ""
+                        if vl < best_val_loss and args.mode in ("lora-bf16", "qlora-4bit"):
+                            best_val_loss = vl
+                            best_val_step = opt_step
+                            best_dir = out_dir / "adapter_best"
+                            model.save_pretrained(best_dir)
+                            tokenizer.save_pretrained(best_dir)
+                            if base_fp is not None:
+                                write_adapter_base_fingerprint(best_dir, base_fp)
+                            best_tag = " *BEST*"
                         print(
-                            f"  step {opt_step:4d}/{total_opt_steps} | train={avg_tr:.4f} | val={vl:.4f} "
+                            f"  step {opt_step:4d}/{total_opt_steps} | train={avg_tr:.4f} | val={vl:.4f}{best_tag} "
                             f"| peak_vram={peak_gb:.2f} GiB | elapsed={elapsed_s:.1f}s",
                             flush=True,
                         )

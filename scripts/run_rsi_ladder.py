@@ -81,9 +81,12 @@ def main():
         default="opcode_type_ssa",
     )
     parser.add_argument("--samples", type=int, default=1)
+    parser.add_argument("--max-attempts", type=int, default=None)
+    parser.add_argument("--wall-clock-s", type=int, default=None)
     parser.add_argument("--max-new-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=0.65)
     parser.add_argument("--solver", action="store_true")
+    parser.add_argument("--resume", action="store_true")
     parser.add_argument(
         "--out", type=Path, default=Path("results/rsi/rsi_ladder_report.json")
     )
@@ -132,6 +135,8 @@ def main():
             rigvk_bin=args.rigvk_bin,
             gpu_bench_model=args.model,
             solver=RigSolverConfig(enabled=True) if args.solver else None,
+            max_attempts=args.max_attempts,
+            wall_clock_s=args.wall_clock_s,
         )
         report = runner.run(
             rungs,
@@ -139,6 +144,7 @@ def main():
             verify_controls=args.verify_controls,
             correctness_only=args.allow_busy_cpu_check,
             out=args.out,
+            resume=args.resume,
         )
     if args.record_ledger:
         record_ledger(report, args.record_ledger)

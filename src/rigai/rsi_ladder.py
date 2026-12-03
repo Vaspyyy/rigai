@@ -310,6 +310,43 @@ class _SuppliedCandidate:
         return self.candidate
 
 
+def _strip_unclosed_fence(body: str) -> tuple[str, bool]:
+    """Strip markdown code fences from a candidate body; return (clean, was_unclosed)."""
+    s = (body or "").strip()
+    if s.startswith("```"):
+        nl = s.find("\n")
+        if nl != -1:
+            s = s[nl + 1 :]
+        else:
+            return "", True
+        if s.rstrip().endswith("```"):
+            return s.rstrip()[:-3].strip(), False
+        return s.strip(), True
+    return s, False
+
+
+_FEEDBACK_PRIORITY = {
+    "oracle_mismatch": 4,
+    "runtime_error": 3,
+    "compile_error": 2,
+    "scope_error": 1,
+}
+
+
+def _pick_better_feedback(
+    current: RepairFeedback | None,
+    candidate: RepairFeedback,
+    *,
+    is_truncated: bool = False,
+) -> RepairFeedback:
+    cand_score = 0 if is_truncated else _FEEDBACK_PRIORITY.get(candidate.kind, 1)
+    if current is None:
+        return candidate
+    curr_trunc = "truncated before closing" in (current.summary or "")
+    curr_score = 0 if curr_trunc else _FEEDBACK_PRIORITY.get(current.kind, 1)
+    return candidate if cand_score >= curr_score else current
+
+
 class RSILadderRunner:
     def __init__(
         self,
@@ -322,6 +359,8 @@ class RSILadderRunner:
         solver: RigSolverConfig | None = None,
         rigvk_bin: Path | None = None,
         gpu_bench_model: Path | None = None,
+        max_attempts: int | None = None,
+        wall_clock_s: int | None = None,
     ):
         if samples < 1:
             raise ValueError("samples must be positive")
@@ -333,6 +372,8 @@ class RSILadderRunner:
         self.solver = solver
         self.rigvk = rigvk_bin
         self.gpu_bench_model = gpu_bench_model
+        self.max_attempts = max_attempts
+        self.wall_clock_s = wall_clock_s
 
     def _validate(self, rung, source, directory, model, expected, *, execute):
         path = directory / "engine.rig"
@@ -366,7 +407,7 @@ class RSILadderRunner:
             return result
         if execute:
             if rung.gpu:
-                _check_quiet()
+                _check_quiet(wait_s=15.0)
             try:
                 run = run_riginfer_engine(
                     binary,
@@ -456,6 +497,8 @@ class RSILadderRunner:
                 rung, source, directory, mp, expected, execute=execute
             )
 
+        if rung.gpu and execute and worker is not None and hasattr(worker, "close"):
+            worker.close()
         baseline = validate(rung.baseline_source)
         row = dict(
             rung_id=rung.rung_id,
@@ -474,11 +517,13 @@ class RSILadderRunner:
                 "cpu_dispatch_control_passed" if rung.gpu else "control_passed"
             )
             return row
-        deadline = time.monotonic() + order.budget.wall_clock_s
+        budget_s = self.wall_clock_s if self.wall_clock_s is not None else order.budget.wall_clock_s
+        max_att = self.max_attempts if self.max_attempts is not None else order.budget.max_attempts
+        deadline = time.monotonic() + budget_s
 
         fn = parse_functions(rung.baseline_source)[rung.function]
         feedback = None
-        for attempt in range(1, (1 if controls else order.budget.max_attempts) + 1):
+        for attempt in range(1, (1 if controls else max_att) + 1):
             if time.monotonic() >= deadline:
                 row["error"] = "Work order time budget exhausted"
                 break
@@ -491,7 +536,7 @@ class RSILadderRunner:
                 if attempt == 1 and (self.require_quiet or rung.gpu):
                     _check_quiet(wait_s=15.0)
                 print(
-                    f"[RSI Ladder Rung {rung.number}/5: {rung.rung_id}] attempt {attempt} "
+                    f"[RSI Ladder Rung {rung.number}/5: {rung.rung_id}] attempt {attempt}/{max_att} "
                     f"(samples={self.samples}, mode={self.constrained_mode}) ...",
                     flush=True,
                 )
@@ -508,7 +553,8 @@ class RSILadderRunner:
                     if batch
                     else [worker.propose(ctx)]
                 )
-            for candidate in candidates:
+            best_batch_fb: RepairFeedback | None = None
+            for cand_idx, candidate in enumerate(candidates, 1):
                 if candidate.kind == "clarify":
                     question = (
                         candidate.question
@@ -518,12 +564,34 @@ class RSILadderRunner:
                     row["attempts"].append({"clarification": question})
                     if len(candidates) == 1:
                         return row
-                    feedback = RepairFeedback("scope_error", question)
+                    best_batch_fb = _pick_better_feedback(
+                        best_batch_fb, RepairFeedback("scope_error", question)
+                    )
                     continue
                 body = candidate.body
                 record = dict(validation=None, feedback=None)
                 row["attempts"].append(record)
                 if not controls:
+                    clean_body, was_unclosed = _strip_unclosed_fence(body or "")
+                    if was_unclosed:
+                        record["truncated"] = True
+                        record["truncated_chars"] = len(clean_body)
+                        trunc_fb = RepairFeedback(
+                            "scope_error",
+                            "Candidate output was truncated before closing ``` fence "
+                            "(hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+                        )
+                        record["feedback"] = asdict(trunc_fb)
+                        best_batch_fb = _pick_better_feedback(
+                            best_batch_fb, trunc_fb, is_truncated=True
+                        )
+                        print(
+                            f"  [cand {cand_idx}/{len(candidates)}] truncated ({len(clean_body)} chars)",
+                            flush=True,
+                        )
+                        continue
+                    candidate = replace(candidate, body=clean_body)
+                    body = clean_body
                     single = replace(
                         order, budget=replace(order.budget, max_attempts=1)
                     )
@@ -535,32 +603,43 @@ class RSILadderRunner:
                         ),
                     )
                     if checked.status != Status.PASSED:
-                        feedback = (
+                        cand_fb = (
                             checked.attempts[-1].feedback if checked.attempts else None
                         ) or RepairFeedback(
                             "scope_error", checked.error_detail or checked.status.value
                         )
-                        record["feedback"] = asdict(feedback)
+                        record["feedback"] = asdict(cand_fb)
+                        best_batch_fb = _pick_better_feedback(best_batch_fb, cand_fb)
+                        print(
+                            f"  [cand {cand_idx}/{len(candidates)}] {cand_fb.kind}: "
+                            f"{(cand_fb.summary or '')[:100]}",
+                            flush=True,
+                        )
                         continue
                     body = checked.patched_body
+                    print(
+                        f"  [cand {cand_idx}/{len(candidates)}] ORACLE PASSED! Validating full engine...",
+                        flush=True,
+                    )
                 try:
                     source, _ = replace_function_body(
                         rung.baseline_source, rung.function, body or ""
                     )
                 except ValueError as exc:
-                    feedback = RepairFeedback("scope_error", str(exc), failed_body=body)
-                    record["feedback"] = asdict(feedback)
+                    cand_fb = RepairFeedback("scope_error", str(exc), failed_body=body)
+                    record["feedback"] = asdict(cand_fb)
+                    best_batch_fb = _pick_better_feedback(best_batch_fb, cand_fb)
                     continue
                 record["source_sha256"] = sha256_text(source)
                 record["body"] = body
                 validation = validate(source)
                 record["validation"] = validation
                 if validation["error"]:
-                    feedback = RepairFeedback(
+                    cand_fb = RepairFeedback(
                         "runtime_error", validation["error"], failed_body=body
                     )
                 elif body.strip() == fn.body.strip():
-                    feedback = RepairFeedback(
+                    cand_fb = RepairFeedback(
                         "oracle_mismatch",
                         "Candidate reproduces baseline",
                         failed_body=body,
@@ -580,10 +659,13 @@ class RSILadderRunner:
                     if promotion.status == "promoted":
                         row["status"] = "promoted"
                         return row
-                    feedback = RepairFeedback(
+                    cand_fb = RepairFeedback(
                         "oracle_mismatch", promotion.rejection_reason, failed_body=body
                     )
-                record["feedback"] = asdict(feedback)
+                record["feedback"] = asdict(cand_fb)
+                best_batch_fb = _pick_better_feedback(best_batch_fb, cand_fb)
+            if best_batch_fb is not None:
+                feedback = best_batch_fb
         return row
 
     def run(
@@ -594,6 +676,7 @@ class RSILadderRunner:
         verify_controls=False,
         correctness_only=False,
         out: Path | None = None,
+        resume: bool = False,
     ):
         if correctness_only and not verify_controls:
             raise ValueError("correctness_only requires verify_controls")
@@ -608,9 +691,29 @@ class RSILadderRunner:
         ):
             raise ValueError("Select distinct rungs from 1 to 5")
         rows = []
+        done_ids: set[str] = set()
+        if resume and out is not None and out.exists():
+            prev = json.loads(out.read_text())
+            for r in prev.get("rungs", []):
+                rows.append(r)
+                done_ids.add(r["rung_id"])
         compiler_rev = get_rigc_git_revision(self.rigc)
+        report = dict(
+            schema_version=1,
+            verify_controls=verify_controls,
+            correctness_only=correctness_only,
+            require_pulse_quiet_for_perf_gate=self.require_quiet,
+            compiler_revision=compiler_rev,
+            rungs=rows,
+        )
         for number in selected:
             rung = by_number[number]
+            if rung.rung_id in done_ids:
+                print(
+                    f"[RSI Ladder Rung {rung.number}/5 SKIPPED (resumed)] {rung.rung_id}",
+                    flush=True,
+                )
+                continue
             with tempfile.TemporaryDirectory(prefix=rung.rung_id) as tmp:
                 start = time.monotonic()
                 row = self._run_rung(
