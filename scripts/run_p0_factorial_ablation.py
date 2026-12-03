@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from rigai.rsi_promote import check_pulse_quiet
-from rigai.compiler import compile_rig, inspect_map
+from rigai.compiler import compile_rig, ensure_entry_wrapper, inspect_map
 from rigai.constrained_decode import ConstrainedMode
 from rigai.harness import verify_map_scope
 from rigai.oracles import run_oracle
@@ -90,11 +90,23 @@ class CandidateEval:
     eval_ms: float
 
 
+def _strip_unclosed_fence(body: str) -> str:
+    s = body.strip()
+    if s.startswith("```"):
+        nl = s.find("\n")
+        if nl != -1:
+            s = s[nl + 1 :]
+        if s.rstrip().endswith("```"):
+            s = s.rstrip()[:-3]
+    return s.strip()
+
+
 def _evaluate_candidate(
     cand: WorkerCandidate,
     *,
     wo: WorkOrder,
     fn_header: str,
+    helper_sigs: tuple[str, ...],
     original_source: str,
     baseline_fn_names: set[str],
     rigc_bin: Path,
@@ -104,7 +116,7 @@ def _evaluate_candidate(
 ) -> CandidateEval:
     t0 = time.perf_counter()
     fn_name = wo.scope.function_name
-    raw_body = (cand.body or "").strip()
+    raw_body = _strip_unclosed_fence(cand.body or "")
     if not raw_body:
         fb = RepairFeedback(kind="format_error", summary="Empty replacement body")
         return CandidateEval("", False, False, None, fb, fb.summary, (time.perf_counter() - t0) * 1000.0)
@@ -121,7 +133,8 @@ def _evaluate_candidate(
         p_src = tdir / RIGINFER_STAGE2_FIXTURE.name
         p_bin = tdir / "cand_bin"
         p_src.write_text(patched_source, encoding="utf-8")
-        comp = compile_rig(rigc_bin, p_src, p_bin, stack_guard=True)
+        entry_path = ensure_entry_wrapper(tdir, p_src)
+        comp = compile_rig(rigc_bin, entry_path, p_bin, stack_guard=True)
         if not comp.ok:
             diag = comp.diagnostic
             if enable_solver:
@@ -130,11 +143,11 @@ def _evaluate_candidate(
                     order=wo,
                     original_source=original_source,
                     failed_body=norm_body,
+                    diagnostic=diag,
                     fn_header=fn_header,
+                    helper_sigs=helper_sigs,
                     target_filename=p_src.name,
                     baseline_fn_names=baseline_fn_names,
-                    diagnostic=diag,
-                    stderr_raw=comp.stderr_raw,
                     compiler_revision="wave2",
                     cfg=solver_cfg,
                 )
@@ -173,7 +186,7 @@ def _evaluate_candidate(
             )
             return CandidateEval(norm_body, False, False, None, fb, summary, (time.perf_counter() - t0) * 1000.0)
 
-        patched_map = inspect_map(rigc_bin, p_src)
+        patched_map = inspect_map(rigc_bin, entry_path)
         scope_err = verify_map_scope(patched_map, wo.scope, baseline_fn_names)
         if scope_err is not None:
             fb = RepairFeedback(kind="scope_error", summary=scope_err, failed_body=norm_body)
@@ -223,14 +236,14 @@ def _evaluate_candidate(
                 (time.perf_counter() - t0) * 1000.0,
             )
         sk_out = run_rig_sketch(
-            rigc_bin=rigc_bin,
-            order=wo,
             original_source=original_source,
-            failed_body=norm_body,
-            fn_header=fn_header,
-            target_filename=RIGINFER_STAGE2_FIXTURE.name,
-            baseline_fn_names=baseline_fn_names,
+            fn_name=fn_name,
+            failing_body=norm_body,
             failing_oracle=oracle_res,
+            check_name=wo.acceptance.check_name,
+            target_filename=RIGINFER_STAGE2_FIXTURE.name,
+            raw_text=cand.raw_text or "",
+            rigc_bin=rigc_bin,
             budget_ms=solver_cfg.budget_ms,
         )
         if sk_out.rescued and sk_out.verified_body:
@@ -308,6 +321,7 @@ def _run_arm_on_node(
     wo: WorkOrder,
     fn_header: str,
     fn_full: str,
+    helper_sigs: tuple[str, ...],
     original_source: str,
     baseline_fn_names: set[str],
     rigc_bin: Path,
@@ -357,12 +371,13 @@ def _run_arm_on_node(
             rescued_by = ev.rescued_by
 
     if arm in ("A", "A_const"):
-        ctx = WorkerContext(wo, fn_header, fn_full, (), (), 1, None)
+        ctx = WorkerContext(wo, fn_header, fn_full, helper_sigs, (), 1, None)
         cand = worker.propose(ctx)
         ev = _evaluate_candidate(
             cand,
             wo=wo,
             fn_header=fn_header,
+            helper_sigs=helper_sigs,
             original_source=original_source,
             baseline_fn_names=baseline_fn_names,
             rigc_bin=rigc_bin,
@@ -373,12 +388,13 @@ def _run_arm_on_node(
         _record_cand(cand, ev)
 
     elif arm == "B":
-        ctx = WorkerContext(wo, fn_header, fn_full, (), (), 1, None)
+        ctx = WorkerContext(wo, fn_header, fn_full, helper_sigs, (), 1, None)
         def _check_b(c: WorkerCandidate) -> bool:
             ev = _evaluate_candidate(
                 c,
                 wo=wo,
                 fn_header=fn_header,
+                helper_sigs=helper_sigs,
                 original_source=original_source,
                 baseline_fn_names=baseline_fn_names,
                 rigc_bin=rigc_bin,
@@ -406,12 +422,13 @@ def _run_arm_on_node(
         fb: RepairFeedback | None = None
         seen_states: set[tuple[str, str]] = set()
         for att in range(1, samples_k + 1):
-            ctx = WorkerContext(wo, fn_header, fn_full, (), (), att, fb)
+            ctx = WorkerContext(wo, fn_header, fn_full, helper_sigs, (), att, fb)
             cand = worker.propose(ctx)
             ev = _evaluate_candidate(
                 cand,
                 wo=wo,
                 fn_header=fn_header,
+                helper_sigs=helper_sigs,
                 original_source=original_source,
                 baseline_fn_names=baseline_fn_names,
                 rigc_bin=rigc_bin,
@@ -434,12 +451,13 @@ def _run_arm_on_node(
         wave2_n = max(1, samples_k - wave1_n)
         wave1_evals: list[CandidateEval] = []
 
-        ctx1 = WorkerContext(wo, fn_header, fn_full, (), (), 1, None)
+        ctx1 = WorkerContext(wo, fn_header, fn_full, helper_sigs, (), 1, None)
         def _check_w1(c: WorkerCandidate) -> bool:
             ev = _evaluate_candidate(
                 c,
                 wo=wo,
                 fn_header=fn_header,
+                helper_sigs=helper_sigs,
                 original_source=original_source,
                 baseline_fn_names=baseline_fn_names,
                 rigc_bin=rigc_bin,
@@ -466,12 +484,13 @@ def _run_arm_on_node(
 
         if not passed and wave2_n > 0:
             best_fb = _pick_best_feedback(wave1_evals)
-            ctx2 = WorkerContext(wo, fn_header, fn_full, (), (), 2, best_fb)
+            ctx2 = WorkerContext(wo, fn_header, fn_full, helper_sigs, (), 2, best_fb)
             def _check_w2(c: WorkerCandidate) -> bool:
                 ev = _evaluate_candidate(
                     c,
                     wo=wo,
                     fn_header=fn_header,
+                    helper_sigs=helper_sigs,
                     original_source=original_source,
                     baseline_fn_names=baseline_fn_names,
                     rigc_bin=rigc_bin,
@@ -549,11 +568,20 @@ def main() -> int:
     orig_src = RIGINFER_STAGE2_FIXTURE.read_text(encoding="utf-8")
     orig_sha = hashlib.sha256(orig_src.encode("utf-8")).hexdigest()
     parsed_fns = parse_functions(orig_src)
-    baseline_fn_names = set(parsed_fns.keys())
+    with tempfile.TemporaryDirectory(prefix="p0_basemap_") as btd:
+        btdir = Path(btd)
+        bp = btdir / RIGINFER_STAGE2_FIXTURE.name
+        bp.write_text(orig_src, encoding="utf-8")
+        bentry = ensure_entry_wrapper(btdir, bp)
+        base_map = inspect_map(args.rigc_bin, bentry)
+    baseline_fn_names = {f["name"] for f in base_map.get("fns", [])}
 
-    work_items: list[tuple[WorkOrder, str, str]] = []
+    work_items: list[tuple[WorkOrder, str, str, tuple[str, ...]]] = []
     for spec in RIGINFER_STAGE2_NODE_SPECS:
         fn = parsed_fns[spec.fn_name]
+        helper_sigs = tuple(
+            other.header for oname, other in parsed_fns.items() if oname != spec.fn_name
+        )
         wo = WorkOrder(
             order_id=f"p0_stage2_{spec.fn_name}",
             source=SourceIdentity("dev", "HEAD", str(RIGINFER_STAGE2_FIXTURE), spec.fn_name, orig_sha),
@@ -562,7 +590,7 @@ def main() -> int:
             acceptance=AcceptanceSpec(spec.check_name, spec.acceptance_desc),
             budget=BudgetSpec(args.samples, 180.0),
         )
-        work_items.append((wo, fn.header, fn.full_text))
+        work_items.append((wo, fn.header, fn.full_text, helper_sigs))
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     solver_cfg = RigSolverConfig(enabled=True, budget_ms=args.solver_budget_ms, max_workers=8)
@@ -594,13 +622,14 @@ def main() -> int:
             t_arm = time.perf_counter()
             print(f"\n[P0 Arm {arm_idx}/{len(arms)}: {arm}] Starting on {len(work_items)} unseen Stage-2 functions ...", flush=True)
             node_rows: list[dict[str, Any]] = []
-            for ni, (wo, hdr, full_txt) in enumerate(work_items, start=1):
+            for ni, (wo, hdr, full_txt, helper_sigs) in enumerate(work_items, start=1):
                 row = _run_arm_on_node(
                     arm,
                     worker,
                     wo=wo,
                     fn_header=hdr,
                     fn_full=full_txt,
+                    helper_sigs=helper_sigs,
                     original_source=orig_src,
                     baseline_fn_names=baseline_fn_names,
                     rigc_bin=args.rigc_bin,
