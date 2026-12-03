@@ -18,7 +18,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from rigai.compiler import default_rigc_bin, ensure_entry_wrapper, get_rigc_git_revision
 from rigai.harness import HarnessConfig, run_work_order
@@ -45,7 +45,15 @@ from rigai.rig_build import (
 )
 from rigai.rig_mutant import audit_oracle_with_rigmutant
 from rigai.rig_source import parse_functions, replace_function_body, sha256_text
+from rigai.rig_spec import (
+    compile_rig_spec_to_abi_contract,
+    compile_rig_spec_to_formal_ir,
+    parse_rig_spec,
+    parse_rig_spec_module,
+)
 from rigai.workers import WorkerBackend
+
+SpecCompileMode = Literal["auto", "english", "rigspec_compiled", "rigspec_formal"]
 
 
 class _PrecomputedAttemptWorker:
@@ -77,6 +85,7 @@ class NodeBrief:
     deps: tuple[str, ...] = ()
     acceptance_desc: str = ""
     timeout_s: float = 3.0
+    formal_spec: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +94,45 @@ class FeatureSpec:
     module_path: Path
     goal: str
     nodes: tuple[NodeBrief, ...]
+
+    @classmethod
+    def from_rig_spec_module(
+        cls,
+        *,
+        feature_id: str,
+        module_path: Path,
+        rig_spec_text: str,
+        check_names: dict[str, str],
+        acceptance_descs: dict[str, str] | None = None,
+        timeout_s: float = 3.0,
+    ) -> "FeatureSpec":
+        """Construct a zero-English `FeatureSpec` directly from a parsed `RigSpec` module string.
+
+        Supports both standalone `@fn/@kernel` and header-delta `@<name> [i8*:...]` forms
+        bound against `module_path`, automatically extracting intra-module call dependencies.
+        """
+        rig_source = module_path.read_text(encoding="utf-8") if module_path.is_file() else None
+        mod = parse_rig_spec_module(rig_spec_text, rig_source=rig_source)
+        dep_graph = mod.dependency_graph()
+        acc_map = acceptance_descs or {}
+        nodes = tuple(
+            NodeBrief(
+                fn_name=fn.fn_name,
+                brief=fn.canonical_text(),
+                check_name=check_names[fn.fn_name],
+                deps=dep_graph.get(fn.fn_name, ()),
+                acceptance_desc=acc_map.get(fn.fn_name, ""),
+                timeout_s=timeout_s,
+                formal_spec=fn.canonical_text(),
+            )
+            for fn in mod.functions
+        )
+        return cls(
+            feature_id=feature_id,
+            module_path=module_path,
+            goal="",
+            nodes=nodes,
+        )
 
 
 @dataclass(frozen=True)
@@ -162,6 +210,7 @@ class PunyOrchestrator:
         pipeline_verify_workers: int = 2,
         enable_rig_mutant: bool = False,
         rig_mutant_max_mutants: int = 32,
+        spec_compile_mode: SpecCompileMode = "auto",
     ) -> None:
         self.rigc_bin = rigc_bin or default_rigc_bin()
         self.harness_config = harness_config or HarnessConfig(rigc_bin=self.rigc_bin)
@@ -176,6 +225,7 @@ class PunyOrchestrator:
         self.pipeline_verify_workers = max(1, int(pipeline_verify_workers))
         self.enable_rig_mutant = enable_rig_mutant
         self.rig_mutant_max_mutants = max(8, int(rig_mutant_max_mutants))
+        self.spec_compile_mode: SpecCompileMode = spec_compile_mode
 
     def compile_contract_for_node(
         self,
@@ -186,10 +236,17 @@ class PunyOrchestrator:
     ) -> str:
         """Deterministically compile a concise Frontier `NodeBrief` + Rig header into an in-distribution contract.
 
-        Zero extra Frontier tokens: enriches `node.brief` with exact protocol-neutral Rig ABI facts
-        inferred from `fn_header` and `dep_signatures`, without injecting spurious loop/stride hints
-        into pure helper-call wrappers or leaking `v3_compact` syntax into `v4_wire` prompts.
+        When `node.formal_spec` is provided (and `spec_compile_mode != "english"`), parses the
+        non-English `RigSpec` AST and emits exact ABI lowering without English regex guesswork:
+        - `rigspec_formal`: pure non-English `@fn`/`@abi` IR (zero English prose on the wire).
+        - `rigspec_compiled` / `auto`: AST-derived protocol-neutral ABI contract for Nano 2/3.
         """
+        if node.formal_spec and self.spec_compile_mode != "english":
+            parsed = parse_rig_spec(node.formal_spec)
+            if self.spec_compile_mode == "rigspec_formal":
+                return compile_rig_spec_to_formal_ir(parsed, dep_signatures)
+            return compile_rig_spec_to_abi_contract(parsed, dep_signatures)
+
         brief = node.brief.strip()
         parts = [brief]
         low = brief.lower()

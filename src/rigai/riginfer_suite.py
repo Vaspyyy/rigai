@@ -52,9 +52,10 @@ class RigInferNodeSpec:
     effects: tuple[str, ...]
     is_kernel: bool
     deps: tuple[str, ...]
-    concise_brief: str      # Used by System C (Frontier outer spec -> Puny v0)
+    concise_brief: str      # Used by System C (English Frontier outer spec -> Puny v0)
     detailed_contract: str  # Used by System B (Frontier hand-written WorkOrder)
     acceptance_desc: str
+    formal_spec: str = ""   # Non-English RigSpec IR (Frontier -> Puny AST compiler)
 
 
 # ---------------------------------------------------------------------------
@@ -936,6 +937,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "and store via `store.f32` at `%dst + i * 4`."
         ),
         acceptance_desc="Verified on positive/negative (-128..127) bytes, n=0, and sentinel guards.",
+        formal_spec=(
+            "@fn riginfer_dequant_q8_vec(dst:f32*, qs:i8*, scale:f32, n:i64) -> void\n"
+            "  if n<=0: ret\n"
+            "  for i in 0..n: dst[i]=f32(qs[i])*scale"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_vec_dot_f32",
@@ -951,6 +957,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "If `%n <= 0`, return `0.0:f32`. Otherwise accumulate `acc = fma.f32 a[i], b[i], acc` for `i` in `0 .. n-1` and return `acc`."
         ),
         acceptance_desc="Verified on n=0, n=4, n=8 against FP32 reference (tol=1e-4).",
+        formal_spec=(
+            "@fn riginfer_vec_dot_f32(a:f32*, b:f32*, n:i64) -> f32 [pure]\n"
+            "  if n<=0: ret 0.0\n"
+            "  ret sum(i=0..n: fma(a[i],b[i]))"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_rms_inv_scale",
@@ -967,6 +978,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "add `%eps`, take `sqrt.f32`, and return `div.f32 1.0:f32, %rms`."
         ),
         acceptance_desc="Verified on n=0, 1, 4, 8 with eps=0, 1e-5, 1e-4 (tol=1e-4).",
+        formal_spec=(
+            "@fn riginfer_rms_inv_scale(x:f32*, n:i64, eps:f32) -> f32 [pure]\n"
+            "  if n<=0: ret 0.0\n"
+            "  ret 1.0/sqrt(sum(i=0..n: x[i]*x[i])/f32(n)+eps)"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_rope_apply_pair",
@@ -985,6 +1001,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "Compute `y0 = x0*c - x1*s` and `y1 = x0*s + x1*c`, and store `y0` at `x[2*i]` and `y1` at `x[2*i + 1]`."
         ),
         acceptance_desc="Verified on half_dim=0, 2, 4 with sentinel guards (tol=1e-4).",
+        formal_spec=(
+            "@fn riginfer_rope_apply_pair(x:f32*, cos_t:f32*, sin_t:f32*, half_dim:i64) -> void\n"
+            "  if half_dim<=0: ret\n"
+            "  for i in 0..half_dim: a,b=x[2*i],x[2*i+1]; c,s=cos_t[i],sin_t[i]; x[2*i],x[2*i+1]=a*c-b*s,a*s+b*c"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_relu2_gate_f32",
@@ -1001,6 +1022,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "`r = max.f32 gate[i], 0.0:f32`, `r2 = mul.f32 r, r`, `out = mul.f32 r2, up[i]`, and `store.f32` to `dst[i]`."
         ),
         acceptance_desc="Verified on negative/zero/positive gates, n=0, 4, 8 with sentinel guards.",
+        formal_spec=(
+            "@fn riginfer_relu2_gate_f32(dst:f32*, gate:f32*, up:f32*, n:i64) -> void\n"
+            "  if n<=0: ret\n"
+            "  for i in 0..n: dst[i]=max(0.0,gate[i])**2*up[i]"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_k_residual_add_f32",
@@ -1017,6 +1043,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "Otherwise load `a[i]` and `b[i]` at byte offset `mul.i64 %i, 4:i64`, add via `add.f32`, and `store.f32` to `out[i]`."
         ),
         acceptance_desc="Verified via SPIR-V emit + cpu_dispatch on 16 elems + 8 sentinel guard floats.",
+        formal_spec=(
+            "@kernel riginfer_k_residual_add_f32(out:f32*, a:f32*, b:f32*, n:i64) -> void\n"
+            "  i=gid(0); if i>=n: ret\n"
+            "  out[i]=a[i]+b[i]"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_rmsnorm_f32",
@@ -1034,6 +1065,12 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "and store into `dst[i]`."
         ),
         acceptance_desc="Verified on n=0, 4, 8 calling riginfer_rms_inv_scale + sentinel guards.",
+        formal_spec=(
+            "@fn riginfer_rmsnorm_f32(dst:f32*, x:f32*, weight:f32*, n:i64, eps:f32) -> void\n"
+            "  if n<=0: ret\n"
+            "  inv=riginfer_rms_inv_scale(x,n,eps)\n"
+            "  for i in 0..n: dst[i]=x[i]*inv*weight[i]"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_q8_gemv_row",
@@ -1050,6 +1087,11 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "Then return `%r: f32 = call riginfer_vec_dot_f32(%scratch, %x, %k)`."
         ),
         acceptance_desc="Verified on k=0, 4, 8 composing dequant + dot (tol=1e-4).",
+        formal_spec=(
+            "@fn riginfer_q8_gemv_row(w_q8:i8*, scale:f32, x:f32*, scratch:f32*, k:i64) -> f32\n"
+            "  riginfer_dequant_q8_vec(scratch,w_q8,scale,k)\n"
+            "  ret riginfer_vec_dot_f32(scratch,x,k)"
+        ),
     ),
     RigInferNodeSpec(
         fn_name="riginfer_q8_gemv_mat",
@@ -1068,10 +1110,49 @@ RIGINFER_NODE_SPECS: tuple[RigInferNodeSpec, ...] = (
             "call `%val: f32 = call riginfer_q8_gemv_row(%rw, %sc, %x, %scr, %cols)`, and `store.f32` `%val` at `%out + r*4`."
         ),
         acceptance_desc="Verified on (3x4), (2x8), and (0x4) Q8 matrices + sentinel guards.",
+        formal_spec=(
+            "@fn riginfer_q8_gemv_mat(out:f32*, w_q8:i8*, scales:f32*, x:f32*, rows:i64, cols:i64) -> void\n"
+            "  if rows<=0: ret\n"
+            "  scr=alloca(1024)\n"
+            "  for r in 0..rows: out[r]=riginfer_q8_gemv_row(w_q8+r*cols,scales[r],x,scr,cols)"
+        ),
     ),
 )
 
 RIGINFER_NODE_MAP: dict[str, RigInferNodeSpec] = {s.fn_name: s for s in RIGINFER_NODE_SPECS}
+RIGINFER_RIGSPEC_MODULE: str = "\n\n".join(s.formal_spec for s in RIGINFER_NODE_SPECS)
+RIGINFER_RIGSPEC_DELTA_MODULE: str = (
+    "@ptr f32*\n"
+    "@riginfer_dequant_q8_vec [i8*:qs]\n"
+    "if n<=0: ret\n"
+    "for i in 0..n: dst[i]=f32(qs[i])*scale\n"
+    "@riginfer_vec_dot_f32\n"
+    "if n<=0: ret 0.0\n"
+    "ret sum(i=0..n: fma(a[i],b[i]))\n"
+    "@riginfer_rms_inv_scale\n"
+    "if n<=0: ret 0.0\n"
+    "ret 1.0/sqrt(sum(i=0..n: x[i]*x[i])/f32(n)+eps)\n"
+    "@riginfer_rope_apply_pair\n"
+    "if half_dim<=0: ret\n"
+    "for i in 0..half_dim: a,b=x[2*i],x[2*i+1]; c,s=cos_t[i],sin_t[i]; x[2*i],x[2*i+1]=a*c-b*s,a*s+b*c\n"
+    "@riginfer_relu2_gate_f32\n"
+    "if n<=0: ret\n"
+    "for i in 0..n: dst[i]=max(0.0,gate[i])**2*up[i]\n"
+    "@riginfer_k_residual_add_f32\n"
+    "i=gid(0); if i>=n: ret\n"
+    "out[i]=a[i]+b[i]\n"
+    "@riginfer_rmsnorm_f32\n"
+    "if n<=0: ret\n"
+    "inv=riginfer_rms_inv_scale(x,n,eps)\n"
+    "for i in 0..n: dst[i]=x[i]*inv*weight[i]\n"
+    "@riginfer_q8_gemv_row [i8*:w_q8]\n"
+    "riginfer_dequant_q8_vec(scratch,w_q8,scale,k)\n"
+    "ret riginfer_vec_dot_f32(scratch,x,k)\n"
+    "@riginfer_q8_gemv_mat [i8*:w_q8]\n"
+    "if rows<=0: ret\n"
+    "scr=alloca(1024)\n"
+    "for r in 0..rows: out[r]=riginfer_q8_gemv_row(w_q8+r*cols,scales[r],x,scr,cols)"
+)
 
 
 # ---------------------------------------------------------------------------

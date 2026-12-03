@@ -342,8 +342,16 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--temperature", type=float, default=0.0)
     p_run.add_argument("--max-tokens", type=int, default=512)
     p_run.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
-    p_run.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v1")
-    p_run.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
+    p_run.add_argument(
+        "--prompt-version",
+        choices=("v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="v1",
+    )
+    p_run.add_argument(
+        "--repair-prompt-version",
+        choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="",
+    )
     p_run.add_argument("--parallel-k", type=int, default=1)
     p_run.add_argument("--adaptive-k", action="store_true")
     p_run.add_argument("--sample-temp", type=float, default=0.4)
@@ -361,8 +369,16 @@ def main(argv: list[str] | None = None) -> int:
     p_bench.add_argument("--temperature", type=float, default=0.0)
     p_bench.add_argument("--max-tokens", type=int, default=512)
     p_bench.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
-    p_bench.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v1")
-    p_bench.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
+    p_bench.add_argument(
+        "--prompt-version",
+        choices=("v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="v1",
+    )
+    p_bench.add_argument(
+        "--repair-prompt-version",
+        choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="",
+    )
     p_bench.add_argument("--parallel-k", type=int, default=1)
     p_bench.add_argument("--adaptive-k", action="store_true")
     p_bench.add_argument("--sample-temp", type=float, default=0.4)

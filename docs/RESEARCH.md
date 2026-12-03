@@ -921,3 +921,41 @@ On **2026-12-01**, Phase 2 (**Rai Nano 2**) was sealed with a **one-shot evaluat
 * **Phase 4 Scientific Conclusion:**
   1. **`Rig-Wire` (`v4_wire`) on unmodified `COMPACT-32k` BPE** delivers massive verified throughput gains (`+35%` to `+48%` on `1.5B` up to `2.56 ver/s` dev / `1.01 ver/s` sealed H4; `+30%` on Pure-Wire Cascade) with `0` false clarifications and `12/12` compile-repair mastery, while exposing the exact long-horizon implicit `v12+` SSA index trade-off predicted by our `§8.7 Rig-Pointer` probe (`+49.0 pp` on OOD `v15+` slots → headline target for **Nano 3.2+**).
   2. **Cross-Protocol Cascading (`Rai3-1.5B-v6-RLVR [v4_wire] → RigSolver+RigSketch → Rai2-7B-v5.2 [v3_compact]`)** exploits representation diversity to **Pareto-dominate Phase 3.5 on BOTH unseen accuracy (`114/160` vs `111/160`, `+2` `cfg_loop`, `+2` `num_quant`) AND throughput (`0.585` vs `0.503 ver/s`, `+16.3%`) on strictly sealed `eval_holdout_v4`**, while setting a new **`6/9` (`1.53×` cold Frontier compression)** record on `RigInfer`.
+
+---
+
+## Phase 4.1 — Non-English Formal Agent Protocol (`RigSpec` IR + Zero-English Worker Framing A/B, `exp401`–`exp402`)
+
+* **Research Question:** Should `Frontier ↔ Puny ↔ Nano` replace English prose with a **non-English formal, machine-parseable, executable specification protocol (`RigSpec`)** rendered in standard `COMPACT-32k` BPE code/math tokens (no custom vocabulary)?
+* **Artifacts Built:**
+  * `src/rigai/rig_spec.py`: Typed `RigSpec` parser (standalone `@fn`/`@kernel` AND compact header-delta `@<name> [i8*:...]` bound against existing `.rig` skeletons), lossless canonical serializer, **safe Python AST reference interpreter (`eval_rig_spec` / `eval_rig_spec_kernel`)** verified against all 9 `RigInfer` unit oracles + full composed Outer E2E transformer forward step (`max_abs_err < 1e-5`), and deterministic AST-driven ABI compilers (`compile_rig_spec_to_abi_contract`, `compile_rig_spec_to_formal_ir`) replacing English substring heuristics in `PunyOrchestrator`.
+  * `src/rigai/puny.py`: `FeatureSpec.from_rig_spec_module(...)` (auto-extracts call-graph DAG from AST with zero English goal or manual `deps`) + `spec_compile_mode` (`auto | english | rigspec_compiled | rigspec_formal`).
+  * `src/rigai/workers.py` & `src/rigai/repair_slice.py`: Opt-in zero-English formal prompt modes (`v3_compact_formal`, `v4_wire_formal`, `-40.4%` to `-44.3%` system-prompt BPE tokens: `277 → 165 tok` and `860 → 479 tok`), `@fail/@slice/@ce/@prev/@fix` formal repair tail, and structured `CLARIFY[tag]: ...` parsing.
+  * `tests/test_rig_spec.py`: 6 new test suites (`97/97` total pytest green).
+
+### Exact `COMPACT-32k` BPE Token Density (`llama-tokenize`)
+* **Naive full-signature `RigSpec`** (repeating scalar params already in `riginfer_block.rig`): `725 tok` (`695 tok` after `**2` cleanup) — *worse* than English `584 tok` because duplicating signatures wastes `~225` BPE tokens!
+* **Header-Delta `RigSpec` (`@ptr f32*` + `@<fn> [i8*:...]` bound to `.rig` skeleton):** **`472 tok`** (`469 tok` final) vs **`584 tok`** English (**`-19.7%` Frontier spec tokens**, zero English prose, 100% AST-executable & self-verifiable against oracles).
+
+### Controlled RTX 3070 + 5800X Hardware A/B (`Wave 2 rigc @ 7af3215`, `pulse load == quiet`)
+
+#### 1. `RigInfer` `System A/B/C` (`Rai3-1.5B-v6-RLVR → Rai2-7B-v5.2` Cross-Protocol Cascade + `RigSolver(50ms) + RigSketch`)
+
+| Exp | System C Spec / Prompt Mode | Frontier Spec Tok | Local Verified | Frontier Total Out | **Compression vs A** | System B Local | Wall ms | Warm ms | Outer E2E |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Anchor* `exp308c` | `english` (`v4_wire → v3_compact`) | `584` | **`6/9`** | **`1,596`** | **`1.53×`** | `4/9` (`0.63×`) | `17,022` | `42.3` | PASS (`4.87e-6`) |
+| `exp401a` | `rigspec_compiled` v1 (raw canonical + ABI) | **`472`** (`-19.2%`) | `5/9` *(won `rms_inv_scale` via RS!)* | `1,702` | `1.43×` | `4/9` (`0.63×`) | `17,438` | `46.6` | PASS (`4.87e-6`) |
+| `exp401b` | `rigspec_formal` (`v4_wire_formal → v3_compact_formal`, zero-shot) | **`472`** | `2/9` *(conflicting `i8*` + OOD `@abi`)* | `2,467` | `0.99×` | **`5/9` (`0.71×`)** | `24,966` | `43.4` | PASS (`4.87e-6`) |
+| `exp401c` | `rigspec_compiled` v2 *(caught line-join bug)* | **`472`** | `4/9` | `2,009` | `1.22×` | `4/9` (`0.63×`) | `18,376` | `45.3` | PASS (`4.87e-6`) |
+| `exp401d` | `rigspec_compiled` v3 (AST-lowered clauses, no `i8*` leak) | **`472`** (`469` final) | `5/9` *(fixed `dequant_q8_vec`!)* | `1,750` | `1.40×` | `4/9` (`0.63×`) | `22,324` | **`41.2`** | PASS (`4.87e-6`) |
+
+#### 2. `eval_dev_v3` (`160` Tasks) Zero-Shot Non-English Prompt Framing A/B (`Rai3-1.5B-v6-RLVR IQ4_XS + RigSolver+RigSketch`)
+
+| Exp | Prompt Framing | Sys Tok | `pass@1` | **`pass@B` Code** | Repair | `clarify` (FP) | Decode tok/s | Med lat | **`verified/s`** |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *Anchor* `exp309a` | `v4_wire` (trained English framing) | `277` | `98/144` | **`102/144` (`70.8%`)** | **`24/24`** | **`16/16` (`0`)** | **`562.3`** | **`235.0 ms`** | **`2.326`** |
+| `exp402b` | `v4_wire_formal` (zero-English `@role/@fn/@spec` zero-shot) | **`165`** (`-40.4%`) | `91/144` | `94/144` (`65.3%`, `-8`) | `22/24` | `0/16` (`0`) | `419.3` | `349.4 ms` | `1.474` (`-36.6%`) |
+
+* **Honest Scientific Verdict (`Exp 401–402`):**
+  1. **Frontier → Puny boundary (`RigSpec` header-delta IR) — GO:** Cuts Frontier spec tokens **`-19.7%`** (`584 → 469 tok`), eliminates English prose & manual `deps` lists, and makes the Frontier spec **directly executable & oracle-verifiable (`eval_rig_spec`)** before touching the GPU. Lowering via Puny's deterministic AST compiler (`rigspec_compiled`) immediately reaches `5/9` local (`1.40–1.43×` cold compression, `41.2 ms` warm) on zero-shot English-trained checkpoints — even solving `riginfer_rms_inv_scale` (which English missed) in `exp401a`.
+  2. **Puny → Nano zero-shot prompt framing (`v4_wire_formal` / `rigspec_formal`) — DO NOT ENABLE ZERO-SHOT on existing checkpoints:** On `eval_dev_v3`, swapping the trained prompt framing zero-shot dropped `1.5B` by `-8` code tasks, collapsed `clarify` (`16/16 → 0/16`), and cut `verified/s` by `-36.6%` (`2.326 → 1.474`). Keep `v4_wire_formal` / `v3_compact_formal` strictly opt-in until **Nano 3.2+ SFT/RLVR corpus alignment** trains directly on `@fn/@sig/@spec` + `CLARIFY[tag]:`.

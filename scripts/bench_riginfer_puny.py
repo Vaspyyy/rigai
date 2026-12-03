@@ -37,6 +37,8 @@ from rigai.riginfer_suite import (  # noqa: E402
     RIGINFER_FIXTURE,
     RIGINFER_NODE_SPECS,
     RIGINFER_REFERENCE_BODIES,
+    RIGINFER_RIGSPEC_DELTA_MODULE,
+    RIGINFER_RIGSPEC_MODULE,
     run_riginfer_hardware_profile,
     run_riginfer_outer_oracle,
 )
@@ -134,8 +136,23 @@ def main() -> int:
     ap.add_argument("--lookup-cache", default="data/rig_ngram_v32k_v5_aligned.bin")
     ap.add_argument("--fast-lookup-cache", default="", help="Optional fast-tier override lookup cache")
     ap.add_argument("--strong-lookup-cache", default="", help="Optional strong-tier override lookup cache")
-    ap.add_argument("--prompt-version", default="v3_compact", choices=("v1", "v2_compact", "v3_compact", "v4_wire"))
-    ap.add_argument("--strong-prompt-version", default="", choices=("", "v1", "v2_compact", "v3_compact", "v4_wire"), help="Optional override prompt version for strong tier (enables cross-protocol cascade)")
+    ap.add_argument(
+        "--prompt-version",
+        default="v3_compact",
+        choices=("v1", "v2_compact", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+    )
+    ap.add_argument(
+        "--strong-prompt-version",
+        default="",
+        choices=("", "v1", "v2_compact", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        help="Optional override prompt version for strong tier (enables cross-protocol cascade)",
+    )
+    ap.add_argument(
+        "--spec-mode",
+        default="english",
+        choices=("english", "rigspec_compiled", "rigspec_formal"),
+        help="System C Frontier->Puny specification protocol (english vs non-English RigSpec AST)",
+    )
     ap.add_argument("--enable-rig-trace", action="store_true")
     ap.add_argument("--use-rig-sketch", action="store_true")
     ap.add_argument("--rig-solver-budget-ms", type=float, default=50.0)
@@ -154,6 +171,7 @@ def main() -> int:
     fast_log = out_dir / f"{args.exp_id}.fast.log"
     strong_log = out_dir / f"{args.exp_id}.strong.log"
 
+    (ROOT / "data").mkdir(parents=True, exist_ok=True)
     harvest_path = ROOT / "data" / "rigsolver_repairs_riginfer.jsonl"
     traj_path = ROOT / "data" / "puny_trajectories_riginfer.jsonl"
     harvest_path.unlink(missing_ok=True)
@@ -220,17 +238,24 @@ def main() -> int:
     )
     sys_b_frontier_spec_out = count_bpe_tokens(sys_b_orders_text, args.strong_model)
 
-    # System C (Full Hierarchy: Frontier emits ONLY concise outer FeatureSpec -> Puny v0 expands DAG!)
-    sys_c_outer_spec_text = f"Goal: {goal}\n" + "\n".join(
-        f"- {s.fn_name}: {s.concise_brief}" for s in RIGINFER_NODE_SPECS
-    )
+    # System C (Full Hierarchy: Frontier emits ONLY concise outer FeatureSpec -> Puny expands DAG!)
+    if args.spec_mode in ("rigspec_compiled", "rigspec_formal"):
+        sys_c_outer_spec_text = RIGINFER_RIGSPEC_DELTA_MODULE
+        partial_edit_text = (
+            "@ptr f32*\n"
+            "@riginfer_dequant_q8_vec [i8*:qs]\n"
+            "if n<=0: ret\n"
+            "for i in 0..n: v=f32(qs[i]); dst[i]=v*scale"
+        )
+    else:
+        sys_c_outer_spec_text = f"Goal: {goal}\n" + "\n".join(
+            f"- {s.fn_name}: {s.concise_brief}" for s in RIGINFER_NODE_SPECS
+        )
+        partial_edit_text = (
+            "- riginfer_dequant_q8_vec: Dequantize n signed int8 bytes from qs[i] (shl 56/sar 56) "
+            "* scale into f32 dst[i]; return immediately when n <= 0."
+        )
     sys_c_frontier_spec_out = count_bpe_tokens(sys_c_outer_spec_text, args.strong_model)
-
-    # Partial edit Frontier spec (1-line update to 1 leaf function)
-    partial_edit_text = (
-        "- riginfer_dequant_q8_vec: Dequantize n signed int8 bytes from qs[i] (shl 56/sar 56) "
-        "* scale into f32 dst[i]; return immediately when n <= 0."
-    )
     sys_c_partial_frontier_out = count_bpe_tokens(partial_edit_text, args.strong_model)
 
     # ------------------------------------------------------------------
@@ -279,21 +304,34 @@ def main() -> int:
 
         frontier_fallback = ScriptedWorker(_frontier_fallback_fn)
 
-        feature_spec = FeatureSpec(
-            feature_id="riginfer_v0_block",
-            module_path=RIGINFER_FIXTURE,
-            goal=goal,
-            nodes=tuple(
-                NodeBrief(
-                    fn_name=s.fn_name,
-                    brief=s.concise_brief,
-                    check_name=s.check_name,
-                    deps=s.deps,
-                    acceptance_desc=s.acceptance_desc,
-                )
-                for s in RIGINFER_NODE_SPECS
-            ),
-        )
+        if args.spec_mode in ("rigspec_compiled", "rigspec_formal"):
+            feature_spec = FeatureSpec.from_rig_spec_module(
+                feature_id="riginfer_v0_block",
+                module_path=RIGINFER_FIXTURE,
+                rig_spec_text=RIGINFER_RIGSPEC_DELTA_MODULE,
+                check_names={s.fn_name: s.check_name for s in RIGINFER_NODE_SPECS},
+                acceptance_descs=(
+                    None
+                    if args.spec_mode == "rigspec_formal"
+                    else {s.fn_name: s.acceptance_desc for s in RIGINFER_NODE_SPECS}
+                ),
+            )
+        else:
+            feature_spec = FeatureSpec(
+                feature_id="riginfer_v0_block",
+                module_path=RIGINFER_FIXTURE,
+                goal=goal,
+                nodes=tuple(
+                    NodeBrief(
+                        fn_name=s.fn_name,
+                        brief=s.concise_brief,
+                        check_name=s.check_name,
+                        deps=s.deps,
+                        acceptance_desc=s.acceptance_desc,
+                    )
+                    for s in RIGINFER_NODE_SPECS
+                ),
+            )
 
         # --------------------------------------------------------------
         # Run System B: Direct Detailed WorkOrders -> Nano 2 + RigSolver (no RigBuild cache)
@@ -355,6 +393,7 @@ def main() -> int:
                 toolforge=tf_bridge,
                 max_attempts=3,
                 trajectory_log_path=traj_path,
+                spec_compile_mode=args.spec_mode,
             )
 
             rep_c_cold = puny_c.build(
@@ -404,18 +443,34 @@ def main() -> int:
             )
 
             # System C-Partial: 1-leaf spec edit (`riginfer_dequant_q8_vec`) -> Merkle DAG rebuilds only affected subgraph!
+            if args.spec_mode in ("rigspec_compiled", "rigspec_formal"):
+                from rigai.rig_spec import parse_rig_spec
+
+                parsed_partial = parse_rig_spec(partial_edit_text, rig_source=skeleton_text)
+                partial_node = NodeBrief(
+                    fn_name="riginfer_dequant_q8_vec",
+                    brief=parsed_partial.canonical_text(),
+                    check_name="riginfer-dequant-q8",
+                    formal_spec=parsed_partial.canonical_text(),
+                )
+                partial_override = puny_c.compile_contract_for_node(
+                    feature_spec,
+                    partial_node,
+                    "fn riginfer_dequant_q8_vec(%dst: ptr, %qs: ptr, %scale: f32, %n: i64) -> void",
+                    (),
+                )
+            else:
+                partial_override = (
+                    f"Module goal: {goal}\n"
+                    "Function behavior: Dequantize n signed int8 bytes from qs[i] (sign-extended via shl 56/sar 56) "
+                    "* scale into f32 dst[i]; return immediately when n <= 0.\n"
+                    "Edge cases: Verified on positive/negative (-128..127) bytes, n=0, and sentinel guards."
+                )
             rep_c_partial = puny_c.build(
                 feature_spec,
                 _make_worker(),
                 frontier_fallback=frontier_fallback,
-                contract_overrides={
-                    "riginfer_dequant_q8_vec": (
-                        f"Module goal: {goal}\n"
-                        "Function behavior: Dequantize n signed int8 bytes from qs[i] (sign-extended via shl 56/sar 56) "
-                        "* scale into f32 dst[i]; return immediately when n <= 0.\n"
-                        "Edge cases: Verified on positive/negative (-128..127) bytes, n=0, and sentinel guards."
-                    )
-                },
+                contract_overrides={"riginfer_dequant_q8_vec": partial_override},
                 outer_oracle_fn=run_riginfer_outer_oracle,
             )
             cp_esc_fns = [o.fn_name for o in rep_c_partial.node_outcomes if o.resolution == "frontier_escalated"]
@@ -437,6 +492,9 @@ def main() -> int:
 
         summary = {
             "exp_id": args.exp_id,
+            "spec_mode": args.spec_mode,
+            "prompt_version": args.prompt_version,
+            "strong_prompt_version": args.strong_prompt_version or args.prompt_version,
             "hardware_load": load_str,
             "vram_mib": vram,
             "compiler_revision": comp_rev,
