@@ -357,8 +357,20 @@ def sequence_token_logprobs(
     allowed token subset for `lp_masked`, cutting peak logit VRAM by >8x while giving bit-exact
     constrained-policy gradients at full speed even on 152k vocab.
     """
-    out = model(input_ids=input_ids, use_cache=False)
-    shift_logits = out.logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :]
+    amp_dtype = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8) else torch.float16
+    fwd_kw: dict[str, Any] = {"input_ids": input_ids, "use_cache": False}
+    use_keep = hasattr(model, "config")
+    if use_keep:
+        fwd_kw["logits_to_keep"] = comp_len + 1
+    if torch.cuda.is_available():
+        with torch.amp.autocast("cuda", dtype=amp_dtype):
+            out = model(**fwd_kw)
+    else:
+        out = model(**fwd_kw)
+    if use_keep and out.logits.shape[1] == comp_len + 1:
+        shift_logits = out.logits[:, :-1, :]
+    else:
+        shift_logits = out.logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :]
     targets = input_ids[:, prompt_len : prompt_len + comp_len]
     vocab_dim = int(shift_logits.shape[-1])
     raw_parts: list[torch.Tensor] = []

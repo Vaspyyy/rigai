@@ -259,12 +259,15 @@ def batch_loss(
     attn_mask: torch.Tensor | None,
     labels: torch.Tensor,
     first_col: int = 0,
+    amp_dtype: torch.dtype | None = None,
 ) -> tuple[torch.Tensor, int]:
     shift_labels = labels[:, 1:]
     seq_len = input_ids.shape[1]
     keep = max(2, seq_len - first_col)
     sub_labels = shift_labels[:, first_col:].contiguous()
-    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+    if amp_dtype is None:
+        amp_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+    with torch.amp.autocast("cuda", dtype=amp_dtype):
         kw = {"input_ids": input_ids, "logits_to_keep": keep}
         if attn_mask is not None:
             kw["attention_mask"] = attn_mask
