@@ -9,7 +9,9 @@ import urllib.error
 import urllib.request
 from typing import Callable, Literal, Protocol
 
-PromptVersion = Literal["v1", "v2", "nano", "v3_compact", "v4_wire"]
+PromptVersion = Literal[
+    "v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"
+]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
@@ -19,7 +21,7 @@ from rigai.rig_wire import wire_to_rig
 
 _FENCE_RE = re.compile(r"```(?:rigwire|wire|rig)?\s*\n(.*?)```", re.DOTALL)
 _WIRE_FENCE_RE = re.compile(r"```(?:rigwire|wire)\s*\n(.*?)```", re.DOTALL)
-_CLARIFY_RE = re.compile(r"^\s*CLARIFY:\s*([^\r\n]+)", re.MULTILINE)
+_CLARIFY_RE = re.compile(r"^\s*CLARIFY(?:\[(?P<tag>[A-Za-z0-9_.-]+)\])?:\s*(?P<q>[^\r\n]+)", re.MULTILINE)
 
 
 class WorkerBackend(Protocol):
@@ -176,6 +178,34 @@ If all required semantics are specified (including preconditions/`require`), out
 ONLY if a required semantic choice is genuinely unspecified (missing empty sentinel, rounding, layout/order, overflow/tie/boundary rule), output ONE line: CLARIFY: <concise question>"""
 
 
+_SYSTEM_PROMPT_V3_COMPACT_FORMAL = """@role rig-ssa-worker(rigc)
+@ssa def_once(%v); no:infix|infer|comments; lbl=col0(`entry:`), op=2sp; lit=0:i64,0:i32,0.0:f32,0.0:f64,1:bool; void=ret
+@int i64|i32: add sub mul div rem and or xor shl shr sar eq ne lt le gt ge | u: ult ule ugt uge udiv urem | b64: popcnt tzcnt lzcnt bswap
+@bool and.bool or.bool xor.bool (not=xor.bool %b, 1:bool); select.T %c, %t, %f
+@cast zext.i64 sext.i64 trunc.i32 sitofp.f32|f64 fptosi.i64|i32 fpext.f64 fptrunc.f32
+@flt f32|f64: add sub mul div min max fma sqrt abs floor ceil round trunc cmp
+@simd f32x4: add sub mul div min max fma abs floor dot3.f32 dot4.f32 cross3 length3.f32 normalize3 splat vec4 swizzle extract.f32 insert loadu storeu | f32x8: splat loadu storeu add sub mul fma min max abs
+@mem ptradd.ptr %p, %bytes (i64|f64=8, i32|f32=4, f32x4=16, byte=1); load/store.{i64,i32,f32,f64}; load8/store8.i64
+@call %r: T = call f(...); eff: pure(!store) no_alloc(!alloca) leaf(!call)
+@gpu %i: i64 = global_id 0:i64; guard ge.i64 %i, %n
+@cfg blk(%p: T): br %c, t(...), f(...)
+@out ```rig\n<body_only>\n``` | CLARIFY[<missing_rule>]: <item>"""
+
+
+_SYSTEM_PROMPT_V4_WIRE_FORMAL = """@role rig-wire-ssa-worker(rigc-wave2)
+@fmt entry=@0; blk=@k [T...]; slots=v0..v{p-1},v{p}..; omit:% = , ret_ty
+@wave2 elem_ptr.{i32,f32,i64,f64,ptr,f32x4,f32x8} min|max|umin|umax.{i64,i32} clamp.{i64,i32,f32,f64} uclamp.{i64,i32} abs.{i64,i32}
+@out ```rigwire\n<body_only>\n``` | CLARIFY[<missing_rule>]: <item>"""
+
+
+def is_wire_prompt_version(prompt_version: str) -> bool:
+    return prompt_version in ("v4_wire", "v4_wire_formal")
+
+
+def is_formal_prompt_version(prompt_version: str) -> bool:
+    return prompt_version in ("v3_compact_formal", "v4_wire_formal")
+
+
 def build_worker_messages(
     context: WorkerContext,
     *,
@@ -183,50 +213,82 @@ def build_worker_messages(
     prompt_version: PromptVersion = "v1",
 ) -> list[dict[str, str]]:
     wo = context.work_order
-    parts = [
-        f"Task: Replace ONLY the body of `{wo.scope.function_name}`.",
-        f"Required signature: params={list(wo.scope.expected_params)}, "
-        f"ret={wo.scope.expected_ret}, effects={list(wo.scope.expected_effects)}",
-        f"\nContract:\n{wo.contract}",
-        f"\nTarget function header (immutable):\n{context.target_header}",
-        f"\nCurrent function definition:\n{context.current_function_source}",
-    ]
-    if context.helper_signatures:
-        parts.append("\nAvailable helpers:\n" + "\n".join(context.helper_signatures))
-    if context.neighbor_sources:
-        parts.append(
-            "\nNeighboring function(s) showing module conventions:\n"
-            + "\n\n".join(context.neighbor_sources)
-        )
-    if wo.acceptance.description:
-        parts.append(f"\nAcceptance check ({wo.acceptance.check_name}):\n{wo.acceptance.description}")
+    wire_mode = is_wire_prompt_version(prompt_version)
+    formal_mode = is_formal_prompt_version(prompt_version)
 
-    if context.feedback is not None:
-        fb = context.feedback
-        if prompt_version in ("v3_compact", "v4_wire") or fb.failed_body is not None or fb.error_slice is not None:
+    if formal_mode:
+        eff_s = ",".join(wo.scope.expected_effects) if wo.scope.expected_effects else "-"
+        parts = [
+            f"@fn {wo.scope.function_name}",
+            f"@sig ({', '.join(wo.scope.expected_params)}) -> {wo.scope.expected_ret} [{eff_s}]",
+            f"@spec\n{wo.contract}",
+            f"@hdr\n{context.target_header}",
+            f"@cur\n{context.current_function_source}",
+        ]
+        if context.helper_signatures:
+            parts.append("@helpers\n" + "\n".join(context.helper_signatures))
+        if context.neighbor_sources:
+            parts.append("@neighbors\n" + "\n\n".join(context.neighbor_sources))
+        if wo.acceptance.description:
+            parts.append(f"@check {wo.acceptance.check_name}: {wo.acceptance.description}")
+        if context.feedback is not None:
             parts.append(
                 format_compact_repair_tail(
-                    fb,
-                    wire_mode=(prompt_version == "v4_wire"),
+                    context.feedback,
+                    wire_mode=wire_mode,
                     target_header=context.target_header,
+                    formal_mode=True,
                 )
             )
-        else:
-            fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
-            if fb.diagnostic:
-                fb_lines.append(f"Compiler diagnostic: {json.dumps(fb.diagnostic)}")
-            if fb.source_excerpt:
-                fb_lines.append(f"Source excerpt:\n{fb.source_excerpt}")
-            if fb.failing_input is not None:
-                fb_lines.append(
-                    f"Failing input: {json.dumps(fb.failing_input)} | "
-                    f"expected={fb.expected} | actual={fb.actual}"
+    else:
+        parts = [
+            f"Task: Replace ONLY the body of `{wo.scope.function_name}`.",
+            f"Required signature: params={list(wo.scope.expected_params)}, "
+            f"ret={wo.scope.expected_ret}, effects={list(wo.scope.expected_effects)}",
+            f"\nContract:\n{wo.contract}",
+            f"\nTarget function header (immutable):\n{context.target_header}",
+            f"\nCurrent function definition:\n{context.current_function_source}",
+        ]
+        if context.helper_signatures:
+            parts.append("\nAvailable helpers:\n" + "\n".join(context.helper_signatures))
+        if context.neighbor_sources:
+            parts.append(
+                "\nNeighboring function(s) showing module conventions:\n"
+                + "\n\n".join(context.neighbor_sources)
+            )
+        if wo.acceptance.description:
+            parts.append(f"\nAcceptance check ({wo.acceptance.check_name}):\n{wo.acceptance.description}")
+
+        if context.feedback is not None:
+            fb = context.feedback
+            if prompt_version in ("v3_compact", "v4_wire") or fb.failed_body is not None or fb.error_slice is not None:
+                parts.append(
+                    format_compact_repair_tail(
+                        fb,
+                        wire_mode=wire_mode,
+                        target_header=context.target_header,
+                    )
                 )
-            fb_lines.append("Provide a corrected replacement body only.")
-            parts.append("\n".join(fb_lines))
+            else:
+                fb_lines = [f"\nPrevious attempt failed ({fb.kind}): {fb.summary}"]
+                if fb.diagnostic:
+                    fb_lines.append(f"Compiler diagnostic: {json.dumps(fb.diagnostic)}")
+                if fb.source_excerpt:
+                    fb_lines.append(f"Source excerpt:\n{fb.source_excerpt}")
+                if fb.failing_input is not None:
+                    fb_lines.append(
+                        f"Failing input: {json.dumps(fb.failing_input)} | "
+                        f"expected={fb.expected} | actual={fb.actual}"
+                    )
+                fb_lines.append("Provide a corrected replacement body only.")
+                parts.append("\n".join(fb_lines))
 
     if raw_output:
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
+    elif prompt_version == "v4_wire_formal":
+        sys_prompt = _SYSTEM_PROMPT_V4_WIRE_FORMAL
+    elif prompt_version == "v3_compact_formal":
+        sys_prompt = _SYSTEM_PROMPT_V3_COMPACT_FORMAL
     elif prompt_version == "v4_wire":
         sys_prompt = _SYSTEM_PROMPT_V4_WIRE
     elif prompt_version == "v3_compact":
@@ -260,7 +322,8 @@ def parse_worker_text(
     if clarify_m:
         return WorkerCandidate(
             kind="clarify",
-            question=clarify_m.group(1).strip(),
+            question=clarify_m.group("q").strip(),
+            reason=clarify_m.group("tag"),
             usage=usage,
             raw_text=text,
             token_logprobs=token_logprobs,
@@ -426,7 +489,7 @@ class OpenAICompatWorker:
             usage,
             tuple(parsed_lps),
             target_header=context.target_header,
-            wire_mode=(pv == "v4_wire"),
+            wire_mode=is_wire_prompt_version(pv),
         )
 
 
