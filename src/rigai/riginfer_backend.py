@@ -9,8 +9,12 @@ of `llama-server` — and dynamically pick up newly promoted `RigInfer` binaries
 
 from __future__ import annotations
 
+import array
 import hashlib
+import heapq
 import json
+import math
+import random
 import re
 import struct
 import subprocess
@@ -19,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence
 
+from rigai.constrained_decode import ConstrainedMode, RigConstrainedDecoder, VocabConstraintIndex
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
 from rigai.rwt_model import read_rwtm_header
 from rigai.workers import PromptVersion, build_worker_messages, parse_worker_text
@@ -253,6 +258,89 @@ def _read_exact_stream(stream: Any, n: int) -> bytes:
     return b"".join(chunks)
 
 
+def sample_next_token(
+    logits: Sequence[float],
+    *,
+    temperature: float = 0.0,
+    top_p: float = 0.95,
+    top_k: int = 50,
+    rng: random.Random | None = None,
+    allowed_tokens: frozenset[int] | set[int] | None = None,
+    repetition_penalty: float = 1.0,
+    recent_tokens: Sequence[int] = (),
+) -> int:
+    """Fast pure-stdlib token sampler with optional grammar mask, top-K, top-P, and repetition penalty."""
+    vocab_n = len(logits)
+    if vocab_n == 0:
+        raise ValueError("Empty logits")
+
+    # Apply repetition penalty only to unique recent tokens inside candidate space
+    pen_map: dict[int, float] | None = None
+    if repetition_penalty > 1.0 and recent_tokens:
+        pen_map = {}
+        for rt in recent_tokens:
+            if 0 <= rt < vocab_n:
+                val = logits[rt]
+                pen_map[rt] = (val / repetition_penalty) if val > 0.0 else (val * repetition_penalty)
+
+    def _score(tid: int) -> float:
+        if pen_map is not None and tid in pen_map:
+            return pen_map[tid]
+        return logits[tid]
+
+    # Candidate token IDs (if grammar mask provided and non-empty, only score allowed IDs!)
+    cand_ids: Sequence[int] | frozenset[int] | set[int] | range
+    if allowed_tokens:
+        cand_ids = allowed_tokens
+    else:
+        cand_ids = range(vocab_n)
+
+    if temperature <= 0.0:
+        if pen_map is None:
+            return max(cand_ids, key=logits.__getitem__)
+        return max(cand_ids, key=_score)
+
+    k = max(1, int(top_k)) if top_k > 0 else vocab_n
+    if pen_map is None:
+        top_ids = heapq.nlargest(k, cand_ids, key=logits.__getitem__)
+        top_vals = [logits[i] for i in top_ids]
+    else:
+        top_ids = heapq.nlargest(k, cand_ids, key=_score)
+        top_vals = [_score(i) for i in top_ids]
+
+    if len(top_ids) == 1:
+        return int(top_ids[0])
+
+    inv_t = 1.0 / float(temperature)
+    mx = top_vals[0]
+    weights = [math.exp((v - mx) * inv_t) for v in top_vals]
+    total = sum(weights)
+    if total <= 0.0 or not math.isfinite(total):
+        return int(top_ids[0])
+
+    # Top-P (nucleus) truncation
+    if 0.0 < top_p < 1.0:
+        cum = 0.0
+        cut = len(weights)
+        thresh = top_p * total
+        for i, w in enumerate(weights):
+            cum += w
+            if cum >= thresh:
+                cut = i + 1
+                break
+        top_ids = top_ids[:cut]
+        weights = weights[:cut]
+        total = cum
+
+    r = (rng.random() if rng is not None else random.random()) * total
+    acc = 0.0
+    for tid, w in zip(top_ids, weights):
+        acc += w
+        if r <= acc:
+            return int(tid)
+    return int(top_ids[-1])
+
+
 class RigInferSession:
     """Persistent VRAM-resident `riginfer_engine_gpu` process keeping weights loaded across requests.
 
@@ -359,6 +447,137 @@ class RigInferSession:
             engine_sha256=self.engine_sha256,
             final_logits=logits,
         )
+
+    def step_logits(
+        self,
+        token_ids: Sequence[int],
+        *,
+        start_pos: int = 0,
+    ) -> tuple[array.array, float]:
+        """Run KV-preserving GPU forward (`flags=2`) starting at `start_pos` and return `(logits_f32, gpu_ms)`."""
+        if not token_ids:
+            raise ValueError("token_ids must be non-empty")
+        if start_pos < 0 or start_pos + len(token_ids) > self.max_seq_len:
+            raise ValueError(
+                f"step_logits out of bounds: start_pos={start_pos}, n={len(token_ids)}, max_seq={self.max_seq_len}"
+            )
+        if not self.is_alive():
+            self._start()
+        assert self._proc is not None and self._proc.stdin is not None and self._proc.stdout is not None
+
+        req = struct.pack(
+            "<4q",
+            len(token_ids),
+            int(start_pos),
+            self.max_seq_len,
+            2,
+        ) + struct.pack(f"<{len(token_ids)}q", *(int(t) for t in token_ids))
+        self._proc.stdin.write(req)
+        self._proc.stdin.flush()
+
+        hdr = _read_exact_stream(self._proc.stdout, 24)
+        if len(hdr) < 24:
+            err = ""
+            if self._proc.stderr is not None:
+                err = self._proc.stderr.read().decode("utf-8", errors="replace")[:400]
+            rc = self._proc.poll()
+            self.close()
+            raise RuntimeError(f"Persistent riginfer step_logits closed early (rc={rc}): {err}")
+
+        n_gen, pre_ns, _dec_ns = struct.unpack("<3q", hdr)
+        if n_gen != 0:
+            self.close()
+            raise RuntimeError(
+                f"Engine binary {self.engine_bin} returned n_gen={n_gen} for flags=2 (upgrade to v3_gpu_step)"
+            )
+        need_bytes = self.cfg.vocab_size * 4
+        lg_bytes = _read_exact_stream(self._proc.stdout, need_bytes)
+        if len(lg_bytes) != need_bytes:
+            self.close()
+            raise RuntimeError(f"Truncated step_logits payload: {len(lg_bytes)}/{need_bytes}")
+        lg = array.array("f")
+        lg.frombytes(lg_bytes)
+        return lg, pre_ns / 1e6
+
+    def generate_sampled(
+        self,
+        prompt_tokens: Sequence[int],
+        *,
+        max_new_tokens: int = 256,
+        temperature: float = 0.0,
+        top_p: float = 0.95,
+        top_k: int = 50,
+        seed: int = 0,
+        repetition_penalty: float = 1.0,
+        eos_token_id: int | None = None,
+        token_mask_fn: Callable[[list[int]], frozenset[int] | set[int] | None] | None = None,
+        stop_fn: Callable[[list[int]], bool] | None = None,
+        prefill_logits: array.array | None = None,
+    ) -> tuple[RigInferRunResult, array.array]:
+        """Step-by-step GPU generation supporting sampling, compiler logit masks, and zero-copy KV prefix reuse."""
+        if not prompt_tokens:
+            raise ValueError("prompt_tokens must be non-empty")
+        t_wall0 = time.perf_counter()
+        eos = int(eos_token_id) if eos_token_id is not None else int(self.cfg.eos_token_id)
+        rng = random.Random(int(seed))
+
+        if prefill_logits is None:
+            cur_logits, prefill_ms = self.step_logits(prompt_tokens, start_pos=0)
+            saved_prefill_logits = cur_logits
+        else:
+            cur_logits = prefill_logits
+            saved_prefill_logits = prefill_logits
+            prefill_ms = 0.0
+
+        gen_ids: list[int] = []
+        decode_gpu_ms = 0.0
+        t_dec0 = time.perf_counter()
+        n_prompt = len(prompt_tokens)
+        max_new = max(0, int(max_new_tokens))
+
+        for step in range(max_new):
+            allowed = token_mask_fn(gen_ids) if token_mask_fn is not None else None
+            recent = gen_ids[-64:] if repetition_penalty > 1.0 else ()
+            nxt = sample_next_token(
+                cur_logits,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                rng=rng,
+                allowed_tokens=allowed,
+                repetition_penalty=repetition_penalty,
+                recent_tokens=recent,
+            )
+            gen_ids.append(nxt)
+            if nxt == eos or (step + 1) >= max_new:
+                break
+            if stop_fn is not None and stop_fn(gen_ids):
+                break
+            if n_prompt + step + 1 >= self.max_seq_len:
+                break
+            cur_logits, step_ms = self.step_logits((nxt,), start_pos=n_prompt + step)
+            decode_gpu_ms += step_ms
+
+        decode_wall_ms = (time.perf_counter() - t_dec0) * 1000.0
+        wall_ms = (time.perf_counter() - t_wall0) * 1000.0
+        n_gen = len(gen_ids)
+        eff_dec_ms = max(decode_gpu_ms, decode_wall_ms)
+        prompt_tok_s = (n_prompt / (prefill_ms / 1000.0)) if prefill_ms > 0.0 else None
+        decode_tok_s = (n_gen / (eff_dec_ms / 1000.0)) if (eff_dec_ms > 0.0 and n_gen > 0) else None
+        res = RigInferRunResult(
+            generated_tokens=tuple(gen_ids),
+            prompt_tokens=n_prompt,
+            completion_tokens=n_gen,
+            prefill_ms=round(prefill_ms, 3),
+            decode_ms=round(eff_dec_ms, 3),
+            wall_ms=round(wall_ms, 3),
+            prompt_tok_s=round(prompt_tok_s, 2) if prompt_tok_s is not None else None,
+            decode_tok_s=round(decode_tok_s, 2) if decode_tok_s is not None else None,
+            engine_path=str(self.engine_bin),
+            engine_sha256=self.engine_sha256,
+            final_logits=None,
+        )
+        return res, saved_prefill_logits
 
     def close(self) -> None:
         proc = self._proc
@@ -492,6 +711,13 @@ class RigInferWorker:
         timeout_s: float = 120.0,
         persistent: bool = False,
         extra_args: Sequence[str] = (),
+        temperature: float = 0.0,
+        top_p: float = 0.95,
+        top_k: int = 50,
+        seed: int = 0,
+        repetition_penalty: float = 1.0,
+        constrained_mode: ConstrainedMode = "none",
+        stop_on_fence_close: bool = True,
     ) -> None:
         if engine_bin is None and engine_bin_resolver is None:
             raise ValueError("Provide either engine_bin or engine_bin_resolver")
@@ -506,8 +732,17 @@ class RigInferWorker:
         self.timeout_s = timeout_s
         self.persistent = persistent
         self.extra_args = tuple(str(a) for a in extra_args)
+        self.temperature = float(temperature)
+        self.top_p = float(top_p)
+        self.top_k = int(top_k)
+        self.seed = int(seed)
+        self.repetition_penalty = float(repetition_penalty)
+        self.constrained_mode: ConstrainedMode = constrained_mode
+        self.stop_on_fence_close = bool(stop_on_fence_close)
         self.last_run: RigInferRunResult | None = None
+        self.last_mask_hits: int = 0
         self._session: RigInferSession | None = None
+        self._call_counter: int = 0
 
     def resolve_engine_bin(self) -> Path:
         if self._engine_bin_resolver is not None:
@@ -526,46 +761,94 @@ class RigInferWorker:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def propose(self, context: WorkerContext) -> WorkerCandidate:
-        messages = build_worker_messages(
-            context,
-            raw_output=self.raw_output,
-            prompt_version=self.prompt_version,
-        )
-        prompt_ids = self.tokenizer.encode_chat(messages)
-        resolved = self.resolve_engine_bin().resolve()
-        if self.persistent:
-            want_sha = sha256_file(resolved)
-            need_seq = len(prompt_ids) + self.max_new_tokens + 64
-            if (
-                self._session is None
-                or not self._session.is_alive()
-                or self._session.engine_sha256 != want_sha
-                or need_seq > self._session.max_seq_len
-            ):
-                self.close()
-                self._session = RigInferSession(
-                    resolved,
-                    self.model_path,
-                    max_seq_len=max(self.max_seq_len, need_seq),
-                    extra_args=self.extra_args,
-                )
-            run_res = self._session.generate(prompt_ids, max_new_tokens=self.max_new_tokens)
-        else:
-            run_res = run_riginfer_engine(
+    def _ensure_session(self, resolved: Path, need_seq: int) -> RigInferSession:
+        want_sha = sha256_file(resolved)
+        if (
+            self._session is None
+            or not self._session.is_alive()
+            or self._session.engine_sha256 != want_sha
+            or need_seq > self._session.max_seq_len
+        ):
+            self.close()
+            self._session = RigInferSession(
                 resolved,
                 self.model_path,
-                prompt_ids,
-                max_new_tokens=self.max_new_tokens,
-                timeout_s=self.timeout_s,
+                max_seq_len=max(self.max_seq_len, need_seq),
                 extra_args=self.extra_args,
             )
+        return self._session
+
+    def _make_step_hooks(
+        self,
+        context: WorkerContext,
+        constrained_mode: ConstrainedMode,
+    ) -> tuple[
+        Callable[[list[int]], frozenset[int] | None] | None,
+        Callable[[list[int]], bool] | None,
+        RigConstrainedDecoder | None,
+    ]:
+        use_mask = constrained_mode != "none" and self.prompt_version != "v4_wire" and bool(context.target_header)
+        vidx = VocabConstraintIndex.from_tokenizer(self.tokenizer) if (use_mask or self.stop_on_fence_close) else None
+        decoder: RigConstrainedDecoder | None = None
+        if use_mask and vidx is not None:
+            decoder = RigConstrainedDecoder(
+                vidx,
+                context.target_header,
+                mode=constrained_mode,
+                is_kernel=context.work_order.scope.is_kernel,
+            )
+
+        # Track decoded string incrementally in O(1) per token!
+        state: list[Any] = [0, ""]  # [last_len, decoded_text]
+
+        def _sync_text(gen_ids: list[int]) -> str:
+            prev_n = state[0]
+            if len(gen_ids) < prev_n:
+                state[0] = 0
+                state[1] = ""
+                prev_n = 0
+            if len(gen_ids) > prev_n:
+                if vidx is not None:
+                    piece = "".join(vidx.id_to_text.get(tid, "") for tid in gen_ids[prev_n:])
+                else:
+                    piece = self.tokenizer.decode(gen_ids[prev_n:], skip_special_tokens=True)
+                state[1] += piece
+                state[0] = len(gen_ids)
+            return state[1]
+
+        mask_fn: Callable[[list[int]], frozenset[int] | None] | None = None
+        if decoder is not None:
+            def _mask(gen_ids: list[int]) -> frozenset[int] | None:
+                return decoder.allowed_tokens(_sync_text(gen_ids))
+            mask_fn = _mask
+
+        stop_fn: Callable[[list[int]], bool] | None = None
+        if self.stop_on_fence_close:
+            def _stop(gen_ids: list[int]) -> bool:
+                txt = _sync_text(gen_ids)
+                if "```" in txt:
+                    first = txt.find("```")
+                    nl = txt.find("\n", first)
+                    if nl != -1 and "```" in txt[nl + 1 :]:
+                        return True
+                return False
+            stop_fn = _stop
+
+        return mask_fn, stop_fn, decoder
+
+    def _run_to_candidate(
+        self,
+        run_res: RigInferRunResult,
+        context: WorkerContext,
+        *,
+        cached_tokens: int = 0,
+    ) -> WorkerCandidate:
         self.last_run = run_res
         text = self.tokenizer.decode(run_res.generated_tokens, skip_special_tokens=True)
         usage = TokenUsage(
             prompt_tokens=run_res.prompt_tokens,
             completion_tokens=run_res.completion_tokens,
-            cached_tokens=0,
+            cached_tokens=cached_tokens,
             decode_ms=run_res.decode_ms,
             ttft_ms=run_res.prefill_ms,
             prompt_tok_s=run_res.prompt_tok_s,
@@ -577,6 +860,112 @@ class RigInferWorker:
             target_header=context.target_header,
             wire_mode=(self.prompt_version == "v4_wire"),
         )
+
+    def propose(self, context: WorkerContext) -> WorkerCandidate:
+        messages = build_worker_messages(
+            context,
+            raw_output=self.raw_output,
+            prompt_version=self.prompt_version,
+        )
+        prompt_ids = self.tokenizer.encode_chat(messages)
+        resolved = self.resolve_engine_bin().resolve()
+        need_step = (
+            self.temperature > 0.0
+            or self.constrained_mode != "none"
+            or self.repetition_penalty > 1.0
+        )
+        self._call_counter += 1
+        self.last_mask_hits = 0
+
+        if self.persistent or need_step:
+            need_seq = len(prompt_ids) + self.max_new_tokens + 64
+            sess = self._ensure_session(resolved, need_seq)
+            if need_step:
+                mask_fn, stop_fn, decoder = self._make_step_hooks(context, self.constrained_mode)
+                run_res, _ = sess.generate_sampled(
+                    prompt_ids,
+                    max_new_tokens=self.max_new_tokens,
+                    temperature=self.temperature,
+                    top_p=self.top_p,
+                    top_k=self.top_k,
+                    seed=self.seed + self._call_counter - 1,
+                    repetition_penalty=self.repetition_penalty,
+                    eos_token_id=self.tokenizer.eos_token_id,
+                    token_mask_fn=mask_fn,
+                    stop_fn=stop_fn,
+                )
+                self.last_mask_hits = decoder.mask_hits if decoder is not None else 0
+            else:
+                run_res = sess.generate(prompt_ids, max_new_tokens=self.max_new_tokens)
+            if not self.persistent:
+                self.close()
+        else:
+            run_res = run_riginfer_engine(
+                resolved,
+                self.model_path,
+                prompt_ids,
+                max_new_tokens=self.max_new_tokens,
+                timeout_s=self.timeout_s,
+                extra_args=self.extra_args,
+            )
+        return self._run_to_candidate(run_res, context)
+
+    def propose_batch(
+        self,
+        context: WorkerContext,
+        n: int = 8,
+        *,
+        temperature: float = 0.65,
+        top_p: float = 0.95,
+        top_k: int = 50,
+        base_seed: int = 100,
+        repetition_penalty: float = 1.05,
+        constrained_mode: ConstrainedMode | None = None,
+        include_greedy_first: bool = True,
+        early_stop_fn: Callable[[WorkerCandidate], bool] | None = None,
+    ) -> list[WorkerCandidate]:
+        """Generate `n` diverse candidates sharing ONE VRAM KV-cache prefill (`flags=2`)."""
+        messages = build_worker_messages(
+            context,
+            raw_output=self.raw_output,
+            prompt_version=self.prompt_version,
+        )
+        prompt_ids = self.tokenizer.encode_chat(messages)
+        resolved = self.resolve_engine_bin().resolve()
+        need_seq = len(prompt_ids) + self.max_new_tokens + 64
+        sess = self._ensure_session(resolved, need_seq)
+        cmode = constrained_mode if constrained_mode is not None else self.constrained_mode
+
+        candidates: list[WorkerCandidate] = []
+        prefill_logits: array.array | None = None
+        for idx in range(max(1, int(n))):
+            eff_temp = 0.0 if (idx == 0 and include_greedy_first) else float(temperature)
+            mask_fn, stop_fn, decoder = self._make_step_hooks(context, cmode)
+            run_res, prefill_logits = sess.generate_sampled(
+                prompt_ids,
+                max_new_tokens=self.max_new_tokens,
+                temperature=eff_temp,
+                top_p=top_p,
+                top_k=top_k,
+                seed=int(base_seed) + idx,
+                repetition_penalty=repetition_penalty,
+                eos_token_id=self.tokenizer.eos_token_id,
+                token_mask_fn=mask_fn,
+                stop_fn=stop_fn,
+                prefill_logits=prefill_logits,
+            )
+            self.last_mask_hits = decoder.mask_hits if decoder is not None else 0
+            cand = self._run_to_candidate(
+                run_res,
+                context,
+                cached_tokens=len(prompt_ids) if idx > 0 else 0,
+            )
+            candidates.append(cand)
+            if early_stop_fn is not None and early_stop_fn(cand):
+                break
+        if not self.persistent:
+            self.close()
+        return candidates
 
 
 # ---------------------------------------------------------------------------

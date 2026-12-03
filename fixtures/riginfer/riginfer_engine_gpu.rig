@@ -1182,8 +1182,12 @@ handle_req(%rh: ptr):
   %max_new: i64 = load.i64 %rh_mn
   %rh_dl: ptr = ptradd.ptr %rh, 24:i64
   %dump_logits: i64 = load.i64 %rh_dl
+  %is_step: bool = eq.i64 %dump_logits, 2:i64
+  %start_pos: i64 = select.i64 %is_step, %max_new, 0:i64
   %bad_np: bool = le.i64 %n_prompt, 0:i64
-  br %bad_np, exit_ok, check_bounds
+  %bad_sp: bool = lt.i64 %start_pos, 0:i64
+  %bad_req: bool = or.bool %bad_np, %bad_sp
+  br %bad_req, exit_ok, check_bounds
 check_bounds:
   %tot_need: i64 = add.i64 %n_prompt, %max_new
   %too_long: bool = gt.i64 %tot_need, %max_seq
@@ -1216,10 +1220,16 @@ pre_rebegin(%rpi: i64, %rptok: i64, %rpi2: i64, %rwlg: i64):
   call gpu_begin_large(%g)
   br pre_queue(%rpi, %rptok, %rpi2, %rwlg, 0:i64)
 pre_queue(%qpi: i64, %qptok: i64, %qpi2: i64, %qwlg: i64, %qrecs: i64):
-  %qrc: i64 = call gpu_queue_forward_token(%rt, %qptok, %qpi, %qwlg)
+  %qpos: i64 = add.i64 %start_pos, %qpi
+  %qrc: i64 = call gpu_queue_forward_token(%rt, %qptok, %qpos, %qwlg)
   %qrecs2: i64 = add.i64 %qrecs, %recs_per_tok
   %pmore: bool = lt.i64 %qpi2, %n_prompt
-  br %pmore, prefill_loop(%qpi2, %qrecs2), prefill_submit
+  br %pmore, prefill_loop(%qpi2, %qrecs2), prefill_maybe_copy
+prefill_maybe_copy:
+  br %is_step, prefill_copy_logits, prefill_submit
+prefill_copy_logits:
+  %sclc: i64 = call gpu_add_copy(%g, %haddr, %vlg, %vb0)
+  br prefill_submit
 prefill_submit:
   %psrc: i64 = call gpu_submit(%g)
   %pbad2: bool = ne.i64 %psrc, 0:i64
@@ -1228,7 +1238,9 @@ prefill_done:
   %t_pre1: i64 = call clock_mono_ns()
   %prefill_ns: i64 = sub.i64 %t_pre1, %t_pre0
   %t_dec0: i64 = call clock_mono_ns()
-  %has_gen: bool = gt.i64 %max_new, 0:i64
+  %not_step: bool = xor.bool %is_step, 1:bool
+  %want_dec: bool = gt.i64 %max_new, 0:i64
+  %has_gen: bool = and.bool %not_step, %want_dec
   br %has_gen, decode_loop(0:i64, %n_prompt), decode_done(0:i64)
 
 decode_loop(%step: i64, %pos: i64):
@@ -1268,6 +1280,8 @@ write_gen:
   %wr1: i64 = call write_exact(1:i64, %gen_buf, %gb_out)
   br maybe_logits
 maybe_logits:
+  br %is_step, wr_logits, maybe_dl_normal
+maybe_dl_normal:
   %do_dl: bool = ne.i64 %dump_logits, 0:i64
   br %do_dl, dl_logits, next_req
 dl_logits:

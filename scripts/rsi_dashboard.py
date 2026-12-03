@@ -149,7 +149,7 @@ def _collect_active_log(tasks_dir: Path) -> dict[str, Any]:
         raw = txt
         if any(
             k in txt
-            for k in ("[P2 ", "[P3 ", "Starting qlora", "Starting lora", "bucket=", "STAGE-2", "Phase D")
+            for k in ("[P0 ", "[P2 ", "[P3 ", "Starting qlora", "Starting lora", "bucket=", "STAGE-2", "Phase D")
         ):
             break
     if newest is None:
@@ -171,8 +171,28 @@ def _collect_active_log(tasks_dir: Path) -> dict[str, Any]:
         info["progress_detail"] = f"Optimizer step {cur} / {tot}"
         return info
 
-    # P2/P3 cycle phases (4 major phases: Stage-1, Stage-2, Puny Harvest, Phase D1/D2)
+    # P0 Factorial Ablation progress (`[P0 Arm 1/6: A]` + `[P0 A 3/9]`)
     full_txt = "\n".join(lines)
+    p0_arms = re.findall(r"\[P0 Arm (\d+)/(\d+):\s*([^\]]+)\]", full_txt)
+    if p0_arms:
+        cur_arm_i, tot_arms, cur_arm_name = int(p0_arms[-1][0]), max(1, int(p0_arms[-1][1])), p0_arms[-1][2].strip()
+        p0_nodes = re.findall(r"\[P0\s+(\S+)\s+(\d+)/9\]\s+(\S+)\s+(\S+)", full_txt)
+        done_in_cur = sum(1 for a, _, _, _ in p0_nodes if a == cur_arm_name)
+        total_slots = tot_arms * 9
+        done_slots = (cur_arm_i - 1) * 9 + done_in_cur
+        if "Saved P0 Factorial Ablation report" in full_txt:
+            info["phase_label"] = "P0 Factorial Ablation Complete!"
+            info["progress_pct"] = 100.0
+            info["active"] = False
+            info["progress_detail"] = f"All {tot_arms} arms complete ({total_slots}/{total_slots} runs)"
+        else:
+            last_fn = f" ({p0_nodes[-1][2]} -> {p0_nodes[-1][3]})" if p0_nodes else ""
+            info["phase_label"] = f"P0 Factorial Ablation — Arm {cur_arm_i}/{tot_arms}: {cur_arm_name}"
+            info["progress_pct"] = min(99.5, round(100.0 * done_slots / max(1, total_slots), 1))
+            info["progress_detail"] = f"Arm {cur_arm_name}: {done_in_cur}/9 nodes ({done_slots}/{total_slots} total){last_fn}"
+        return info
+
+    # P2/P3 cycle phases (4 major phases: Stage-1, Stage-2, Puny Harvest, Phase D1/D2)
     if "[P2 Stage-1" in full_txt or "[P2 Unseen Stage-2" in full_txt or "[P3 Phase D" in full_txt:
         done_phases = 0.0
         total_phases = 4.0
@@ -278,6 +298,21 @@ def _collect_stage2_matrix(rsi_dir: Path) -> list[dict[str, Any]]:
             p2["stage2_unseen_benchmark"].get("nodes", []),
             "p2_v7k_true_s80_cycle_report.json",
         )
+
+    p0 = _read_json(rsi_dir / "p0_factorial_ablation_stage2.json")
+    if isinstance(p0, dict) and isinstance(p0.get("arms"), dict):
+        for arm_name, arm_data in p0["arms"].items():
+            nodes = arm_data.get("nodes", [])
+            norm_nodes = [
+                {
+                    "fn_name": n["fn_name"],
+                    "oracle_ok": bool(n.get("oracle_passed")),
+                    "compile_ok": bool(n.get("compile_ok")),
+                    "bucket": n.get("rescued_by") or ("passed" if n.get("oracle_passed") else "fail"),
+                }
+                for n in nodes
+            ]
+            _add_row(f"P0 Arm {arm_name} (7B-true-s80)", norm_nodes, "p0_factorial_ablation_stage2.json")
     return rows
 
 
