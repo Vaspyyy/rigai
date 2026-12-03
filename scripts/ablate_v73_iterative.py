@@ -92,22 +92,26 @@ def render_module(rec: dict[str, Any], body: str) -> str:
     return f"{head}{hdr} {{\n{body.strip()}\n}}\n"
 
 
-def build_base_user_prompt(rec: dict[str, Any], current_body: str) -> str:
+def build_base_user_prompt(rec: dict[str, Any], current_body: str, *, include_body: bool = True) -> str:
     hdr = render_header(rec)
     imports = rec.get("imports") or []
     imp_prefix = "".join(f'import "{imp}"\n' for imp in imports)
     if imp_prefix:
         imp_prefix += "\n"
-    cur_def = f"{imp_prefix}{hdr} {{\n{current_body.strip()}\n}}"
     param_types = [p[1] for p in rec["params"]]
-    return (
+    base = (
         f"Task: Replace ONLY the body of `{rec['fn_name']}`.\n"
         f"Required signature: params={param_types}, ret={rec['ret']}, effects={list(rec.get('effects') or ())}\n\n"
         f"Contract:\n{rec['contract']}\n\n"
         f"Target function header (immutable):\n{hdr}\n\n"
-        f"Current function definition:\n{cur_def}\n\n"
-        f"Acceptance check ({rec['prob_id']}):\n{rec.get('acceptance_desc', '')}"
     )
+    if include_body:
+        cur_def = f"{imp_prefix}{hdr} {{\n{current_body.strip()}\n}}"
+        base += f"Current function definition:\n{cur_def}\n\n"
+    elif imp_prefix:
+        base += f"Module imports:\n{imp_prefix}\n"
+    base += f"Acceptance check ({rec['prob_id']}):\n{rec.get('acceptance_desc', '')}"
+    return base
 
 
 def evaluate_task_candidate(
@@ -250,13 +254,20 @@ def evaluate_task_candidate(
             )
 
         if rr.returncode != 0 or len(rr.stdout) != n_exp * 8:
+            sig_hint = ""
+            if rr.returncode in (134, -6):
+                sig_hint = " (SIGABRT: stack-guard or buffer guard-byte overrun — check loop/SIMD tail bounds so stores never write past `n`)"
+            elif rr.returncode in (139, -11):
+                sig_hint = " (SIGSEGV: out-of-bounds or invalid pointer dereference)"
+            elif rr.returncode in (136, -8):
+                sig_hint = " (SIGFPE: integer division/remainder by zero)"
             return (
                 OracleSummary(
                     compile_ok=True,
                     spirv_ok=spv_ok,
                     cases_total=n_exp,
                     reason=f"run_fail_rc{rr.returncode}",
-                    compile_error=f"Runtime exit={rr.returncode} stdout_bytes={len(rr.stdout)} (expected {n_exp*8})",
+                    compile_error=f"Runtime exit={rr.returncode}{sig_hint}; stdout_bytes={len(rr.stdout)} (expected {n_exp*8})",
                 ),
                 PerfSummary(measured=False, reason="run_fail"),
             )
@@ -512,12 +523,18 @@ def run_arm_on_task(
             diag_txt = ""
         else:
             parent = lineage.select_next_parent()
-            use_patch = (arm in ("localized_patch_repair", "profile_guided_opt")) and parent.oracle.compile_ok and (
-                parent.node_id != "c0" or is_opt
-            )
+            # Arm 3 (`localized_patch_repair`): always request localized rigpatch on compiling parents.
+            # Arm 4 (`profile_guided_opt`): use constrained full-body for structural scalar->SIMD
+            # rewrites from root `c0`, and surgical localized patching on compiling child repairs!
+            if arm == "localized_patch_repair":
+                use_patch = parent.oracle.compile_ok and (parent.node_id != "c0" or is_opt)
+            elif arm == "profile_guided_opt":
+                use_patch = parent.oracle.compile_ok and parent.node_id != "c0" and (not parent.oracle.oracle_ok)
+            else:
+                use_patch = False
             profile_guided = arm == "profile_guided_opt"
             if parent.node_id == "c0" and not is_opt:
-                user_txt = build_base_user_prompt(rec, parent.body)
+                user_txt = build_base_user_prompt(rec, parent.body, include_body=True)
                 fb_level = "L1_concise"
                 diag_txt = ""
             else:
@@ -530,7 +547,8 @@ def run_arm_on_task(
                     localized_patch=use_patch,
                     profile_guided=profile_guided,
                 )
-                user_txt = build_base_user_prompt(rec, parent.body) + "\n\n" + diag_txt
+                # Omit duplicate body in base prompt since progressive feedback carries the working parent!
+                user_txt = build_base_user_prompt(rec, parent.body, include_body=False) + "\n\n" + diag_txt
 
         msgs = [
             {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
@@ -545,7 +563,7 @@ def run_arm_on_task(
             use_constrained_rig=(not use_patch),
             seed=100 + step_idx,
             greedy=(step_idx == 1),
-            max_new_tokens=min(1280 if not use_patch else 512, rem_tok),
+            max_new_tokens=min(1280 if not use_patch else 960, rem_tok),
         )
 
         if use_patch:

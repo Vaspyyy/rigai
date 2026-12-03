@@ -249,7 +249,7 @@ def _rollout_multiturn_group(
                     localized_patch=use_patch,
                     profile_guided=True,
                 )
-                user_txt = build_base_user_prompt(rec, parent.body) + "\n\n" + diag
+                user_txt = build_base_user_prompt(rec, parent.body, include_body=False) + "\n\n" + diag
             msgs = [
                 {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
                 {"role": "user", "content": user_txt},

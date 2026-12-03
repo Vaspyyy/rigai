@@ -373,8 +373,8 @@ def test_ablation_runner_enforces_matched_budget_across_all_4_arms() -> None:
 
     def mock_gen(msgs, **kw):
         user = msgs[-1]["content"]
-        # Profile-guided localized patch recognizes hoistable / 0 SIMD ops and emits SIMD upgrade!
-        if "0 SIMD ops" in user and kw.get("use_constrained_rig") is False:
+        # Profile-guided arm receives concise IR profile ("0 SIMD ops") and emits SIMD upgrade!
+        if "0 SIMD ops" in user:
             return f"```rig\n{_SIMD_HOISTED_BODY}\n```", 150, 120, 500.0
         return f"```rig\n{_SCALAR_LOOP_BODY}\n```", 150, 120, 500.0
 
