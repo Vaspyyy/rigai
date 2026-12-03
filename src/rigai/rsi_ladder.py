@@ -291,10 +291,15 @@ def build_rsi_ladder_rungs() -> tuple[RSILadderRung, ...]:
     )
 
 
-def _check_quiet():
-    quiet, status = check_pulse_quiet()
-    if not quiet or status == "pulse_not_found":
-        raise RuntimeError(f"Cannot certify a performance run: {status}")
+def _check_quiet(wait_s: float = 0.0):
+    deadline = time.monotonic() + max(0.0, wait_s)
+    while True:
+        quiet, status = check_pulse_quiet()
+        if quiet and status != "pulse_not_found":
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Cannot certify a performance run: {status}")
+        time.sleep(1.5)
 
 
 class _SuppliedCandidate:
@@ -407,7 +412,7 @@ class RSILadderRunner:
             return int(passed), 1
 
         if self.require_quiet or rung.gpu:
-            _check_quiet()
+            _check_quiet(wait_s=15.0)
         promoter = RuntimePromoter(
             RuntimeRegistry(directory / "registry"),
             rigc_bin=self.rigc,
@@ -483,8 +488,13 @@ class RSILadderRunner:
             if controls:
                 candidates = [WorkerCandidate("patch", rung.reference_optimized_body)]
             else:
-                if self.require_quiet or rung.gpu:
-                    _check_quiet()
+                if attempt == 1 and (self.require_quiet or rung.gpu):
+                    _check_quiet(wait_s=15.0)
+                print(
+                    f"[RSI Ladder Rung {rung.number}/5: {rung.rung_id}] attempt {attempt} "
+                    f"(samples={self.samples}, mode={self.constrained_mode}) ...",
+                    flush=True,
+                )
                 batch = getattr(worker, "propose_batch", None)
                 candidates = (
                     batch(
@@ -598,25 +608,32 @@ class RSILadderRunner:
         ):
             raise ValueError("Select distinct rungs from 1 to 5")
         rows = []
+        compiler_rev = get_rigc_git_revision(self.rigc)
         for number in selected:
             rung = by_number[number]
             with tempfile.TemporaryDirectory(prefix=rung.rung_id) as tmp:
                 start = time.monotonic()
-                rows.append(
-                    self._run_rung(
-                        rung, Path(tmp), worker, verify_controls, correctness_only
-                    )
+                row = self._run_rung(
+                    rung, Path(tmp), worker, verify_controls, correctness_only
                 )
-                rows[-1]["elapsed_ms"] = (time.monotonic() - start) * 1000
-        report = dict(
-            schema_version=1,
-            verify_controls=verify_controls,
-            correctness_only=correctness_only,
-            require_pulse_quiet_for_perf_gate=self.require_quiet,
-            compiler_revision=get_rigc_git_revision(self.rigc),
-            rungs=rows,
-        )
-        if out is not None:
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+                row["elapsed_ms"] = (time.monotonic() - start) * 1000
+                rows.append(row)
+            if not verify_controls:
+                print(
+                    f"[RSI Ladder Rung {rung.number}/5 DONE] {rung.rung_id}: "
+                    f"status={row['status']} speedup={row.get('speedup_x')} "
+                    f"cands={len(row.get('attempts', []))} ({row['elapsed_ms']/1000:.1f}s)",
+                    flush=True,
+                )
+            report = dict(
+                schema_version=1,
+                verify_controls=verify_controls,
+                correctness_only=correctness_only,
+                require_pulse_quiet_for_perf_gate=self.require_quiet,
+                compiler_revision=compiler_rev,
+                rungs=rows,
+            )
+            if out is not None:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         return report

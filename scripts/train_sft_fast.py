@@ -332,6 +332,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-model", required=True)
     ap.add_argument("--dataset", required=True)
+    ap.add_argument("--val-dataset", default="", help="Optional separate family-disjoint validation JSONL")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--mode", choices=("full-muon", "full-adamw", "lora-bf16", "qlora-4bit"), default="full-muon")
@@ -375,9 +376,13 @@ def main() -> int:
     records = [json.loads(ln) for ln in Path(args.dataset).read_text(encoding="utf-8").splitlines() if ln.strip()]
     rng = random.Random(args.seed)
     rng.shuffle(records)
-    val_n = max(48, min(64, len(records) // 25))
-    val_records = records[:val_n]
-    train_records = records[val_n:]
+    if args.val_dataset:
+        val_records = [json.loads(ln) for ln in Path(args.val_dataset).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        train_records = records
+    else:
+        val_n = max(48, min(64, len(records) // 25))
+        val_records = records[:val_n]
+        train_records = records[val_n:]
     if args.shuffle_seed:
         rng = random.Random(args.shuffle_seed)
     if args.sample_limit > 0 and len(train_records) > args.sample_limit:
