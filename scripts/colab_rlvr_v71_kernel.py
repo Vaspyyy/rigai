@@ -26,19 +26,27 @@ import os
 import random
 import re
 import shutil
+import statistics
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
 import torch
 import torch.nn.functional as F
 from peft import LoraConfig, PeftModel, get_peft_model
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer, LogitsProcessorList, StoppingCriteriaList
 
+from rigai.hf_constrained import (
+    FenceCloseStoppingCriteria,
+    RigConstrainedLogitsProcessor,
+    build_vocab_index_from_hf_tokenizer,
+)
+from rigai.rsi_ladder import _alpha_normalize_rig_body
 from rigai.weight_fingerprint import (
     compute_torch_backbone_fingerprint,
     write_adapter_base_fingerprint,
@@ -232,6 +240,99 @@ def score_rollout(
         frac = matched / max(1, n_exp)
         all_ok = (matched == n_exp) and (spv_ok is not False)
         if all_ok:
+            # Optimization-pair scoring: reject alpha-renames & reward genuine verified speedup / GPU vectorization!
+            if rec.get("is_optimization_pair"):
+                base_body = rec.get("baseline_body") or rec.get("stub_body") or ""
+                fn_params = tuple((p[0], p[1]) for p in rec["params"])
+                if base_body and _alpha_normalize_rig_body(body, fn_params) == _alpha_normalize_rig_body(
+                    base_body, fn_params
+                ):
+                    return {
+                        "reward": 0.25,
+                        "compile_ok": True,
+                        "spirv_ok": spv_ok,
+                        "oracle_ok": False,
+                        "frac": 1.0,
+                        "reason": "alpha_rename_baseline",
+                    }
+                if rec.get("require_vec4"):
+                    has_vec4 = "f32x4" in body and ("load.f32x4" in body or "loadu.f32x4" in body)
+                    if has_vec4:
+                        rew = 1.00 if closed else 0.95
+                        return {
+                            "reward": rew,
+                            "compile_ok": True,
+                            "spirv_ok": spv_ok,
+                            "oracle_ok": True,
+                            "frac": 1.0,
+                            "reason": "opt_ok_gpu_vec4",
+                        }
+                    return {
+                        "reward": 0.55,
+                        "compile_ok": True,
+                        "spirv_ok": spv_ok,
+                        "oracle_ok": False,
+                        "frac": 1.0,
+                        "reason": "correct_but_scalar",
+                    }
+                bench_drv = rec.get("bench_driver")
+                if bench_drv:
+                    b_drv_p = tdir / "_bench.rig"
+                    b_drv_p.write_text(bench_drv, encoding="utf-8")
+                    cand_b = tdir / "bench_cand"
+                    base_b = tdir / "bench_base"
+                    # Compile candidate bench binary
+                    cp_c = subprocess.run(
+                        [str(rigc_bin), "--stack-guard", str(b_drv_p), "-o", str(cand_b)],
+                        cwd=tdir, capture_output=True, timeout=compile_timeout_s, check=False,
+                    )
+                    # Compile baseline bench binary
+                    mod_p.write_text(render_module(rec, base_body), encoding="utf-8")
+                    cp_b = subprocess.run(
+                        [str(rigc_bin), "--stack-guard", str(b_drv_p), "-o", str(base_b)],
+                        cwd=tdir, capture_output=True, timeout=compile_timeout_s, check=False,
+                    )
+                    if cp_c.returncode == 0 and cp_b.returncode == 0 and cand_b.is_file() and base_b.is_file():
+                        t_base, t_cand = [], []
+                        bench_ok = True
+                        for _ in range(3):
+                            try:
+                                tb0 = time.perf_counter()
+                                rb = subprocess.run([str(base_b)], cwd=tdir, capture_output=True, timeout=5.0, check=False)
+                                t_base.append((time.perf_counter() - tb0) * 1000.0)
+                                tc0 = time.perf_counter()
+                                rc = subprocess.run([str(cand_b)], cwd=tdir, capture_output=True, timeout=5.0, check=False)
+                                t_cand.append((time.perf_counter() - tc0) * 1000.0)
+                                if rb.returncode != 0 or rc.returncode != 0:
+                                    bench_ok = False
+                                    break
+                            except subprocess.TimeoutExpired:
+                                bench_ok = False
+                                break
+                        if bench_ok and t_base and t_cand:
+                            spd = statistics.median(t_base) / max(1e-6, statistics.median(t_cand))
+                            if spd < 1.05:
+                                return {
+                                    "reward": 0.55,
+                                    "compile_ok": True,
+                                    "spirv_ok": spv_ok,
+                                    "oracle_ok": False,
+                                    "frac": 1.0,
+                                    "speedup_x": round(spd, 3),
+                                    "reason": f"correct_no_speedup_{spd:.2f}x",
+                                }
+                            rew = 0.55 + 0.45 * min(1.0, (spd - 1.0) / 0.50)
+                            if not closed:
+                                rew *= 0.95
+                            return {
+                                "reward": round(rew, 4),
+                                "compile_ok": True,
+                                "spirv_ok": spv_ok,
+                                "oracle_ok": spd >= 1.15,
+                                "frac": 1.0,
+                                "speedup_x": round(spd, 3),
+                                "reason": f"opt_ok_{spd:.2f}x",
+                            }
             # Slight bonus requirement: clean closing fence gets full 1.00, unclosed gets 0.95
             rew = 1.00 if closed else 0.95
             return {"reward": rew, "compile_ok": True, "spirv_ok": spv_ok, "oracle_ok": True, "frac": 1.0, "reason": "ok"}
@@ -246,22 +347,61 @@ def sequence_token_logprobs(
     prompt_len: int,
     comp_len: int,
     chunk_size: int = 128,
-) -> torch.Tensor:
-    """Compute exact per-token logprobs for completion slice `[prompt_len : prompt_len + comp_len]`.
+    step_masks: list[frozenset[int] | None] | None = None,
+    mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] | None = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compute `(lp_raw, lp_masked)` per-token logprobs for `[prompt_len : prompt_len + comp_len]`.
 
-    Uses chunked fused cross_entropy to avoid materializing `[1, comp_len, vocab]` in FP32,
-    cutting peak logit VRAM by >8x on 24 GB GPUs with bit-exact math.
+    Uses chunked fused cross_entropy for `lp_raw` and cached GPU gathered logsumexp over ONLY the
+    allowed token subset for `lp_masked`, cutting peak logit VRAM by >8x while giving bit-exact
+    constrained-policy gradients at full speed even on 152k vocab.
     """
     out = model(input_ids=input_ids, use_cache=False)
     shift_logits = out.logits[:, prompt_len - 1 : prompt_len + comp_len - 1, :]
     targets = input_ids[:, prompt_len : prompt_len + comp_len]
-    parts: list[torch.Tensor] = []
+    vocab_dim = int(shift_logits.shape[-1])
+    raw_parts: list[torch.Tensor] = []
+    masked_parts: list[torch.Tensor] = []
+    if step_masks is not None and mask_cache is None:
+        mask_cache = OrderedDict()
     for s in range(0, comp_len, chunk_size):
         e = min(s + chunk_size, comp_len)
         sl = shift_logits[0, s:e, :].float()
         tg = targets[0, s:e]
-        parts.append(-F.cross_entropy(sl, tg, reduction="none"))
-    return torch.cat(parts, dim=0).unsqueeze(0)
+        lp_r = -F.cross_entropy(sl, tg, reduction="none")
+        raw_parts.append(lp_r)
+        if step_masks is None:
+            masked_parts.append(lp_r)
+        else:
+            m_row: list[torch.Tensor] = []
+            for local_i, abs_t in enumerate(range(s, e)):
+                allowed = step_masks[abs_t] if abs_t < len(step_masks) else None
+                tgt_id = int(tg[local_i].item())
+                if allowed is None or tgt_id not in allowed or len(allowed) >= vocab_dim:
+                    m_row.append(lp_r[local_i])
+                else:
+                    assert mask_cache is not None
+                    hit = mask_cache.get(allowed)
+                    if hit is not None:
+                        mask_cache.move_to_end(allowed)
+                        idx_t, pos_map = hit
+                    else:
+                        valid_ids = [tid for tid in allowed if tid < vocab_dim]
+                        pos_map = {tid: i for i, tid in enumerate(valid_ids)}
+                        idx_t = torch.tensor(valid_ids, dtype=torch.long, device=sl.device)
+                        mask_cache[allowed] = (idx_t, pos_map)
+                        if len(mask_cache) > 1024:
+                            mask_cache.popitem(last=False)
+                    pos = pos_map.get(tgt_id)
+                    if pos is None:
+                        m_row.append(lp_r[local_i])
+                    else:
+                        sub_logits = sl[local_i].index_select(0, idx_t)
+                        m_row.append(sub_logits[pos] - torch.logsumexp(sub_logits, dim=0))
+            masked_parts.append(torch.stack(m_row, dim=0))
+    lp_raw = torch.cat(raw_parts, dim=0).unsqueeze(0)
+    lp_masked = torch.cat(masked_parts, dim=0).unsqueeze(0)
+    return lp_raw, lp_masked
 
 
 def kl_schulman_k3(logp_cur: torch.Tensor, logp_ref: torch.Tensor) -> torch.Tensor:
@@ -287,6 +427,8 @@ def evaluate_val_pass1(
     max_new_tokens: int,
     pool: concurrent.futures.ThreadPoolExecutor,
     batch_size: int = 4,
+    vocab_idx: Any = None,
+    constrained_mode: str = "none",
 ) -> dict[str, Any]:
     model.eval()
     model.gradient_checkpointing_disable()
@@ -306,14 +448,25 @@ def evaluate_val_pass1(
         ]
         enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
         p_len = enc["input_ids"].shape[1]
-        gens = model.generate(
-            **enc,
+        gen_kwargs: dict[str, Any] = dict(
             max_new_tokens=max_new_tokens,
             do_sample=False,
             eos_token_id=tok.eos_token_id,
             pad_token_id=tok.pad_token_id,
             use_cache=True,
         )
+        if vocab_idx is not None:
+            proc = RigConstrainedLogitsProcessor(
+                vocab_idx,
+                [render_header(rec) for rec in chunk],
+                prompt_len=p_len,
+                mode=constrained_mode,
+                record_masks=False,
+                stop_on_fence_close=True,
+            )
+            gen_kwargs["logits_processor"] = LogitsProcessorList([proc])
+            gen_kwargs["stopping_criteria"] = StoppingCriteriaList([FenceCloseStoppingCriteria(proc)])
+        gens = model.generate(**enc, **gen_kwargs)
         raws = [tok.decode(gens[i, p_len:].tolist(), skip_special_tokens=True) for i in range(len(chunk))]
         futs = [
             pool.submit(score_rollout, rec, raw, rigc_bin=rigc_bin, spirv_val_bin=spirv_val_bin)
@@ -382,8 +535,10 @@ def main() -> int:
     ap.add_argument("--clip-eps", type=float, default=0.20)
     ap.add_argument("--grad-accum", type=int, default=2, help="Prompts accumulated per optimizer step")
     ap.add_argument("--eval-every", type=int, default=20)
-    ap.add_argument("--eval-n", type=int, default=20, help="Stratified holdout tasks across the 5 unseen val families")
+    ap.add_argument("--eval-n", type=int, default=21, help="Stratified holdout tasks across unseen val families")
     ap.add_argument("--save-every", type=int, default=20)
+    ap.add_argument("--constrained-mode", choices=["none", "opcode_only", "opcode_type_ssa"], default="none")
+    ap.add_argument("--opt-pair-ratio", type=float, default=0.5, help="Fraction of prompts sampled from optimization pairs when available")
     ap.add_argument("--seed", type=int, default=20261203)
     args = ap.parse_args()
 
@@ -458,8 +613,13 @@ def main() -> int:
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     trainable_params = [p for n, p in model.named_parameters() if p.requires_grad and "sft_ref" not in n]
-    print(f"[RLVR v7.1] Trainable LoRA params: {sum(p.numel() for p in trainable_params):,}", flush=True)
+    print(f"[RLVR] Trainable LoRA params: {sum(p.numel() for p in trainable_params):,} | constrained_mode={args.constrained_mode}", flush=True)
     optim = torch.optim.AdamW(trainable_params, lr=args.lr, weight_decay=0.01)
+
+    vocab_idx = build_vocab_index_from_hf_tokenizer(tok) if args.constrained_mode != "none" else None
+    mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] = OrderedDict()
+    if vocab_idx is not None:
+        print(f"[RLVR] Built HF VocabConstraintIndex ({len(vocab_idx.id_to_text)} tokens)", flush=True)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     metrics_log: list[dict[str, Any]] = []
@@ -472,6 +632,7 @@ def main() -> int:
         ev0 = evaluate_val_pass1(
             model, tok, val_tasks, rigc_bin=args.rigc_bin, spirv_val_bin=spirv_val_bin,
             max_new_tokens=args.max_new_tokens, pool=pool,
+            vocab_idx=vocab_idx, constrained_mode=args.constrained_mode,
         )
         ev0["step"] = 0
         eval_log.append(ev0)
@@ -484,11 +645,15 @@ def main() -> int:
             flush=True,
         )
 
-        # Balanced family-stratified curriculum order across training steps
+        # Balanced opt-pair + fresh curriculum scheduling
         rng = random.Random(args.seed + 7)
-        train_order = list(train_tasks)
-        rng.shuffle(train_order)
-        cursor = 0
+        train_opt = [t for t in train_tasks if t.get("is_optimization_pair")]
+        train_fresh = [t for t in train_tasks if not t.get("is_optimization_pair")]
+        rng.shuffle(train_opt)
+        rng.shuffle(train_fresh)
+        cur_opt = 0
+        cur_fresh = 0
+        print(f"[RLVR] Train split: {len(train_opt)} opt-pairs, {len(train_fresh)} fresh tasks (opt_ratio={args.opt_pair_ratio})", flush=True)
 
         optim.zero_grad(set_to_none=True)
         for step in range(1, args.steps + 1):
@@ -502,11 +667,19 @@ def main() -> int:
             active_groups = 0
 
             for ga in range(args.grad_accum):
-                if cursor >= len(train_order):
-                    rng.shuffle(train_order)
-                    cursor = 0
-                rec = train_order[cursor]
-                cursor += 1
+                pick_opt = bool(train_opt) and (not train_fresh or (ga % 2 == 0 and rng.random() < args.opt_pair_ratio * 2.0) or (args.grad_accum == 1 and rng.random() < args.opt_pair_ratio))
+                if pick_opt:
+                    if cur_opt >= len(train_opt):
+                        rng.shuffle(train_opt)
+                        cur_opt = 0
+                    rec = train_opt[cur_opt]
+                    cur_opt += 1
+                else:
+                    if cur_fresh >= len(train_fresh):
+                        rng.shuffle(train_fresh)
+                        cur_fresh = 0
+                    rec = train_fresh[cur_fresh]
+                    cur_fresh += 1
 
                 msgs = build_prompt_messages(rec)
                 p_txt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
@@ -514,25 +687,39 @@ def main() -> int:
                 p_ids = enc["input_ids"]
                 p_len = p_ids.shape[1]
 
-                # 1. Batched on-policy rollout generation (G copies) with KV cache
+                # 1. Batched on-policy rollout generation (G copies) with KV cache + Constrained Decoding v2
                 model.eval()
                 model.gradient_checkpointing_disable()
                 _set_use_cache(model, True)
                 model.set_adapter("default")
                 batch_in = p_ids.expand(args.group_size, -1).contiguous()
                 batch_mask = torch.ones_like(batch_in)
-                with torch.no_grad():
-                    gens = model.generate(
-                        input_ids=batch_in,
-                        attention_mask=batch_mask,
-                        max_new_tokens=args.max_new_tokens,
-                        do_sample=True,
-                        temperature=args.temperature,
-                        top_p=args.top_p,
-                        eos_token_id=tok.eos_token_id,
-                        pad_token_id=tok.pad_token_id,
-                        use_cache=True,
+                hdr = render_header(rec)
+                proc = None
+                gen_kwargs: dict[str, Any] = dict(
+                    input_ids=batch_in,
+                    attention_mask=batch_mask,
+                    max_new_tokens=args.max_new_tokens,
+                    do_sample=True,
+                    temperature=args.temperature,
+                    top_p=args.top_p,
+                    eos_token_id=tok.eos_token_id,
+                    pad_token_id=tok.pad_token_id,
+                    use_cache=True,
+                )
+                if vocab_idx is not None:
+                    proc = RigConstrainedLogitsProcessor(
+                        vocab_idx,
+                        [hdr] * args.group_size,
+                        prompt_len=p_len,
+                        mode=args.constrained_mode,
+                        record_masks=True,
+                        stop_on_fence_close=True,
                     )
+                    gen_kwargs["logits_processor"] = LogitsProcessorList([proc])
+                    gen_kwargs["stopping_criteria"] = StoppingCriteriaList([FenceCloseStoppingCriteria(proc)])
+                with torch.no_grad():
+                    gens = model.generate(**gen_kwargs)
 
                 comp_seqs: list[list[int]] = []
                 raw_texts: list[str] = []
@@ -553,7 +740,7 @@ def main() -> int:
                     comp_seqs.append(trimmed)
                     raw_texts.append(tok.decode(trimmed, skip_special_tokens=True))
 
-                # 2. Parallel CPU executable verification
+                # 2. Parallel CPU executable verification (including same-host speedup for opt-pairs!)
                 futs = [
                     pool.submit(score_rollout, rec, rt, rigc_bin=args.rigc_bin, spirv_val_bin=spirv_val_bin)
                     for rt in raw_texts
@@ -573,7 +760,7 @@ def main() -> int:
                 active_groups += 1
                 advs = [r - r_mean for r in rews]  # Dr. GRPO: unscaled mean-centered advantages
 
-                # 3. Compute exact frozen sft_ref logprobs & old policy logprobs, then accumulate backward micro-by-micro
+                # 3. Constrained-Policy Dr. GRPO backward: masked PG (zero illegal-token leakage) + unmasked KL anchor
                 _set_use_cache(model, False)
                 model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
                 norm_denom = float(args.max_new_tokens * args.group_size * args.grad_accum)
@@ -581,6 +768,7 @@ def main() -> int:
                     c_ids = comp_seqs[gi]
                     c_len = len(c_ids)
                     adv = advs[gi]
+                    gi_masks = proc.step_masks[gi][:c_len] if proc is not None else None
                     full_ids = torch.cat(
                         [p_ids, torch.tensor([c_ids], device=model.device, dtype=p_ids.dtype)],
                         dim=1,
@@ -588,17 +776,19 @@ def main() -> int:
                     with torch.no_grad():
                         model.eval()
                         model.set_adapter("sft_ref")
-                        lp_ref = sequence_token_logprobs(model, full_ids, p_len, c_len)
+                        lp_ref_raw, _ = sequence_token_logprobs(model, full_ids, p_len, c_len)
 
                     model.train()
                     model.set_adapter("default")
-                    lp_cur = sequence_token_logprobs(model, full_ids, p_len, c_len)
-                    # Single-epoch on-policy Dr. GRPO: importance ratio is 1.0 with gradient through lp_cur.
-                    lp_old = lp_cur.detach()
-                    ratio = torch.exp((lp_cur - lp_old).clamp(-10.0, 10.0))
+                    lp_cur_raw, lp_cur_masked = sequence_token_logprobs(
+                        model, full_ids, p_len, c_len, step_masks=gi_masks, mask_cache=mask_cache
+                    )
+                    # Single-epoch on-policy Constrained Dr. GRPO: PG strictly within valid grammar; KL anchors raw policy!
+                    lp_old_masked = lp_cur_masked.detach()
+                    ratio = torch.exp((lp_cur_masked - lp_old_masked).clamp(-10.0, 10.0))
                     ratio_clip = ratio.clamp(1.0 - args.clip_eps, 1.0 + args.clip_eps)
                     pg = torch.minimum(ratio * adv, ratio_clip * adv)
-                    kl = kl_schulman_k3(lp_cur, lp_ref)
+                    kl = kl_schulman_k3(lp_cur_raw, lp_ref_raw)
                     loss_i = -(pg - args.beta_kl * kl).sum() / norm_denom
                     loss_i.backward()
                     step_kls.append(float(kl.mean().item()))
@@ -638,6 +828,7 @@ def main() -> int:
                 ev = evaluate_val_pass1(
                     model, tok, val_tasks, rigc_bin=args.rigc_bin, spirv_val_bin=spirv_val_bin,
                     max_new_tokens=args.max_new_tokens, pool=pool,
+                    vocab_idx=vocab_idx, constrained_mode=args.constrained_mode,
                 )
                 ev["step"] = step
                 eval_log.append(ev)

@@ -341,6 +341,12 @@ def main() -> int:
     ap.add_argument("--modules-to-save", default="", help="Comma-separated modules_to_save for LoRA (e.g. embed_tokens,lm_head for Track B wire-vocab)")
     ap.add_argument("--embed-lr", type=float, default=0.0, help="Optional separate LR for modules_to_save (embed_tokens/lm_head); 0 uses --lr")
     ap.add_argument("--init-adapter", default="", help="Optional existing LoRA adapter dir to merge into base before training")
+    ap.add_argument(
+        "--resume-adapter",
+        default="",
+        help="Optional existing LoRA adapter dir to resume training directly on top of base WITHOUT merging (preserves single-delta base fingerprint)",
+    )
+    ap.add_argument("--adapter-only", action="store_true", help="In LoRA/QLoRA mode, save adapter checkpoints only and skip merged_hf/GGUF export")
     ap.add_argument("--epochs", type=float, default=1.5)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--save-every", type=int, default=0, help="Optional intermediate LoRA adapter snapshot interval")
@@ -427,9 +433,20 @@ def main() -> int:
         if args.grad_ckpt:
             model.enable_input_require_grads()
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-        if args.init_adapter:
-            print(f"Resuming QLoRA adapter {args.init_adapter} as trainable...", flush=True)
-            model = PeftModel.from_pretrained(model, args.init_adapter, is_trainable=True)
+        if args.init_adapter and args.resume_adapter:
+            raise ValueError("Pass only one of --init-adapter or --resume-adapter")
+        resume_src = args.resume_adapter or args.init_adapter
+        if resume_src:
+            if base_fp is not None:
+                fp_file = Path(resume_src) / "base_weight_fingerprint.json"
+                if fp_file.is_file():
+                    rec = json.loads(fp_file.read_text(encoding="utf-8"))
+                    if str(rec.get("backbone_sha256", "")).lower() != str(base_fp["backbone_sha256"]).lower():
+                        raise ValueError(
+                            f"OFF-MANIFOLD RESUME BLOCKED: adapter={rec.get('backbone_sha256')} base={base_fp['backbone_sha256']}"
+                        )
+            print(f"Resuming QLoRA adapter {resume_src} as trainable...", flush=True)
+            model = PeftModel.from_pretrained(model, resume_src, is_trainable=True)
         else:
             lora_cfg = LoraConfig(
                 r=args.lora_r,
@@ -453,6 +470,8 @@ def main() -> int:
             attn_implementation="sdpa",
             device_map={"": 0},
         )
+        if args.init_adapter and args.resume_adapter:
+            raise ValueError("Pass only one of --init-adapter or --resume-adapter")
         if args.init_adapter:
             print(f"Merging init adapter {args.init_adapter} into base before training...", flush=True)
             model = PeftModel.from_pretrained(model, args.init_adapter).merge_and_unload()
@@ -463,6 +482,7 @@ def main() -> int:
         print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']}", flush=True)
         model.config.use_cache = False
         if args.grad_ckpt:
+            model.enable_input_require_grads()
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
         if args.mode == "lora-bf16":
@@ -473,20 +493,29 @@ def main() -> int:
                 # by saving embed_tokens and re-tying lm_head after merge_and_unload!
                 mts = [m for m in mts if m != "lm_head"]
                 print("[lora-bf16] Model has tie_word_embeddings=True: using modules_to_save=['embed_tokens'] and re-tying lm_head after merge", flush=True)
-            lora_cfg = LoraConfig(
-                r=args.lora_r,
-                lora_alpha=args.lora_alpha,
-                lora_dropout=0.05,
-                bias="none",
-                task_type="CAUSAL_LM",
-                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-                modules_to_save=mts or None,
-            )
-            model = get_peft_model(model, lora_cfg)
-            if tied and "embed_tokens" in mts:
-                # Tie lm_head weight directly to the trainable modules_to_save embed_tokens weight during forward/backward!
-                emb_w = model.base_model.model.model.embed_tokens.modules_to_save["default"].weight
-                model.base_model.model.lm_head.weight = emb_w
+            if args.resume_adapter:
+                verify_adapter_base_fingerprint(model, args.resume_adapter)
+                print(
+                    f"[lora-bf16] Resuming adapter {args.resume_adapter} directly on top of base "
+                    f"(no merge; single-delta sha256={base_fp['backbone_sha256'][:12]})...",
+                    flush=True,
+                )
+                model = PeftModel.from_pretrained(model, args.resume_adapter, is_trainable=True)
+            else:
+                lora_cfg = LoraConfig(
+                    r=args.lora_r,
+                    lora_alpha=args.lora_alpha,
+                    lora_dropout=0.05,
+                    bias="none",
+                    task_type="CAUSAL_LM",
+                    target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+                    modules_to_save=mts or None,
+                )
+                model = get_peft_model(model, lora_cfg)
+                if tied and "embed_tokens" in mts:
+                    # Tie lm_head weight directly to the trainable modules_to_save embed_tokens weight during forward/backward!
+                    emb_w = model.base_model.model.model.embed_tokens.modules_to_save["default"].weight
+                    model.base_model.model.lm_head.weight = emb_w
             model.print_trainable_parameters()
             if mts and args.embed_lr > 0:
                 emb_params = []
@@ -555,6 +584,12 @@ def main() -> int:
     history: list[dict[str, float]] = [{"step": 0, "val_loss": round(init_val, 4)}]
     best_val_loss = init_val
     best_val_step = 0
+    if args.resume_adapter and args.mode in ("lora-bf16", "qlora-4bit"):
+        best_dir = out_dir / "adapter_best"
+        model.save_pretrained(best_dir)
+        tokenizer.save_pretrained(best_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(best_dir, base_fp)
 
     while opt_step < total_opt_steps:
         # Length-bucketed shuffle: sort into chunks of 32*micro_batch, shuffle within chunk, shuffle batches
@@ -657,29 +692,31 @@ def main() -> int:
         del model
         del opt
         torch.cuda.empty_cache()
-        print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
-        cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
-        if base_fp is not None:
-            verify_adapter_base_fingerprint(cpu_base, adapter_dir)
-        merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
-        merged.save_pretrained(merged_dir, safe_serialization=True)
-        tokenizer.save_pretrained(merged_dir)
-        del merged
-        del cpu_base
+        if not args.adapter_only:
+            print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
+            cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
+            if base_fp is not None:
+                verify_adapter_base_fingerprint(cpu_base, adapter_dir)
+            merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+            tokenizer.save_pretrained(merged_dir)
+            del merged
+            del cpu_base
     elif args.mode == "lora-bf16":
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
         if base_fp is not None:
             write_adapter_base_fingerprint(adapter_dir, base_fp)
-        tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
-        merged = model.merge_and_unload()
-        if tied_merge:
-            merged.lm_head.weight = merged.model.embed_tokens.weight
-            merged.tie_weights()
-        merged.save_pretrained(merged_dir, safe_serialization=True)
-        tokenizer.save_pretrained(merged_dir)
-        del merged
+        if not args.adapter_only:
+            tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
+            merged = model.merge_and_unload()
+            if tied_merge:
+                merged.lm_head.weight = merged.model.embed_tokens.weight
+                merged.tie_weights()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+            tokenizer.save_pretrained(merged_dir)
+            del merged
         del model
         del opt
         torch.cuda.empty_cache()
@@ -691,7 +728,7 @@ def main() -> int:
         torch.cuda.empty_cache()
 
     ggufs: dict[str, str] = {}
-    if not args.skip_export:
+    if not args.skip_export and not args.adapter_only:
         quants = [q.strip() for q in args.quants.split(",") if q.strip()]
         if args.prune_vocab > 0:
             pruned_dir = out_dir / f"pruned_v{args.prune_vocab}_hf"
@@ -736,6 +773,9 @@ def main() -> int:
         "adam_lr": args.adam_lr if args.mode == "full-muon" else None,
         "eff_batch": eff_batch,
         "opt_steps": opt_step,
+        "best_val_step": best_val_step,
+        "best_val_loss": round(best_val_loss, 4),
+        "resume_adapter": args.resume_adapter or None,
         "seed": args.seed,
         "peak_vram_gib": peak_vram_gib,
         "train_elapsed_s": train_elapsed_s,
