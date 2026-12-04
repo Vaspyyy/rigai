@@ -68,8 +68,16 @@ def main() -> int:
     ap.add_argument("--ctk", default="f16")
     ap.add_argument("--ctv", default="f16")
     ap.add_argument("--cache-reuse", type=int, default=64)
-    ap.add_argument("--prompt-version", choices=("v1", "v2", "nano", "v3_compact", "v4_wire"), default="v2")
-    ap.add_argument("--repair-prompt-version", choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire"), default="")
+    ap.add_argument(
+        "--prompt-version",
+        choices=("v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="v2",
+    )
+    ap.add_argument(
+        "--repair-prompt-version",
+        choices=("", "v1", "v2", "nano", "v3_compact", "v4_wire", "v3_compact_formal", "v4_wire_formal"),
+        default="",
+    )
     ap.add_argument("--grammar", choices=("none", "body", "body-or-clarify"), default="none")
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--max-tokens", type=int, default=448)

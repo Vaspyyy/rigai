@@ -1429,3 +1429,11 @@ Primary objective: **`verified_code_orders_per_sec`** (correctness is prerequisi
   - Phase 3.5 Anchors (`v3_compact`): `Rai2-1.5B-v5.2-RLVR` `85/160 @ 0.745 ver/s (FP=1)`; `Rai2-7B-v5.2` `108/160 @ 0.486 ver/s (FP=0)`; `Rai2 Cascade` `111/160 (69.4%) @ 0.503 ver/s (FP=0)`.
   - Rai Nano 3 (`v4_wire` / Cross-Protocol): `Rai3-1.5B-v6-RLVR` `75/160 @ 1.006 ver/s (+34.9% speed, FP=0)`; `Rai3-7B-v6-RLVR` `87/160 @ 0.510 ver/s (FP=0)`; `Rai3 Pure-Wire RLVR Cascade` `99/160 @ 0.654 ver/s (+29.9% speed, FP=0)`; **🏆 `Rai3 Cross-Protocol Cascade` `114/160 (71.3%, +3 tasks) @ 0.585 ver/s (+16.3% speed, cfg_loop 9/24, num_quant 9/16, FP=0)` — Pareto-dominates Phase 3.5 on BOTH unseen accuracy and throughput!**
 - **Artifacts:** `results/holdout_v4/exp310{a,b,c,d,e,f,g}_*.json`
+
+### `exp401a–d` & `exp402b` — Non-English Formal Agent Protocol (`RigSpec` IR + Zero-English Framing A/B, `measured`)
+- **Timestamp:** `2026-12-03T02:51:47Z` – `02:59:43Z` | **rigc:** `7af3215` (Wave 2) | **Load:** `quiet`
+- **Hypothesis:** Test replacing English prose in `Frontier ↔ Puny ↔ Nano` with compact header-delta `RigSpec` IR (`472 tok` / `469 tok` final vs `584 tok` English, `-19.7%`, 100% AST-executable) and zero-English worker prompt framing (`v4_wire_formal` `-40.4%` sys tok).
+- **Result:**
+  - `RigInfer` System C (`RigSpec` Frontier → Puny AST compiler → Cross-Protocol Cascade): `exp401a` **`5/9` local (`1.43×` cold, `1,702` tok, won `rms_inv_scale` via RS)**; `exp401d` **`5/9` local (`1.40×` cold, `1,750` tok, `41.2 ms` warm, outer E2E `4.87e-06`)**; pure zero-English `exp401b` (`rigspec_formal` zero-shot) dropped C to `2/9` (`0.99×`) while lifting System B `4/9 → 5/9`.
+  - `eval_dev_v3` 160-task A/B (`exp402b`, `Rai3-1.5B-v6-RLVR IQ4_XS`, `v4_wire_formal` zero-shot): `94/144` (`-8` vs `exp309a` `102/144`), `22/24` repair, `0/16` clarify (`0 FP`), `1.474 ver/s` (`-36.6%`) → confirms zero-English worker framing must remain opt-in until Nano 3.2+ SFT/RLVR corpus alignment, while `RigSpec` header-delta IR + Puny AST lowering is ready now.
+- **Artifacts:** `results/riginfer/exp401{a,b,c,d}_*.json`, `results/dev_v3/exp402b_1.5b_v6_rlvr_wire_formal.json`

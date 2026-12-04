@@ -172,9 +172,71 @@ def format_compact_repair_tail(
     *,
     wire_mode: bool = False,
     target_header: str = "",
+    formal_mode: bool = False,
 ) -> str:
     """Format a compact, high-signal repair tail strictly appended AFTER Attempt-1's prompt prefix."""
-    lines: list[str] = []
+    fence_tag = "rigwire" if wire_mode else "rig"
+
+    def _render_failed_body() -> str | None:
+        if not fb.failed_body:
+            return None
+        if wire_mode:
+            import textwrap
+            wire_body = fb.failed_body.strip("\n")
+            if target_header and ("entry:" in wire_body or " = " in wire_body):
+                try:
+                    from rigai.rig_wire import rig_to_wire
+                    wire_body = rig_to_wire(textwrap.dedent(wire_body), target_header)
+                except Exception:
+                    pass
+            return wire_body
+        return fb.failed_body.strip("\n")
+
+    if formal_mode:
+        lines: list[str] = []
+        if fb.kind == "compile_error" and fb.diagnostic:
+            d = fb.diagnostic
+            parts = [f"@fail compile_error err={d.get('err', 'compile_error')}"]
+            if d.get("line") is not None:
+                parts.append(f"line={d['line']}")
+                if d.get("col") is not None:
+                    parts.append(f"col={d['col']}")
+            if d.get("expected") is not None:
+                parts.append(f"exp={_compact_val(d['expected'], 96)}")
+            if d.get("got") is not None:
+                parts.append(f"got={_compact_val(d['got'], 96)}")
+            if d.get("got_type"):
+                parts.append(f"got_type={d['got_type']}")
+            if d.get("msg") or d.get("detail"):
+                parts.append(f"msg={_compact_val(d.get('msg') or d.get('detail'), 140)}")
+            lines.append(" ".join(parts))
+            if d.get("hint"):
+                lines.append(f"@hint {_compact_val(d['hint'], 220)}")
+        else:
+            lines.append(f"@fail {fb.kind} {_compact_val(fb.summary, 180)}")
+
+        if fb.error_slice:
+            lines.append("@slice\n" + fb.error_slice)
+        elif fb.source_excerpt and not fb.failed_body:
+            lines.append("@excerpt\n" + fb.source_excerpt)
+
+        if fb.failing_input is not None:
+            lines.append(
+                f"@ce in={_compact_val(fb.failing_input)} "
+                f"exp={_compact_val(fb.expected)} got={_compact_val(fb.actual)}"
+            )
+
+        if fb.runtime_trace:
+            lines.append("@trace\n" + fb.runtime_trace)
+
+        rendered_body = _render_failed_body()
+        if rendered_body is not None:
+            lines.append(f"@prev\n```{fence_tag}\n{rendered_body}\n```")
+
+        lines.append(f"@fix ```{fence_tag}")
+        return "\n" + "\n".join(lines)
+
+    lines = []
     if fb.kind == "compile_error" and fb.diagnostic:
         d = fb.diagnostic
         err = d.get("err", "compile_error")
@@ -220,20 +282,9 @@ def format_compact_repair_tail(
     if fb.runtime_trace:
         lines.append(fb.runtime_trace)
 
-    if fb.failed_body:
-        if wire_mode:
-            import textwrap
-            wire_body = fb.failed_body.strip("\n")
-            if target_header and ("entry:" in wire_body or " = " in wire_body):
-                try:
-                    from rigai.rig_wire import rig_to_wire
-                    wire_body = rig_to_wire(textwrap.dedent(wire_body), target_header)
-                except Exception:
-                    pass
-            lines.append("Previous attempt body:\n```rigwire\n" + wire_body + "\n```")
-        else:
-            lines.append("Previous attempt body:\n```rig\n" + fb.failed_body.strip("\n") + "\n```")
+    rendered_body = _render_failed_body()
+    if rendered_body is not None:
+        lines.append(f"Previous attempt body:\n```{fence_tag}\n{rendered_body}\n```")
 
-    fence_tag = "rigwire" if wire_mode else "rig"
     lines.append(f"Fix the error above and return ONLY the corrected replacement body in a ```{fence_tag} block.")
     return "\n" + "\n".join(lines)
