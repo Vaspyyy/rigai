@@ -122,6 +122,10 @@ def _infer_op_result_type(op: str) -> str:
         base, suf = op.split(".", 1)
         if base == "elem_ptr":
             return "ptr"
+        if base == "hsum":  # Wave-3 horizontal sum: vector in, lane scalar out
+            if suf not in _VEC_TYPES or suf == "u8x32":
+                raise RigSourceError(f"hsum has no '{suf}' form")
+            return suf[:3]
         if base in _CMP_OPS:
             return suf if suf in _VEC_TYPES else "bool"
         return suf
