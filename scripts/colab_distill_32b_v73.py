@@ -955,8 +955,8 @@ class HFConstrainedTeacher:
         else:
             self.model = AutoModelForCausalLM.from_pretrained(
                 model_name,
-                torch_dtype=torch.bfloat16,
-                device_map="auto",
+                dtype=torch.bfloat16,
+                device_map={"": 0} if torch.cuda.is_available() else "auto",
                 attn_implementation="sdpa",
                 trust_remote_code=True,
             )
@@ -1036,7 +1036,7 @@ class HFConstrainedTeacher:
                 gen_kwargs["logits_processor"] = LogitsProcessorList([proc])
                 gen_kwargs["stopping_criteria"] = StoppingCriteriaList([FenceCloseStoppingCriteria(proc)])
 
-            with torch.inference_mode():
+            with torch.no_grad():
                 out = self.model.generate(**gen_kwargs)
 
             comp_ids = out[:, p_len:]
