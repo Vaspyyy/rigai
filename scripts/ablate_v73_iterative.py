@@ -57,7 +57,10 @@ from rigai.repair_slice import file_line_to_body_line
 from rigai.rig_trace import capture_buffer_oracle_trace
 from rigai.riginfer_backend import Qwen2BPETokenizer, RigInferSession
 from rigai.ssa_patch import apply_localized_patch
-from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT
+from rigai.workers import (
+    _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT,
+    system_prompt_for_version,
+)
 
 ARMS = (
     "single_turn",
@@ -531,6 +534,7 @@ def run_arm_on_task(
     generate_fn: Callable[..., tuple[str, int, int, float]],
     eval_fn: Callable[[dict[str, Any], str], tuple[OracleSummary, PerfSummary]],
     budget: BudgetCap,
+    system_prompt: str = SYSTEM_PROMPT_V3_COMPACT,
 ) -> CandidateLineage:
     """Execute one controlled ablation arm on a single task under matched compute budgets."""
     assert arm in ARMS, f"Unknown arm: {arm}"
@@ -601,7 +605,7 @@ def run_arm_on_task(
                 user_txt = build_base_user_prompt(rec, parent.body, include_body=False) + "\n\n" + diag_txt
 
         msgs = [
-            {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_txt},
         ]
         # Cap completion tokens to remaining token budget
@@ -689,6 +693,7 @@ def main() -> int:
     ap.add_argument("--max-iterations", type=int, default=6)
     ap.add_argument("--max-stagnant-steps", type=int, default=2)
     ap.add_argument("--bench-repeats", type=int, default=5)
+    ap.add_argument("--prompt-version", choices=("v3_compact", "v3_wave3"), default="v3_compact")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--harvest-trajectories", type=Path, default=None, help="Optional JSONL to archive authentic train-split trajectories")
     args = ap.parse_args()
@@ -727,6 +732,7 @@ def main() -> int:
     report: dict[str, Any] = {
         "schema": "v73_controlled_ablation_v1",
         "model": str(args.model),
+        "prompt_version": args.prompt_version,
         "split": args.split,
         "budget": {
             "max_total_tokens": budget.max_total_tokens,
@@ -751,8 +757,16 @@ def main() -> int:
         for arm in arms:
             print(f"\n=== Running Arm: {arm} ===", flush=True)
             lineages: list[CandidateLineage] = []
+            sys_prompt = system_prompt_for_version(args.prompt_version)
             for ti, rec in enumerate(tasks, 1):
-                lin = run_arm_on_task(arm, rec, generate_fn=gen.generate, eval_fn=eval_fn, budget=budget)
+                lin = run_arm_on_task(
+                    arm,
+                    rec,
+                    generate_fn=gen.generate,
+                    eval_fn=eval_fn,
+                    budget=budget,
+                    system_prompt=sys_prompt,
+                )
                 lineages.append(lin)
                 m_one = compute_engineering_metrics([lin])
                 print(

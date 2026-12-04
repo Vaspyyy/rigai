@@ -85,6 +85,7 @@ def main():
     parser.add_argument("--wall-clock-s", type=int, default=None)
     parser.add_argument("--max-new-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=0.65)
+    parser.add_argument("--prompt-version", choices=("v3_compact", "v3_wave3"), default="v3_compact")
     parser.add_argument("--solver", action="store_true")
     parser.add_argument("--stateful-v73", action="store_true", help="Enable v7.3 persistent candidate lineage, progressive IR profiling, and adaptive branch pruning")
     parser.add_argument("--resume", action="store_true")
@@ -124,6 +125,7 @@ def main():
                         args.tokenizer or args.model.with_name("tokenizer.json")
                     ),
                     temperature=args.temperature,
+                    prompt_version=args.prompt_version,
                     constrained_mode=args.constrained_mode,
                     extra_args=(str(args.rigvk_bin),) if args.rigvk_bin else (),
                 )

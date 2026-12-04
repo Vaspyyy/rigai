@@ -549,6 +549,7 @@ def main() -> int:
     ap.add_argument("--rep-penalty", type=float, default=1.05)
     ap.add_argument("--max-new", type=int, default=768)
     ap.add_argument("--solver-budget-ms", type=float, default=120.0)
+    ap.add_argument("--prompt-version", choices=("v3_compact", "v3_wave3"), default="v3_compact")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "rsi" / "p0_factorial_ablation_stage2.json")
     args = ap.parse_args()
 
@@ -610,6 +611,7 @@ def main() -> int:
             "temperature": args.temperature,
             "rep_penalty": args.rep_penalty,
             "max_new_tokens": args.max_new,
+            "prompt_version": args.prompt_version,
             "zero_llama_server": True,
             "arms": {},
         }
@@ -655,7 +657,7 @@ def main() -> int:
         engine_bin=args.step_bin,
         max_new_tokens=args.max_new,
         max_seq_len=3072,
-        prompt_version="v3_compact",
+        prompt_version=args.prompt_version,
         persistent=True,
         extra_args=(str(args.rigvk_bin),),
         stop_on_fence_close=True,

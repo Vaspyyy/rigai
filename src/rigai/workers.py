@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, Literal, Protocol
 
-PromptVersion = Literal["v1", "v2", "nano", "v3_compact", "v4_wire"]
+PromptVersion = Literal["v1", "v2", "nano", "v3_compact", "v3_wave3", "v4_wire"]
 
 from rigai.grammar import GrammarMode, build_rig_body_grammar
 from rigai.protocol import TokenUsage, WorkerCandidate, WorkerContext
@@ -169,6 +169,36 @@ OUTPUT:
 - ONLY if a required semantic choice is genuinely unspecified (missing empty sentinel, rounding, layout/order, overflow/tie/boundary rule), output ONE line: CLARIFY: <concise question>"""
 
 
+# Kept <= 120 extra tokens on the 32k Qwen2 tokenizer (every digit is its own token).
+_W3_BULLETS = (
+    "- Wave 2: `elem_ptr.T`, `min/max/abs/clamp.T`.\n"
+    "- Wave 3: `hsum.f32x8/f32x4` (f32), `hsum.i32x8/i32x4` (i32), `unpack_u4.i32x8`, "
+    "`unpack_u4_lo/hi.i32x4` (i32 arg), `load_u8x8.i32x8`, `load16/store16.f32x8`."
+)
+_SYSTEM_PROMPT_V3_WAVE3 = _SYSTEM_PROMPT_V3_COMPACT.replace(
+    "\n\nOUTPUT:", "\n" + _W3_BULLETS + "\n\nOUTPUT:", 1
+)
+
+
+def system_prompt_for_version(prompt_version: str, *, raw_output: bool = False) -> str:
+    """Return canonical system prompt for `prompt_version` (`v3_compact` default behavior preserved)."""
+    if raw_output:
+        return _SYSTEM_PROMPT_RAW_GRAMMAR
+    if prompt_version == "v4_wire":
+        return _SYSTEM_PROMPT_V4_WIRE
+    if prompt_version == "v3_wave3":
+        return _SYSTEM_PROMPT_V3_WAVE3
+    if prompt_version == "v3_compact":
+        return _SYSTEM_PROMPT_V3_COMPACT
+    if prompt_version == "nano":
+        return _SYSTEM_PROMPT_NANO
+    if prompt_version == "v2":
+        return _SYSTEM_PROMPT_V2
+    if prompt_version == "v1":
+        return _SYSTEM_PROMPT
+    raise ValueError(f"Unknown prompt_version: {prompt_version!r}")
+
+
 _SYSTEM_PROMPT_V4_WIRE = """You are Rai Nano 3, a specialized Rig-Wire typed-SSA worker (`rigc` Wave 2).
 Format: implicit entry `@0`; extra blocks `@k [types...]`; sequential SSA slots `v0..v{p-1}` (params) then `v{p}..` (each block param & value op); no `%`, `=`, `,`, or result types.
 Wave 2 ops: `elem_ptr.{i32,f32,i64,f64,ptr,f32x4,f32x8}`, `min/max/umin/umax.{i64,i32}`, `clamp.{i64,i32,f32,f64}`, `uclamp.{i64,i32}`, `abs.{i64,i32}`.
@@ -203,7 +233,7 @@ def build_worker_messages(
 
     if context.feedback is not None:
         fb = context.feedback
-        if prompt_version in ("v3_compact", "v4_wire") or fb.failed_body is not None or fb.error_slice is not None:
+        if prompt_version in ("v3_compact", "v3_wave3", "v4_wire") or fb.failed_body is not None or fb.error_slice is not None:
             parts.append(
                 format_compact_repair_tail(
                     fb,
@@ -229,6 +259,8 @@ def build_worker_messages(
         sys_prompt = _SYSTEM_PROMPT_RAW_GRAMMAR
     elif prompt_version == "v4_wire":
         sys_prompt = _SYSTEM_PROMPT_V4_WIRE
+    elif prompt_version == "v3_wave3":
+        sys_prompt = _SYSTEM_PROMPT_V3_WAVE3
     elif prompt_version == "v3_compact":
         sys_prompt = _SYSTEM_PROMPT_V3_COMPACT
     elif prompt_version == "nano":

@@ -216,7 +216,7 @@ def main() -> int:
     ap.add_argument("--model-15b", type=Path, required=True)
     ap.add_argument("--model-7b", type=Path, required=True)
     ap.add_argument("--tier1-protocol", choices=("v3_compact", "v4_wire"), default="v4_wire")
-    ap.add_argument("--tier2-protocol", choices=("v3_compact", "v4_wire"), default="v3_compact")
+    ap.add_argument("--tier2-protocol", choices=("v3_compact", "v3_wave3", "v4_wire"), default="v3_compact")
     ap.add_argument("--max-new-15b", type=int, default=384)
     ap.add_argument("--max-new-7b", type=int, default=768)
     ap.add_argument("--tokenizer", type=Path, default=DEFAULT_TOK)

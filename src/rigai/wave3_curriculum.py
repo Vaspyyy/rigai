@@ -61,7 +61,7 @@ from rigai.v73_trajectory_dataset import (
     max_eval_similarity,
 )
 from rigai.kernel_curriculum_v71 import EVAL_SIMILARITY_LIMIT
-from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT
+from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT, _SYSTEM_PROMPT_V3_WAVE3, _W3_BULLETS
 
 WAVE3_RIGC = Path("/home/ransom/.t3/worktrees/rigc/coevolution-wave3-overnight/build/rigc")
 WAVE3_OPS: tuple[str, ...] = (
@@ -75,13 +75,7 @@ WAVE3_FAMILIES: tuple[str, ...] = (
 # fn-name prefixes the v7.2 generator uses for the two blocked near-copy families.
 _BLOCKED_FN_PREFIXES: tuple[str, ...] = tuple(AUTHENTIC_FAILURE_BLOCKED_FAMILIES) + ("opt_vec8_f32_dot", "opt_vec8_axpby")
 
-# Kept <= 120 extra tokens on the 32k Qwen2 tokenizer (every digit is its own token).
-_W3_BULLETS = (
-    "- Wave 2: `elem_ptr.T`, `min/max/abs/clamp.T`.\n"
-    "- Wave 3: `hsum.f32x8/f32x4` (f32), `hsum.i32x8/i32x4` (i32), `unpack_u4.i32x8`, "
-    "`unpack_u4_lo/hi.i32x4` (i32 arg), `load_u8x8.i32x8`, `load16/store16.f32x8`."
-)
-SYSTEM_PROMPT_V3_WAVE3 = _SYSTEM_PROMPT_V3_COMPACT.replace("\n\nOUTPUT:", "\n" + _W3_BULLETS + "\n\nOUTPUT:", 1)
+SYSTEM_PROMPT_V3_WAVE3 = _SYSTEM_PROMPT_V3_WAVE3
 SYSTEM_PROMPTS: dict[str, str] = {"wave3": SYSTEM_PROMPT_V3_WAVE3, "compact": _SYSTEM_PROMPT_V3_COMPACT}
 
 

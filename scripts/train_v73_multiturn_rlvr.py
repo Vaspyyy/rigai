@@ -82,7 +82,10 @@ from rigai.weight_fingerprint import (  # noqa: E402
     compute_dir_backbone_fingerprint,
     compute_torch_backbone_fingerprint,
 )
-from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT  # noqa: E402
+from rigai.workers import (  # noqa: E402
+    _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT,
+    system_prompt_for_version,
+)
 
 
 @dataclass
@@ -172,6 +175,7 @@ def _rollout_multiturn_groups(
     record_masks: bool,
     patch_max_new_tokens: int = 512,
     max_gen_rows: int = 0,
+    system_prompt: str = SYSTEM_PROMPT_V3_COMPACT,
 ) -> list[tuple[list[CandidateLineage], list[list[TurnRollout]]]]:
     """Run `group_size` multi-turn trajectories for EACH of `recs` with batched generation.
 
@@ -262,7 +266,7 @@ def _rollout_multiturn_groups(
                 )
                 user_txt = build_base_user_prompt(rec, parent.body, include_body=False) + "\n\n" + diag
             msgs = [
-                {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_txt},
             ]
             prompts.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
@@ -504,6 +508,7 @@ def main() -> int:
     ap.add_argument("--eval-n", type=int, default=14)
     ap.add_argument("--save-every", type=int, default=10)
     ap.add_argument("--constrained-mode", choices=["none", "opcode_only", "opcode_type_ssa"], default="opcode_type_ssa")
+    ap.add_argument("--prompt-version", choices=["v3_compact", "v3_wave3"], default="v3_compact")
     ap.add_argument("--opt-pair-ratio", type=float, default=0.5)
     ap.add_argument(
         "--exclude-families",
@@ -621,6 +626,7 @@ def main() -> int:
         pool=pool,
         patch_max_new_tokens=args.patch_max_new_tokens,
         max_gen_rows=args.max_gen_rows,
+        system_prompt=system_prompt_for_version(args.prompt_version),
     )
 
     rng = random.Random(args.seed + 11)

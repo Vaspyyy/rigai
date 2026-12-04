@@ -284,3 +284,51 @@ def test_build_wave3_sft_dataset_end_to_end(tmp_path: Path) -> None:
     rows2 = [json.loads(ln) for ln in out.read_text().splitlines()]
     assert st2.system_prompt_mode == "compact"
     assert all(r["messages"][0]["content"] == _SYSTEM_PROMPT_V3_COMPACT for r in rows2)
+
+
+def test_workers_v3_wave3_prompt_wiring() -> None:
+    from rigai.protocol import (
+        AcceptanceSpec,
+        BudgetSpec,
+        RepairFeedback,
+        ScopeSpec,
+        SourceIdentity,
+        WorkOrder,
+        WorkerContext,
+    )
+    from rigai.workers import build_worker_messages, system_prompt_for_version
+
+    assert system_prompt_for_version("v3_compact") == _SYSTEM_PROMPT_V3_COMPACT
+    assert system_prompt_for_version("v3_wave3") == SYSTEM_PROMPT_V3_WAVE3
+    assert "hsum.f32x8/f32x4" in system_prompt_for_version("v3_wave3")
+    with pytest.raises(ValueError, match="Unknown prompt_version"):
+        system_prompt_for_version("v99_nope")
+
+    wo = WorkOrder(
+        order_id="t_w3",
+        source=SourceIdentity("dev", "HEAD", "m.rig", "f", "0" * 64),
+        scope=ScopeSpec("f", (("%x", "i64"),), "i64", ("pure",)),
+        contract="Return x.",
+        acceptance=AcceptanceSpec("unit", "return x"),
+        budget=BudgetSpec(1, 10.0),
+    )
+    fb = RepairFeedback(
+        kind="compile_error",
+        summary="bad op",
+        failed_body="entry:\n  ret 0:i64",
+    )
+    ctx = WorkerContext(
+        work_order=wo,
+        target_header="fn f(%x: i64) -> i64 pure",
+        current_function_source="fn f(%x: i64) -> i64 pure {\nentry:\n  ret 0:i64\n}",
+        neighbor_sources=(),
+        helper_signatures=(),
+        attempt=2,
+        feedback=fb,
+    )
+    msgs_c = build_worker_messages(ctx, prompt_version="v3_compact")
+    msgs_w = build_worker_messages(ctx, prompt_version="v3_wave3")
+    assert msgs_c[0]["content"] == _SYSTEM_PROMPT_V3_COMPACT
+    assert msgs_w[0]["content"] == SYSTEM_PROMPT_V3_WAVE3
+    assert msgs_w[1]["content"] == msgs_c[1]["content"]
+
