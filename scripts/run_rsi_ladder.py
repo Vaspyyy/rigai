@@ -88,6 +88,7 @@ def main():
     parser.add_argument("--prompt-version", choices=("v3_compact", "v3_wave3"), default="v3_compact")
     parser.add_argument("--solver", action="store_true")
     parser.add_argument("--stateful-v73", action="store_true", help="Enable v7.3 persistent candidate lineage, progressive IR profiling, and adaptive branch pruning")
+    parser.add_argument("--localized-patch", action="store_true", help="Request surgical ```rigpatch``` edits on attempt>=2 compiling parents (with --stateful-v73)")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument(
         "--out", type=Path, default=Path("results/rsi/rsi_ladder_report.json")
@@ -141,6 +142,7 @@ def main():
             max_attempts=args.max_attempts,
             wall_clock_s=args.wall_clock_s,
             stateful_v73=args.stateful_v73,
+            localized_patch=args.localized_patch,
         )
         report = runner.run(
             rungs,

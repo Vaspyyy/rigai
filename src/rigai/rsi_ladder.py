@@ -482,6 +482,7 @@ class RSILadderRunner:
         max_attempts: int | None = None,
         wall_clock_s: int | None = None,
         stateful_v73: bool = False,
+        localized_patch: bool = False,
     ):
         if samples < 1:
             raise ValueError("samples must be positive")
@@ -496,6 +497,7 @@ class RSILadderRunner:
         self.max_attempts = max_attempts
         self.wall_clock_s = wall_clock_s
         self.stateful_v73 = bool(stateful_v73)
+        self.localized_patch = bool(localized_patch)
 
     def _validate(self, rung, source, directory, model, expected, *, execute):
         path = directory / "engine.rig"
@@ -688,7 +690,9 @@ class RSILadderRunner:
                 row["error"] = "Work order time budget exhausted"
                 break
             cur_fn_text = fn.full_text
+            use_patch_turn = False
             if lineage is not None and active_parent is not None and active_parent.node_id != "c0":
+                use_patch_turn = bool(self.localized_patch and active_parent.oracle.compile_ok)
                 cur_fn_text = f"{fn.header} {{\n{active_parent.body}\n}}"
                 gp = lineage.nodes[active_parent.parent_id] if active_parent.parent_id else None
                 fb_lvl, diag_txt = build_progressive_feedback(
@@ -696,7 +700,7 @@ class RSILadderRunner:
                     parent=gp,
                     min_speedup_x=rung.min_speedup_x,
                     is_gpu=rung.gpu,
-                    localized_patch=False,
+                    localized_patch=use_patch_turn,
                     profile_guided=True,
                 )
                 feedback = RepairFeedback(
@@ -708,6 +712,7 @@ class RSILadderRunner:
             ctx = WorkerContext(
                 order, fn.header, cur_fn_text, (), (), attempt, feedback
             )
+            turn_mode: ConstrainedMode = "none" if use_patch_turn else self.constrained_mode
             if controls:
                 candidates = [WorkerCandidate("patch", rung.reference_optimized_body)]
             else:
@@ -715,7 +720,7 @@ class RSILadderRunner:
                     _check_quiet(wait_s=15.0)
                 print(
                     f"[RSI Ladder Rung {rung.number}/5: {rung.rung_id}] attempt {attempt}/{max_att} "
-                    f"(samples={self.samples}, mode={self.constrained_mode}) ...",
+                    f"(samples={self.samples}, mode={turn_mode}{', rigpatch' if use_patch_turn else ''}) ...",
                     flush=True,
                 )
                 batch = getattr(worker, "propose_batch", None)
@@ -726,7 +731,7 @@ class RSILadderRunner:
                         temperature=self.temperature,
                         base_seed=100 + (attempt - 1) * self.samples,
                         include_greedy_first=self.samples > 1,
-                        constrained_mode=self.constrained_mode,
+                        constrained_mode=turn_mode,
                     )
                     if batch
                     else [worker.propose(ctx)]
@@ -750,6 +755,19 @@ class RSILadderRunner:
                 record = dict(validation=None, feedback=None)
                 row["attempts"].append(record)
                 if not controls:
+                    if use_patch_turn and active_parent is not None:
+                        raw_reply = candidate.raw_text or body or ""
+                        pa_rep = apply_localized_patch(active_parent.body, raw_reply, fn_params=fn.params)
+                        record["edit_mode"] = pa_rep.mode
+                        record["lines_changed"] = pa_rep.lines_changed
+                        if not pa_rep.ok or not pa_rep.patched_body:
+                            perr = pa_rep.error or "empty rigpatch"
+                            pfb = RepairFeedback("scope_error", f"Patch apply error: {perr}")
+                            record["feedback"] = asdict(pfb)
+                            best_batch_fb = _pick_better_feedback(best_batch_fb, pfb)
+                            print(f"  [cand {cand_idx}/{len(candidates)}] patch_error: {perr}", flush=True)
+                            continue
+                        body = pa_rep.patched_body
                     clean_body, was_unclosed = _strip_unclosed_fence(body or "")
                     if was_unclosed:
                         record["truncated"] = True
