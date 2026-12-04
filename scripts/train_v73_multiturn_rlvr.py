@@ -505,6 +505,11 @@ def main() -> int:
     ap.add_argument("--save-every", type=int, default=10)
     ap.add_argument("--constrained-mode", choices=["none", "opcode_only", "opcode_type_ssa"], default="opcode_type_ssa")
     ap.add_argument("--opt-pair-ratio", type=float, default=0.5)
+    ap.add_argument(
+        "--exclude-families",
+        default="",
+        help="Comma-separated train families to exclude (e.g. high baseline-similarity opt families).",
+    )
     ap.add_argument("--quant-4bit", action="store_true")
     ap.add_argument("--seed", type=int, default=20261204)
     args = ap.parse_args()
@@ -516,17 +521,18 @@ def main() -> int:
     torch.manual_seed(args.seed)
     spirv_val_bin = shutil.which("spirv-val")
 
+    excluded_fams = {f.strip() for f in args.exclude_families.split(",") if f.strip()}
     train_tasks: list[dict[str, Any]] = []
     val_by_fam: dict[str, list[dict[str, Any]]] = {}
     for ln in args.rlvr_bank.read_text(encoding="utf-8").splitlines():
         if not ln.strip():
             continue
         rec = json.loads(ln)
-        if rec["fn_name"].startswith("riginfer_"):
+        if rec["fn_name"].lower().startswith("riginfer_"):
             raise RuntimeError(f"Eval leakage blocked: {rec['fn_name']}")
         if rec.get("split") == "val":
             val_by_fam.setdefault(rec["family"], []).append(rec)
-        else:
+        elif rec.get("family") not in excluded_fams:
             train_tasks.append(rec)
 
     train_fams = {r["family"] for r in train_tasks}
@@ -629,6 +635,23 @@ def main() -> int:
     eval_log: list[dict[str, Any]] = []
     best_eval_key = (-1, -1.0, -1.0)
 
+    def _eval_rank_key(ev: dict[str, Any]) -> tuple[Any, ...]:
+        return (
+            ev["tasks_parity_achieved"],
+            ev["verified_improvements_total"],
+            ev["best_cases_passed"],
+            ev["repair_success_rate"],
+            ev["correctness_retention_rate"],
+            ev["compile_count"],
+            -ev["alpha_clones"],
+        )
+
+    def _flush_metrics() -> None:
+        (args.out_dir / "v73_rlvr_metrics.json").write_text(
+            json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
     def run_eval(step_n: int) -> dict[str, Any]:
         t0 = time.perf_counter()
         eval_lins: list[CandidateLineage] = []
@@ -646,14 +669,30 @@ def main() -> int:
             ):
                 eval_lins.extend(lins)
         m = compute_engineering_metrics(eval_lins)
-        out = {"step": step_n, "elapsed_s": round(time.perf_counter() - t0, 1), **m.to_dict()}
+        non_root = [n for lin in eval_lins for nid, n in lin.nodes.items() if nid != "c0"]
+        compile_count = sum(1 for n in non_root if n.oracle.compile_ok)
+        alpha_clones = sum(1 for n in non_root if n.alpha_equivalent_to_parent)
+        best_cases_passed = sum(
+            max((n.oracle.cases_passed for nid, n in lin.nodes.items() if nid != "c0"), default=0)
+            for lin in eval_lins
+        )
+        out = {
+            "step": step_n,
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+            "compile_count": compile_count,
+            "total_candidates": len(non_root),
+            "best_cases_passed": best_cases_passed,
+            "alpha_clones": alpha_clones,
+            **m.to_dict(),
+        }
         return out
 
     try:
         ev0 = run_eval(0)
         eval_log.append(ev0)
-        best_eval_key = (ev0["verified_improvements_total"], ev0["repair_success_rate"], ev0["correctness_retention_rate"])
+        best_eval_key = _eval_rank_key(ev0)
         save_adapter_with_fp(model, tok, args.out_dir / "adapter_best", fp)
+        _flush_metrics()
         print(f"[v7.3 EVAL step 0/{args.steps}] {json.dumps(ev0)}", flush=True)
 
         optim.zero_grad(set_to_none=True)
@@ -727,6 +766,7 @@ def main() -> int:
                 **sm.to_dict(),
             }
             metrics_log.append(row)
+            _flush_metrics()
             print(
                 f"step {step}/{args.steps} | ver_imp={sm.verified_improvements_total} "
                 f"repair_sr={sm.repair_success_rate:.2f} ret={sm.correctness_retention_rate:.2f} "
@@ -740,17 +780,14 @@ def main() -> int:
             if args.eval_every > 0 and (step % args.eval_every == 0 or step == args.steps):
                 ev = run_eval(step)
                 eval_log.append(ev)
-                cur_key = (ev["verified_improvements_total"], ev["repair_success_rate"], ev["correctness_retention_rate"])
+                cur_key = _eval_rank_key(ev)
                 tag = ""
                 if cur_key > best_eval_key:
                     best_eval_key = cur_key
                     save_adapter_with_fp(model, tok, args.out_dir / "adapter_best", fp)
                     tag = " *NEW BEST*"
                 print(f"[v7.3 EVAL step {step}/{args.steps}] {json.dumps(ev)}{tag}", flush=True)
-                (args.out_dir / "v73_rlvr_metrics.json").write_text(
-                    json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
-                    encoding="utf-8",
-                )
+                _flush_metrics()
 
         save_adapter_with_fp(model, tok, args.out_dir / "adapter_final", fp)
         (args.out_dir / "v73_rlvr_metrics.json").write_text(
