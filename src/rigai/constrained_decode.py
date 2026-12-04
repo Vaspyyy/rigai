@@ -394,26 +394,38 @@ class VocabConstraintIndex:
             or txt[1] == "%"
             or any(w.startswith(txt[1:].split(" ")[0].split("\n")[0]) for w in stmt_heads)
         )
-        # Precomputed O(1) argument-start whitelists (preventing `(sitofp...)` / `zext.f32x4` inline exprs!)
+        # Precomputed O(1) argument-start whitelists (preventing `(sitofp...)`, `zext.f32x4`, and `%.89f` printf tokens!)
+        def _ok_pct(s: str) -> bool:
+            return len(s) == 1 or s[1].isalnum() or s[1] == "_"
+
         self.arg_start_vec_tokens: frozenset[int] = frozenset(
-            tid for tid, txt in self.by_first_char.get("%", ()) if "\n" not in txt[:-1]
+            tid for tid, txt in self.by_first_char.get("%", ()) if "\n" not in txt[:-1] and _ok_pct(txt)
         )
         self.arg_start_vec_sp_tokens: frozenset[int] = self.arg_start_vec_tokens | frozenset(
             tid
             for tid, txt in self.by_first_char.get(" ", ())
-            if txt == " " or (len(txt) >= 2 and txt[1] == "%" and "\n" not in txt[:-1])
+            if txt == " " or (len(txt) >= 2 and txt[1] == "%" and "\n" not in txt[:-1] and _ok_pct(txt[1:]))
         )
         scalar_first = ("%", "-", "$", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
         self.arg_start_scalar_tokens: frozenset[int] = frozenset(
             tid
             for ch in scalar_first
             for tid, txt in self.by_first_char.get(ch, ())
-            if "\n" not in txt[:-1]
+            if "\n" not in txt[:-1] and (ch != "%" or _ok_pct(txt))
         )
         self.arg_start_scalar_sp_tokens: frozenset[int] = self.arg_start_scalar_tokens | frozenset(
             tid
             for tid, txt in self.by_first_char.get(" ", ())
-            if txt == " " or (len(txt) >= 2 and txt[1] in scalar_first and "\n" not in txt[:-1])
+            if txt == " "
+            or (
+                len(txt) >= 2
+                and txt[1] in scalar_first
+                and "\n" not in txt[:-1]
+                and (txt[1] != "%" or _ok_pct(txt[1:]))
+            )
+        )
+        self.arg_start_br_open_tokens: frozenset[int] = self.arg_start_scalar_sp_tokens | frozenset(
+            tid for tid, txt in self.by_first_char.get(")", ()) if "\n" not in txt[:-1]
         )
         # Index tokens that can finish a declaration. A BPE token can contain
         # some, all, or none of the identifier preceding its delimiter.
@@ -1010,7 +1022,7 @@ class RigConstrainedDecoder:
                             req_ty = sig_args[arg_idx]
                             sig_known = True
 
-                # 8a. Argument-start masking: forbid inline parens `(sitofp...)` or bare opcodes `zext.f32x4`
+                # 8a. Argument-start masking: forbid inline parens `(sitofp...)`, bare opcodes `zext.f32x4`, and `%.89f`
                 if sig_known and (args_part == "" or args_part.endswith(", ") or args_part.endswith(",")):
                     need_sp = args_part.endswith(",")
                     if _is_vector_arg_type(req_ty):
@@ -1024,6 +1036,20 @@ class RigConstrainedDecoder:
                     if allowed_start:
                         self.mask_hits += 1
                         return allowed_start
+                elif (
+                    op_name in ("br", "br.prob")
+                    and args_part.count("(") > args_part.count(")")
+                    and (args_part.endswith("(") or args_part.endswith(", ") or args_part.endswith(","))
+                ):
+                    if args_part.endswith("("):
+                        allowed_br = self.vocab.arg_start_br_open_tokens
+                    elif args_part.endswith(","):
+                        allowed_br = self.vocab.arg_start_scalar_sp_tokens
+                    else:
+                        allowed_br = self.vocab.arg_start_scalar_tokens
+                    if allowed_br:
+                        self.mask_hits += 1
+                        return allowed_br
 
                 # 8b. Typed scalar literal suffix masking (e.g. `splat.i32x8 4:` -> ONLY `i64`!)
                 if sig_known:

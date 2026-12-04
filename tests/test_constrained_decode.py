@@ -218,3 +218,30 @@ def test_declaration_collisions_across_bpe_boundaries() -> None:
         assert not permits(active, piece), (active, piece)
     assert permits("loop(%x", "1:")
     assert permits("finish", "ending:")
+
+
+def test_blocks_printf_pct_dot_and_inline_parens_in_br_args() -> None:
+    pieces = ["%.", " %.", "%v", " %v", "(", " (", ")", "0:f32", "$C", "reduce"]
+    vocab = VocabConstraintIndex(dict(enumerate(pieces, 1)), 0)
+    dec = RigConstrainedDecoder(vocab, "fn f(%a: f32x4, %i: i64) -> void")
+    base = "entry:\n  %v: f32x4 = add.f32x4 %a, %a\n"
+
+    def permits(active: str, piece: str) -> bool:
+        mask = dec.allowed_tokens(base + active)
+        return mask is None or pieces.index(piece) + 1 in mask
+
+    # Rung 5 regression: forbid C printf `%.` token at vector/scalar operand start
+    assert not permits("  %r: f32x4 = mul.f32x4 %v, ", "%.")
+    assert not permits("  %r: f32x4 = mul.f32x4 %v,", " %.")
+    assert permits("  %r: f32x4 = mul.f32x4 %v, ", "%v")
+    assert permits("  %r: f32x4 = mul.f32x4 %v,", " %v")
+
+    # Rung 4 regression: forbid inline `(reduce.f32x4 ...)` inside `br target(...)` args
+    assert not permits("  br loop(%i, ", "(")
+    assert not permits("  br loop(%i,", " (")
+    assert not permits("  br loop(%i, ", "reduce")
+    assert not permits("  br loop(", "(")
+    assert permits("  br loop(%i, ", "%v")
+    assert permits("  br loop(%i, ", "0:f32")
+    assert permits("  br loop(%i, ", "$C")
+    assert permits("  br loop(", ")")
