@@ -685,6 +685,7 @@ class RSILadderRunner:
             active_parent = lineage.root
 
         feedback = None
+        seen_rejected_norms: dict[str, float | None] = {}
         for attempt in range(1, (1 if controls else max_att) + 1):
             if time.monotonic() >= deadline:
                 row["error"] = "Work order time budget exhausted"
@@ -893,6 +894,15 @@ class RSILadderRunner:
                         "Candidate is alpha-equivalent to baseline (cosmetic rename only)",
                         failed_body=body,
                     )
+                elif not controls and _alpha_normalize_rig_body(body, fn.params) in seen_rejected_norms:
+                    prev_spd = seen_rejected_norms[_alpha_normalize_rig_body(body, fn.params)]
+                    spd_s = f"{prev_spd:.4f}x" if prev_spd is not None else "unmeasured"
+                    cand_fb = RepairFeedback(
+                        "oracle_mismatch",
+                        f"Duplicate/alpha-equivalent of previously perf-rejected candidate ({spd_s} < "
+                        f"{rung.min_speedup_x:.2f}x); refusing benchmark re-roll",
+                        failed_body=body,
+                    )
                 elif correctness_only or (controls and rung.number != 1):
                     row["status"] = "control_passed"
                     return row
@@ -900,6 +910,10 @@ class RSILadderRunner:
                     if rung.gpu and worker is not None and hasattr(worker, "close"):
                         worker.close()
                     promotion = self._promote(rung, source, directory, model, mp)
+                    if promotion.status != "promoted":
+                        seen_rejected_norms[_alpha_normalize_rig_body(body, fn.params)] = (
+                            promotion.independent_perf_delta_x
+                        )
                     row.update(
                         promotion=promotion.to_dict(),
                         speedup_x=promotion.independent_perf_delta_x,
