@@ -402,6 +402,10 @@ def build_progressive_feedback(
         elif o.cases_passed > 0:
             stat += " | PRESERVE all currently passing cases."
         parts.append(stat)
+        # Runtime failures (SIGABRT guard-byte trap, SIGSEGV, SIGFPE, timeout) carry their decoded
+        # cause in `compile_error` even though compilation succeeded: always surface it.
+        if o.compile_error and o.first_failure is None:
+            parts.append(f"Runtime failure: {o.compile_error}")
 
         if o.first_failure is not None:
             ff = o.first_failure

@@ -54,7 +54,7 @@ from rigai.iterative_engineer import (
     export_authentic_trajectories,
 )
 from rigai.repair_slice import file_line_to_body_line
-from rigai.rig_trace import capture_compile_scope_trace
+from rigai.rig_trace import capture_buffer_oracle_trace
 from rigai.riginfer_backend import Qwen2BPETokenizer, RigInferSession
 from rigai.ssa_patch import apply_localized_patch
 from rigai.workers import _SYSTEM_PROMPT_V3_COMPACT as SYSTEM_PROMPT_V3_COMPACT
@@ -112,6 +112,30 @@ def build_base_user_prompt(rec: dict[str, Any], current_body: str, *, include_bo
         base += f"Module imports:\n{imp_prefix}\n"
     base += f"Acceptance check ({rec['prob_id']}):\n{rec.get('acceptance_desc', '')}"
     return base
+
+
+def _buffer_trace(
+    rec: dict[str, Any],
+    body: str,
+    *,
+    failing_input: Any = None,
+    expected: Any = None,
+    actual: Any = None,
+    summary: str = "",
+) -> str | None:
+    """Best-effort `RigTrace` buffer/oracle diagnostic for L2/L3 feedback (never raises)."""
+    try:
+        tr = capture_buffer_oracle_trace(
+            render_header(rec),
+            body,
+            failing_input=failing_input,
+            expected=expected,
+            actual=actual,
+            summary=summary,
+        )
+        return tr.trace_text if (tr.ok and tr.trace_text) else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def evaluate_task_candidate(
@@ -249,6 +273,7 @@ def evaluate_task_candidate(
                     cases_total=n_exp,
                     reason="run_timeout",
                     compile_error="Oracle driver timed out (possible infinite loop)",
+                    runtime_trace=_buffer_trace(rec, clean, summary="timeout: loop never exits"),
                 ),
                 PerfSummary(measured=False, reason="run_timeout"),
             )
@@ -261,6 +286,11 @@ def evaluate_task_candidate(
                 sig_hint = " (SIGSEGV: out-of-bounds or invalid pointer dereference)"
             elif rr.returncode in (136, -8):
                 sig_hint = " (SIGFPE: integer division/remainder by zero)"
+            trace_summary = (
+                "sentinel guard-byte clobber (oob write)" if rr.returncode in (134, -6)
+                else "segfault signal" if rr.returncode in (139, -11)
+                else f"signal/exit rc={rr.returncode}"
+            )
             return (
                 OracleSummary(
                     compile_ok=True,
@@ -268,6 +298,7 @@ def evaluate_task_candidate(
                     cases_total=n_exp,
                     reason=f"run_fail_rc{rr.returncode}",
                     compile_error=f"Runtime exit={rr.returncode}{sig_hint}; stdout_bytes={len(rr.stdout)} (expected {n_exp*8})",
+                    runtime_trace=_buffer_trace(rec, clean, summary=trace_summary),
                 ),
                 PerfSummary(measured=False, reason="run_fail"),
             )
@@ -320,13 +351,18 @@ def evaluate_task_candidate(
 
         all_ok = (len(passing_ids) == n_exp) and (spv_ok is not False)
         trace_txt: str | None = None
-        if not all_ok:
-            try:
-                tr = capture_compile_scope_trace(clean, render_header(rec))
-                if tr and tr.ok and tr.trace_text:
-                    trace_txt = tr.trace_text
-            except Exception:
-                trace_txt = None
+        if not all_ok and first_fail is not None:
+            # Was `capture_compile_scope_trace(clean, header)`: wrong arity (it takes
+            # `(fn_header, body, diagnostic)`), so the TypeError was swallowed and L2/L3 oracle
+            # feedback never carried a trace. The buffer/oracle trace is the right tool here.
+            trace_txt = _buffer_trace(
+                rec,
+                clean,
+                failing_input=first_fail.input_desc or first_fail.case_id,
+                expected=first_fail.expected,
+                actual=first_fail.actual,
+                summary=f"mismatch {len(passing_ids)}/{n_exp}",
+            )
 
         o_sum = OracleSummary(
             compile_ok=True,

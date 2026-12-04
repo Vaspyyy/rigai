@@ -8,6 +8,7 @@ and GPU-cached index masks.
 from __future__ import annotations
 
 from collections import OrderedDict
+from dataclasses import dataclass
 from typing import Any, Sequence
 
 from rigai.constrained_decode import (
@@ -93,6 +94,16 @@ class RigConstrainedLogitsProcessor:
     Optionally records each step's exact `frozenset[int] | None` mask in `self.step_masks[b]`
     so Constrained-Policy Dr. GRPO can compute exact masked log-probabilities during backward
     without re-parsing prefixes.
+
+    Batched multi-prompt rollouts:
+    - `prompt_len` is the (left-padded) prompt width shared by every row, so generated token
+      `k` of row `b` always sits at column `prompt_len + k` and `step_masks[b][k]` is the mask
+      that was applied when choosing it, independent of each row's own unpadded prompt length.
+    - `row_modes` lets rows of one `generate()` call use different modes (e.g. constrained
+      full-body rows next to unconstrained ```rigpatch``` rows); `None` means `mode` for all.
+    - `row_max_new_tokens` gives each row its own completion budget: once row `b` has emitted
+      that many tokens it is forced to EOS and flagged in `budget_truncated[b]`, so callers can
+      cut the forced EOS and reproduce exactly the old per-call `max_new_tokens` truncation.
     """
 
     def __init__(
@@ -105,6 +116,8 @@ class RigConstrainedLogitsProcessor:
         record_masks: bool = False,
         stop_on_fence_close: bool = True,
         tensor_cache_max: int = 2048,
+        row_modes: Sequence[ConstrainedMode] | None = None,
+        row_max_new_tokens: Sequence[int] | None = None,
     ) -> None:
         self.vocab = vocab
         self.mode: ConstrainedMode = mode
@@ -112,11 +125,26 @@ class RigConstrainedLogitsProcessor:
         self.record_masks = bool(record_masks)
         self.stop_on_fence_close = bool(stop_on_fence_close)
         self._batch_size = len(headers)
-        self._decoders: list[RigConstrainedDecoder] = [
-            RigConstrainedDecoder(vocab, hdr, mode=mode) for hdr in headers
+        if row_modes is not None and len(row_modes) != self._batch_size:
+            raise ValueError(f"row_modes has {len(row_modes)} entries for {self._batch_size} rows")
+        if row_max_new_tokens is not None and len(row_max_new_tokens) != self._batch_size:
+            raise ValueError(
+                f"row_max_new_tokens has {len(row_max_new_tokens)} entries for {self._batch_size} rows"
+            )
+        self.row_modes: list[ConstrainedMode] = (
+            list(row_modes) if row_modes is not None else [mode] * self._batch_size
+        )
+        self.row_max_new_tokens: list[int] | None = (
+            [int(x) for x in row_max_new_tokens] if row_max_new_tokens is not None else None
+        )
+        self._decoders: list[RigConstrainedDecoder | None] = [
+            (RigConstrainedDecoder(vocab, hdr, mode=rm) if rm != "none" else None)
+            for hdr, rm in zip(headers, self.row_modes)
         ]
+        self._all_unconstrained = all(rm == "none" for rm in self.row_modes)
         self._texts: list[str] = ["" for _ in headers]
         self._done: list[bool] = [False for _ in headers]
+        self.budget_truncated: list[bool] = [False for _ in headers]
         self._processed_gen_steps: int = 0
         self.step_masks: list[list[frozenset[int] | None]] = [[] for _ in headers]
         self._id_to_text = vocab.id_to_text
@@ -181,7 +209,14 @@ class RigConstrainedLogitsProcessor:
                             self._done[b] = True
             self._processed_gen_steps = cur_gen
 
-        if self.mode == "none" and not self.stop_on_fence_close:
+        # Per-row completion budget: row `b` already emitted `cur_gen` tokens.
+        if self.row_max_new_tokens is not None:
+            for b in range(bsz):
+                if not self._done[b] and cur_gen >= self.row_max_new_tokens[b]:
+                    self._done[b] = True
+                    self.budget_truncated[b] = True
+
+        if self._all_unconstrained and not self.stop_on_fence_close and self.row_max_new_tokens is None:
             if self.record_masks:
                 for b in range(bsz):
                     self.step_masks[b].append(None)
@@ -190,10 +225,11 @@ class RigConstrainedLogitsProcessor:
         vocab_dim = int(scores.shape[-1])
         neg_inf = float("-inf")
         for b in range(bsz):
+            dec = self._decoders[b]
             if self._done[b]:
                 allowed: frozenset[int] | None = self._eos_only
-            elif self.mode != "none":
-                allowed = self._decoders[b].allowed_tokens(self._texts[b])
+            elif dec is not None:
+                allowed = dec.allowed_tokens(self._texts[b])
             else:
                 allowed = None
 
@@ -219,3 +255,207 @@ class FenceCloseStoppingCriteria:
 
     def __call__(self, input_ids: Any, scores: Any = None, **kwargs: Any) -> bool:
         return self.processor.all_done
+
+
+# ---------------------------------------------------------------------------
+# Batched multi-prompt rollouts (P prompts x G samples in ONE left-padded generate())
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class BatchedRolloutRow:
+    """One row of a batched rollout, split back out of the padded `generate()` output.
+
+    `prompt_ids` is the row's own UNPADDED prompt (exactly the ids that were left-padded into
+    the batch), so a later per-row backward over `prompt_ids + comp_ids` sees the same tokens
+    at the same relative positions as generation did. `step_masks[k]` is the mask applied when
+    `comp_ids[k]` was chosen (`None` = unconstrained step).
+    """
+
+    prompt_ids: list[int]
+    comp_ids: list[int]
+    step_masks: list[frozenset[int] | None] | None
+    budget_truncated: bool = False
+    step_logits: Any | None = None  # [len(comp_ids), V] raw logits when `keep_step_logits=True`
+
+
+def left_pad_prompt_batch(
+    prompt_ids: Sequence[Sequence[int]], pad_id: int
+) -> tuple[list[list[int]], list[list[int]], int]:
+    """Left-pad token-id lists to a common width.
+
+    Returns `(input_ids, attention_mask, padded_len)`. Left padding keeps the last prompt token
+    of every row in the same column, so generated token `k` of every row lands at column
+    `padded_len + k`; that is the invariant `RigConstrainedLogitsProcessor.prompt_len` relies on.
+    """
+    if not prompt_ids:
+        raise ValueError("empty prompt batch")
+    width = max(len(p) for p in prompt_ids)
+    if width == 0:
+        raise ValueError("every prompt is empty")
+    ids: list[list[int]] = []
+    mask: list[list[int]] = []
+    for p in prompt_ids:
+        if not p:
+            raise ValueError("empty prompt in batch")
+        pad = width - len(p)
+        ids.append([int(pad_id)] * pad + [int(t) for t in p])
+        mask.append([0] * pad + [1] * len(p))
+    return ids, mask, width
+
+
+def split_batched_generation(
+    gen_rows: Sequence[Sequence[int]],
+    *,
+    prompt_len: int,
+    eos_id: int,
+    pad_id: int,
+    step_masks: Sequence[Sequence[frozenset[int] | None]] | None = None,
+    budget_truncated: Sequence[bool] | None = None,
+    row_max_new_tokens: Sequence[int] | None = None,
+) -> list[tuple[list[int], list[frozenset[int] | None] | None]]:
+    """Split padded `generate()` rows into `(comp_ids, step_masks)` per row.
+
+    A completion ends at its first EOS (kept) or at the first PAD when PAD != EOS (dropped;
+    HF fills finished rows with PAD). Rows the processor force-stopped at their own budget are
+    cut to exactly `row_max_new_tokens[b]` tokens, i.e. the forced EOS is dropped, matching an
+    un-batched `generate(max_new_tokens=budget)` that simply runs out of tokens.
+    """
+    out: list[tuple[list[int], list[frozenset[int] | None] | None]] = []
+    for b, row in enumerate(gen_rows):
+        comp: list[int] = []
+        for tid in list(row)[prompt_len:]:
+            itid = int(tid)
+            if itid == pad_id and itid != eos_id:
+                break
+            comp.append(itid)
+            if itid == eos_id:
+                break
+        if budget_truncated is not None and row_max_new_tokens is not None and budget_truncated[b]:
+            comp = comp[: int(row_max_new_tokens[b])]
+        if not comp:
+            comp = [int(eos_id)]
+        masks: list[frozenset[int] | None] | None = None
+        if step_masks is not None:
+            rec = list(step_masks[b])
+            masks = rec[: len(comp)]
+            if len(masks) < len(comp):  # defensive: never mis-align, pad with "unconstrained"
+                masks = masks + [None] * (len(comp) - len(masks))
+        out.append((comp, masks))
+    return out
+
+
+def generate_constrained_rollouts(
+    model: Any,
+    prompt_ids: Sequence[Sequence[int]],
+    *,
+    headers: Sequence[str],
+    vocab: VocabConstraintIndex | None,
+    eos_id: int,
+    pad_id: int,
+    mode: ConstrainedMode = "opcode_type_ssa",
+    row_modes: Sequence[ConstrainedMode] | None = None,
+    row_max_new_tokens: Sequence[int] | None = None,
+    max_new_tokens: int = 512,
+    do_sample: bool = True,
+    temperature: float = 1.0,
+    top_p: float = 1.0,
+    record_masks: bool = False,
+    stop_on_fence_close: bool = True,
+    extra_logits_processors: Sequence[Any] = (),
+    keep_step_logits: bool = False,
+    max_rows_per_generate: int = 0,
+) -> list[BatchedRolloutRow]:
+    """Generate completions for many prompts at once and split them back per row.
+
+    `prompt_ids` holds each row's unpadded prompt ids (P prompts x G samples flattened in any
+    order); rows are left-padded here (no dependence on the tokenizer's `padding_side`), run
+    through ONE `model.generate()` call (or chunks of `max_rows_per_generate` rows), and
+    returned in input order. Each row may have its own header, constrained mode and token
+    budget. With `vocab=None` generation is plain (no masks, no fence stop, shared budget).
+    """
+    import torch
+
+    n = len(prompt_ids)
+    if len(headers) != n:
+        raise ValueError(f"{len(headers)} headers for {n} prompts")
+    modes = list(row_modes) if row_modes is not None else None
+    budgets = [int(x) for x in row_max_new_tokens] if row_max_new_tokens is not None else [int(max_new_tokens)] * n
+    if len(budgets) != n or (modes is not None and len(modes) != n):
+        raise ValueError("row_modes / row_max_new_tokens must have one entry per prompt")
+
+    chunk = n if max_rows_per_generate <= 0 else max(1, int(max_rows_per_generate))
+    try:
+        device = model.device
+    except AttributeError:
+        device = next(model.parameters()).device
+
+    from transformers import LogitsProcessorList, StoppingCriteriaList
+
+    rows: list[BatchedRolloutRow] = []
+    for s in range(0, n, chunk):
+        e = min(n, s + chunk)
+        sub_prompts = [list(map(int, p)) for p in prompt_ids[s:e]]
+        sub_budgets = budgets[s:e]
+        ids, att, p_len = left_pad_prompt_batch(sub_prompts, pad_id)
+        input_ids = torch.tensor(ids, dtype=torch.long, device=device)
+        attention_mask = torch.tensor(att, dtype=torch.long, device=device)
+        uniform_budget = len(set(sub_budgets)) == 1
+        gen_kwargs: dict[str, Any] = dict(
+            max_new_tokens=max(sub_budgets),
+            do_sample=do_sample,
+            eos_token_id=int(eos_id),
+            pad_token_id=int(pad_id),
+            use_cache=True,
+        )
+        if do_sample:
+            gen_kwargs["temperature"] = temperature
+            gen_kwargs["top_p"] = top_p
+        if keep_step_logits:
+            gen_kwargs["return_dict_in_generate"] = True
+            gen_kwargs["output_logits"] = True
+
+        procs: list[Any] = list(extra_logits_processors)
+        proc: RigConstrainedLogitsProcessor | None = None
+        if vocab is not None:
+            proc = RigConstrainedLogitsProcessor(
+                vocab,
+                list(headers[s:e]),
+                prompt_len=p_len,
+                mode=mode,
+                record_masks=record_masks,
+                stop_on_fence_close=stop_on_fence_close,
+                row_modes=(modes[s:e] if modes is not None else None),
+                row_max_new_tokens=(None if uniform_budget else sub_budgets),
+            )
+            procs.append(proc)
+            gen_kwargs["stopping_criteria"] = StoppingCriteriaList([FenceCloseStoppingCriteria(proc)])
+        if procs:
+            gen_kwargs["logits_processor"] = LogitsProcessorList(procs)
+
+        with torch.no_grad():
+            out = model.generate(input_ids=input_ids, attention_mask=attention_mask, **gen_kwargs)
+        seqs = out.sequences if keep_step_logits else out
+        split = split_batched_generation(
+            seqs.tolist(),
+            prompt_len=p_len,
+            eos_id=int(eos_id),
+            pad_id=int(pad_id),
+            step_masks=(proc.step_masks if (proc is not None and record_masks) else None),
+            budget_truncated=(proc.budget_truncated if proc is not None else None),
+            row_max_new_tokens=sub_budgets,
+        )
+        step_logits_all = None
+        if keep_step_logits:
+            step_logits_all = torch.stack([lg.detach() for lg in out.logits], dim=1)  # [B, T, V]
+        for j, (comp, masks) in enumerate(split):
+            rows.append(
+                BatchedRolloutRow(
+                    prompt_ids=sub_prompts[j],
+                    comp_ids=comp,
+                    step_masks=masks,
+                    budget_truncated=bool(proc.budget_truncated[j]) if proc is not None else False,
+                    step_logits=(step_logits_all[j, : len(comp)] if step_logits_all is not None else None),
+                )
+            )
+    return rows

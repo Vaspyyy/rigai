@@ -583,3 +583,354 @@ def test_rsi_ladder_nan_json_and_finite_error_selection() -> None:
         OracleSummary(compile_ok=True, oracle_ok=False, cases_passed=0, cases_total=1, max_abs_err=1e20),
     )
     assert lin.select_next_parent().node_id == huge_node.node_id
+
+
+def test_trainer_batched_multi_prompt_rollout_routes_rows_back_per_prompt(monkeypatch) -> None:
+    """P=2 prompts x G=2 samples x 2 turns: one generate() per turn, rows routed to the right lineage."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    pytest.importorskip("peft")
+    import concurrent.futures
+
+    import train_v73_multiturn_rlvr as tr
+    from rigai.hf_constrained import BatchedRolloutRow
+
+    texts: list[str] = []  # id registry shared by the fake tokenizer and the fake generate()
+
+    class _Tok:
+        eos_token_id = 0
+        pad_token_id = 1
+
+        def __call__(self, text: str):
+            texts.append(text)
+            return {"input_ids": [100 + len(texts) - 1]}
+
+        def decode(self, ids, skip_special_tokens: bool = True) -> str:
+            return texts[ids[0] - 100]
+
+        def apply_chat_template(self, msgs, tokenize=False, add_generation_prompt=True) -> str:
+            return msgs[-1]["content"]
+
+    class _Model:
+        device = torch.device("cpu")
+
+        def eval(self):
+            return self
+
+        def gradient_checkpointing_disable(self) -> None:
+            pass
+
+        def set_adapter(self, name: str) -> None:
+            pass
+
+    calls: list[dict] = []
+    turn_counter = {"n": 0}
+
+    def fake_generate(model, prompt_ids, *, headers, row_modes, row_max_new_tokens, **kw):
+        turn_counter["n"] += 1
+        calls.append({"n_rows": len(prompt_ids), "modes": list(row_modes), "budgets": list(row_max_new_tokens), "headers": list(headers)})
+        out = []
+        seen: dict[str, int] = {}
+        for pid, hdr in zip(prompt_ids, headers):
+            prompt = texts[pid[0] - 100]
+            fn = "a_fn" if "a_fn" in hdr else "b_fn"
+            assert fn in prompt  # the prompt and header of a row belong to the same record
+            g = seen.get(fn, 0)
+            seen[fn] = g + 1
+            if turn_counter["n"] == 1:
+                val = {("a_fn", 0): 7}.get((fn, g), 2 + g)
+                txt = f"```rig\nentry:\n  ret {val}:i64\n```"
+            else:
+                old = "  ret 1:i64" if "ret 1:i64" in prompt else ("  ret 2:i64" if "ret 2:i64" in prompt else "  ret 3:i64")
+                txt = f"```rigpatch\n@@ REPLACE\n{old}\n@@ WITH\n  ret 7:i64\n@@ END\n```"
+            texts.append(txt)
+            out.append(BatchedRolloutRow(prompt_ids=list(pid), comp_ids=[100 + len(texts) - 1], step_masks=None))
+        return out
+
+    def fake_eval(rec, body, **kw):
+        ok = "ret 7:i64" in body
+        compiled = body.strip().startswith("entry:")
+        return (
+            OracleSummary(compile_ok=compiled, oracle_ok=ok, cases_passed=2 if ok else 0, cases_total=2,
+                          passing_case_ids=("c0", "c1") if ok else ()),
+            PerfSummary(measured=False),
+        )
+
+    monkeypatch.setattr(tr, "generate_constrained_rollouts", fake_generate)
+    monkeypatch.setattr(tr, "evaluate_task_candidate", fake_eval)
+
+    def _rec(fn: str) -> dict:
+        return {
+            "prob_id": f"p_{fn}", "fn_name": fn, "params": [["%n", "i64"]], "ret": "i64", "effects": [],
+            "contract": f"Return 7 ({fn}).", "acceptance_desc": "oracle", "stub_body": "entry:\n  ret 0:i64",
+            "split": "train", "family": f"fam_{fn}",
+        }
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = tr._rollout_multiturn_groups(
+            _Model(), _Tok(), [_rec("a_fn"), _rec("b_fn")],
+            group_size=2, max_turns=2, allow_localized_patch=True, vocab_idx=object(),
+            constrained_mode="opcode_type_ssa", max_new_tokens=1280, do_sample=True, temperature=0.8,
+            top_p=0.95, gamma=0.85, rigc_bin=Path("/nonexistent/rigc"), spirv_val_bin=None,
+            budget=BudgetCap(max_iterations=2), pool=pool, record_masks=True, patch_max_new_tokens=512,
+        )
+
+    # Exactly ONE batched generate() per turn: 4 rows, then the 3 still-failing rows.
+    assert [c["n_rows"] for c in calls] == [4, 3]
+    assert calls[0]["modes"] == ["opcode_type_ssa"] * 4 and calls[0]["budgets"] == [1280] * 4
+    assert calls[1]["modes"] == ["none"] * 3 and calls[1]["budgets"] == [512] * 3  # rigpatch rows
+
+    (lins_a, trajs_a), (lins_b, trajs_b) = results
+    assert [lin.fn_name for lin in lins_a] == ["a_fn", "a_fn"]
+    assert [lin.fn_name for lin in lins_b] == ["b_fn", "b_fn"]
+    assert lins_a[0].nodes["c1"].oracle.oracle_ok and len(trajs_a[0]) == 1  # solved at turn 1
+    assert len(trajs_a[1]) == 2 and lins_a[1].nodes["c2"].edit_mode == "localized_patch"
+    for lin, tj in zip(lins_b, trajs_b):
+        assert len(tj) == 2 and lin.nodes["c2"].oracle.oracle_ok
+        assert tj[1].turn_idx == 2 and tj[1].credit > tj[0].credit - 1e-9
+    # Bodies never cross prompts.
+    assert all(n.body.endswith(("7:i64", "2:i64", "3:i64", "0:i64")) for n in lins_b[0].nodes.values())
+
+
+# ---------------------------------------------------------------------------
+# v7.3 gap-closing dataset builders (synthetic semantic repair, profile-guided opt, replay)
+# ---------------------------------------------------------------------------
+
+_BUGGABLE_BODY = """\
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, zero, setup
+zero:
+  ret 0.0:f32
+setup:
+  %inv: f32 = div.f32 1.0:f32, %scale
+  br loop(0:i64, %x, 0.0:f32)
+loop(%i: i64, %p: ptr, %acc: f32):
+  %v: f32 = load.f32 %p
+  %w: f32 = mul.f32 %v, %inv
+  %acc2: f32 = fma.f32 %w, %v, %acc
+  %h: i64 = sar.i64 %i, 1:i64
+  %off: i64 = shl.i64 %h, 2:i64
+  %p2: ptr = ptradd.ptr %p, 4:i64
+  %i2: i64 = add.i64 %i, 1:i64
+  %more: bool = lt.i64 %i2, %n
+  br %more, loop(%i2, %p2, %acc2), done(%acc2)
+done(%r: f32):
+  ret %r"""
+
+
+def _fake_train_rec(**over) -> dict:
+    rec = {
+        "prob_id": "train_fake_scaled_sum_0",
+        "fn_name": "train_fake_scaled_sum_0",
+        "family": "fake_scaled_sum",
+        "split": "train",
+        "params": [["%x", "ptr"], ["%n", "i64"], ["%scale", "f32"]],
+        "ret": "f32",
+        "effects": [],
+        "imports": [],
+        "is_kernel": False,
+        "contract": "Return sum(x[i] * x[i] / scale).",
+        "acceptance_desc": "Native oracle on n=0, 5, 9.",
+        "stub_body": "entry:\n  ret 0.0:f32",
+        "reference_body": _BUGGABLE_BODY,
+        "curriculum": "v7.1-kernel",
+        "oracle_payload": {"driver": "", "mode": "f32", "cases": [{}, {}, {}, {}]},
+    }
+    rec.update(over)
+    return rec
+
+
+def test_semantic_bug_injector_covers_all_kinds_and_reports_exact_lines() -> None:
+    import random
+
+    from rigai.v73_trajectory_dataset import BUG_KINDS, inject_semantic_bugs
+
+    cands = inject_semantic_bugs(_BUGGABLE_BODY, rng=random.Random(0), max_single=64, max_double=6)
+    again = inject_semantic_bugs(_BUGGABLE_BODY, rng=random.Random(0), max_single=64, max_double=6)
+    assert [c.body for c in cands] == [c.body for c in again]  # deterministic per seed
+    assert {k for c in cands for k in c.kinds} == set(BUG_KINDS)
+    ref_lines = _BUGGABLE_BODY.splitlines()
+    for c in cands:
+        new_lines = c.body.splitlines()
+        assert len(new_lines) == len(ref_lines)
+        diff = tuple(i + 1 for i, (a, b) in enumerate(zip(ref_lines, new_lines)) if a != b)
+        assert diff == c.changed_lines and 1 <= len(diff) <= 2
+        assert len(c.kinds) == len(diff)
+    doubles = [c for c in cands if len(c.kinds) == 2]
+    assert doubles and all(c.kinds[0] != c.kinds[1] for c in doubles)
+    by_kind = {c.kinds[0]: c for c in cands if len(c.kinds) == 1}
+    assert "le.i64 %n" not in by_kind["drop_tail_guard"].body
+    assert "div.f32 %v, %inv" in by_kind["div_in_loop"].body
+    assert "shr.i64 %i, 1:i64" in by_kind["sar_shr_swap"].body
+
+
+def test_v73_gap_builders_hard_block_eval_leakage(tmp_path: Path, monkeypatch) -> None:
+    from rigai import v73_trajectory_dataset as ds
+
+    for bad in (
+        _fake_train_rec(split="val"),
+        _fake_train_rec(split=""),
+        _fake_train_rec(fn_name="riginfer_rmsnorm_f32"),
+        _fake_train_rec(fn_name="dot_i64"),  # sealed v2 eval name
+        _fake_train_rec(eval_contaminated_do_not_train=True),
+    ):
+        with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+            ds.assert_train_task_leak_free(bad)
+        with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+            ds.build_synthetic_semantic_repair_pairs([bad], tmp_path / "x.jsonl", evaluate_fn=lambda r, b: None)
+    with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+        ds.build_profile_guided_opt_sft_records(
+            [_fake_train_rec(split="val", is_optimization_pair=True, baseline_body=_BUGGABLE_BODY)],
+            tmp_path / "y.jsonl",
+        )
+
+    # Structural similarity >= 0.80 to an eval reference: the task is skipped, nothing is written.
+    monkeypatch.setattr(ds, "eval_structure_similarity", lambda body, hdr: (0.93, "riginfer_vec_dot_f32"))
+    calls: list[str] = []
+    st = ds.build_synthetic_semantic_repair_pairs(
+        [_fake_train_rec()], tmp_path / "sim.jsonl", evaluate_fn=lambda r, b: calls.append(b)
+    )
+    assert st.blocked_eval_similarity == 1 and st.records_written == 0 and not calls
+    assert (tmp_path / "sim.jsonl").read_text() == ""
+
+
+def test_synthetic_semantic_repair_builder_emits_verified_noncopy_replies(tmp_path: Path, monkeypatch) -> None:
+    from rigai import v73_trajectory_dataset as ds
+
+    monkeypatch.setattr(ds, "eval_structure_similarity", lambda body, hdr: (0.42, "riginfer_vec_dot_f32"))
+    rec = _fake_train_rec()
+    ref = rec["reference_body"]
+
+    def fake_eval(r, body, trace="RigTrace buffer/kernel diagnostic:\n  diagnosis: ratio=2"):
+        b = body.strip("\n")
+        if b == ref:
+            return OracleSummary(compile_ok=True, oracle_ok=True, cases_passed=4, cases_total=4,
+                                 passing_case_ids=("c0", "c1", "c2", "c3"), reason="ok"), PerfSummary()
+        if b == rec["stub_body"]:
+            return OracleSummary(compile_ok=True, cases_passed=1, cases_total=4, passing_case_ids=("c0",),
+                                 reason="mismatch_1/4"), PerfSummary()
+        return (
+            OracleSummary(compile_ok=True, cases_passed=2, cases_total=4, passing_case_ids=("c0", "c1"),
+                          first_failure=OracleCaseFailure("c2", "n=5", 2.5, 5.0, 2.5, 2.0),
+                          runtime_trace=trace, reason="mismatch_2/4"),
+            PerfSummary(),
+        )
+
+    out = tmp_path / "repair.jsonl"
+    st = ds.build_synthetic_semantic_repair_pairs([rec], out, evaluate_fn=fake_eval, bugs_per_task=3, max_workers=2)
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    assert st.verified_bugs == 3 and st.double_line_bugs >= 1
+    assert st.records_written == len(rows) == st.rigpatch_records + st.full_repair_records
+    assert st.by_feedback_level == {"L1_concise": st.records_written // 2, "L2_slice_trace": st.records_written // 2}
+    fn_params = tuple((p[0], p[1]) for p in rec["params"])
+    for row in rows:
+        assert row["split"] == "train" and not row["fn_name"].startswith("riginfer_")
+        user, reply = row["messages"][1]["content"], row["messages"][2]["content"]
+        # Trainer turn-2 format: base prompt WITHOUT body + progressive feedback with the buggy body.
+        assert user.startswith(ds.build_task_user_prompt(rec, "", include_body=False))
+        assert f"level={row['feedback_level']}" in user
+        assert ("Concrete SSA execution trace" in user) == (row["feedback_level"] == "L2_slice_trace")
+        assert "First failure [c2]" in user
+        buggy = user.split("```rig\n", 1)[1].split("\n```", 1)[0]
+        if row["edit_style"] == "localized_patch":
+            buggy = "\n".join(ln.split(": ", 1)[1] if ": " in ln else "" for ln in buggy.splitlines())
+            pa = apply_localized_patch(buggy, reply, fn_params=fn_params)
+            assert pa.ok and pa.edit_mode == "localized_patch" and pa.patched_body == ref  # verified minimal patch
+            assert reply.startswith("```rigpatch\n@@ REPLACE")
+        else:
+            assert reply == f"```rig\n{ref}\n```"
+        assert buggy.strip() != ref.strip()  # the parent really is broken ...
+        assert reply.strip() != f"```rig\n{buggy.strip()}\n```"  # ... and the reply never copies it
+
+    # Without a trace, L2 would equal L1: the duplicate level is dropped instead of emitted twice.
+    st2 = ds.build_synthetic_semantic_repair_pairs(
+        [rec], tmp_path / "r2.jsonl", evaluate_fn=lambda r, b: fake_eval(r, b, trace=None), bugs_per_task=1
+    )
+    assert st2.by_feedback_level == {"L1_concise": 2} and st2.duplicate_level_skipped == 2
+
+
+def test_synthetic_semantic_repair_builder_with_real_wave2_rigc(tmp_path: Path) -> None:
+    from rigai.kernel_curriculum_v71 import resolve_rigc_bin
+    from rigai.v73_trajectory_dataset import (
+        build_synthetic_semantic_repair_pairs,
+        load_v7x_train_reference_tasks,
+        make_rigc_evaluator,
+    )
+
+    if not Path(resolve_rigc_bin(None)).is_file():
+        pytest.skip("Wave-2 rigc not available")
+    tasks = load_v7x_train_reference_tasks(include_v72_opt=False, families=("scan_prefix", "scan_argsel"), per_family=1)
+    assert len(tasks) == 2 and all(t["split"] == "train" for t in tasks)
+    ev = make_rigc_evaluator()
+    out = tmp_path / "real.jsonl"
+    st = build_synthetic_semantic_repair_pairs(tasks, out, evaluate_fn=ev, bugs_per_task=1, max_workers=2)
+    assert st.tasks_used == 2 and st.verified_bugs == 2 and st.records_written >= 4
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    by_id = {t["prob_id"]: t for t in tasks}
+    for row in rows:
+        rec = by_id[row["task_id"]]
+        assert row["oracle_reason"] != "ok" and row["eval_similarity_max"] < 0.80
+        user, reply = row["messages"][1]["content"], row["messages"][2]["content"]
+        assert "Compiled cleanly; oracle" in user  # REAL rigc oracle diagnostic
+        if row["feedback_level"] == "L2_slice_trace":
+            assert "RigTrace" in user  # real trace now reaches L2 feedback
+        if row["edit_style"] == "full_repair":
+            body = reply.split("```rig\n", 1)[1].rsplit("\n```", 1)[0]
+            o, _ = ev(rec, body)
+            assert o.oracle_ok  # the taught repair passes 100% of the real oracle
+
+
+def test_task_prompt_renderers_match_ablation_and_trainer() -> None:
+    import ablate_v73_iterative as ab
+    from rigai.v73_trajectory_dataset import build_task_user_prompt, render_task_header
+
+    kern = _fake_train_rec(is_kernel=True, workgroup=[64, 1, 1], shared_bytes=32, imports=["std/math.rig"],
+                           params=[["%x", "ptr"], ["%n", "i64"]], ret="void")
+    for rec in (_fake_train_rec(), kern):
+        assert render_task_header(rec) == ab.render_header(rec)
+        for inc in (True, False):
+            assert build_task_user_prompt(rec, _BUGGABLE_BODY, include_body=inc) == ab.build_base_user_prompt(
+                rec, _BUGGABLE_BODY, include_body=inc
+            )
+
+
+def test_profile_guided_opt_builder_and_stage1_replay(tmp_path: Path) -> None:
+    from rigai.v73_trajectory_dataset import (
+        DEFAULT_STAGE1_REPLAY_FAMILIES,
+        build_profile_guided_opt_sft_records,
+        load_v7x_train_reference_tasks,
+    )
+
+    opt = load_v7x_train_reference_tasks(include_v71=False, include_kernels=True)
+    rep = load_v7x_train_reference_tasks(include_v72_opt=False, families=DEFAULT_STAGE1_REPLAY_FAMILIES)
+    fams = {t["family"] for t in opt}
+    assert len(fams) == 6 and not any(f.startswith("opt_val_") for f in fams) and len(opt) == 60
+    assert all(t["split"] == "train" for t in opt + rep)
+
+    out = tmp_path / "opt.jsonl"
+    st = build_profile_guided_opt_sft_records(opt, out, max_per_family=2, replay_tasks=rep, replay_per_family=3)
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    # Fail-closed default: the two avx2 families whose scalar BASELINES are near-copies of the
+    # Stage-1 eval references (vec_dot / relu2_gate) are excluded.
+    assert st.opt_families == ("opt_gpu_vec4_affine", "opt_hoist_i8_blk_dot", "opt_hoist_nib_dot", "opt_unroll_l2_scale")
+    assert st.blocked_eval_similarity == 20
+    assert st.rig_records == st.opt_tasks_used == 8 and st.rigpatch_records >= 1
+    assert st.replay_records == 3 * len(DEFAULT_STAGE1_REPLAY_FAMILIES)
+    for row in rows:
+        assert row["split"] == "train" and not row["fn_name"].startswith("riginfer_")
+        assert row["eval_similarity_max"] < 0.80
+        user, reply = row["messages"][1]["content"], row["messages"][2]["content"]
+        if row["curriculum"] == "v7.3-profile-guided-opt":
+            assert "Parity PASSED" in user and "IR Profile:" in user  # real ir_profiler counters
+            assert row["profile_counters"]["loop_count"] >= 1
+            fence = "```rigpatch\n" if row["edit_style"] == "localized_patch" else "```rig\n"
+            assert reply.startswith(fence)
+        else:
+            assert row["curriculum"] == "v7.3-stage1-replay" and row["family"] in DEFAULT_STAGE1_REPLAY_FAMILIES
+            assert "Current function definition:" in user and reply.startswith("```rig\nentry:")
+
+    st_all = build_profile_guided_opt_sft_records(opt, tmp_path / "opt_all.jsonl", max_per_family=1, check_baseline_similarity=False)
+    assert len(st_all.opt_families) == 6 and st_all.blocked_eval_similarity == 0
+    with pytest.raises(ValueError, match="not an optimization pair"):
+        build_profile_guided_opt_sft_records([rep[0]], tmp_path / "bad.jsonl")
