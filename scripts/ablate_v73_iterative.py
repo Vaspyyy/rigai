@@ -279,6 +279,26 @@ def evaluate_task_candidate(
             )
 
         if rr.returncode != 0 or len(rr.stdout) != n_exp * 8:
+            raw_err = rr.stderr.decode("utf-8", errors="replace") if isinstance(rr.stderr, (bytes, bytearray)) else (rr.stderr or "")
+            guard_detail = ""
+            for eline in raw_err.splitlines():
+                es = eline.strip()
+                if es.startswith("{") and es.endswith("}"):
+                    try:
+                        ej = json.loads(es)
+                    except Exception:
+                        continue
+                    if ej.get("err") == "stack_smash":
+                        bsz = ej.get("buf_size")
+                        soff = ej.get("smash_offset")
+                        extra = ""
+                        if isinstance(bsz, int) and isinstance(soff, int):
+                            extra = f" buf_size={bsz} smash_offset={soff} (+{soff - bsz}B past end) wrote_u32={ej.get('wrote_u32')}"
+                        guard_detail = f" [stack_smash fn={ej.get('fn')} alloca={ej.get('alloca')}{extra}]"
+                        break
+                    if ej.get("err") == "segfault":
+                        guard_detail = f" [segfault fault_addr={ej.get('fault_addr')} rip={ej.get('rip')}]"
+                        break
             sig_hint = ""
             if rr.returncode in (134, -6):
                 sig_hint = " (SIGABRT: stack-guard or buffer guard-byte overrun — check loop/SIMD tail bounds so stores never write past `n`)"
@@ -287,9 +307,9 @@ def evaluate_task_candidate(
             elif rr.returncode in (136, -8):
                 sig_hint = " (SIGFPE: integer division/remainder by zero)"
             trace_summary = (
-                "sentinel guard-byte clobber (oob write)" if rr.returncode in (134, -6)
-                else "segfault signal" if rr.returncode in (139, -11)
-                else f"signal/exit rc={rr.returncode}"
+                f"sentinel guard-byte clobber (oob write){guard_detail}" if rr.returncode in (134, -6)
+                else f"segfault signal{guard_detail}" if rr.returncode in (139, -11)
+                else f"signal/exit rc={rr.returncode}{guard_detail}"
             )
             return (
                 OracleSummary(
@@ -297,7 +317,7 @@ def evaluate_task_candidate(
                     spirv_ok=spv_ok,
                     cases_total=n_exp,
                     reason=f"run_fail_rc{rr.returncode}",
-                    compile_error=f"Runtime exit={rr.returncode}{sig_hint}; stdout_bytes={len(rr.stdout)} (expected {n_exp*8})",
+                    compile_error=f"Runtime exit={rr.returncode}{sig_hint}{guard_detail}; stdout_bytes={len(rr.stdout)} (expected {n_exp*8})",
                     runtime_trace=_buffer_trace(rec, clean, summary=trace_summary),
                 ),
                 PerfSummary(measured=False, reason="run_fail"),

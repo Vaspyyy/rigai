@@ -173,6 +173,14 @@ def _build_rigc_isa_tables() -> tuple[
     add_val("swizzle.i32x4", "i32x4", ("i32x4",))
     add_val("vec4.f32x4", "f32x4", ("f32", "f32", "f32", "f32"))
     add_val("vec4.i32x4", "i32x4", ("i32", "i32", "i32", "i32"))
+    # Wave-3 horizontal reductions & sub-byte nibble widening (`rigc` coevolution-wave3)
+    add_val("hsum.f32x8", "f32", ("f32x8",))
+    add_val("hsum.f32x4", "f32", ("f32x4",))
+    add_val("hsum.i32x8", "i32", ("i32x8",))
+    add_val("hsum.i32x4", "i32", ("i32x4",))
+    add_val("unpack_u4.i32x8", "i32x8", ("i32",))
+    add_val("unpack_u4_lo.i32x4", "i32x4", ("i32",))
+    add_val("unpack_u4_hi.i32x4", "i32x4", ("i32",))
 
     # Casts & splats (matching `rigc.c` including polymorphic zext/sitofp/bitcast)
     add_val("sext.i64", "i64", ("i32",))
@@ -229,6 +237,8 @@ def _build_rigc_isa_tables() -> tuple[
     add_val("load32.i64", "i64", ("ptr",))
     add_val("load16.f32", "f32", ("ptr",))
     add_val("load16.f32x4", "f32x4", ("ptr",))
+    add_val("load16.f32x8", "f32x8", ("ptr",))
+    add_val("load_u8x8.i32x8", "i32x8", ("ptr",))
 
     for t in ("i64", "i32"):
         add_val(f"atomic_load.{t}", t, ("ptr",))
@@ -286,6 +296,7 @@ def _build_rigc_isa_tables() -> tuple[
         "store32.i64",
         "store16.f32",
         "store16.f32x4",
+        "store16.f32x8",
         "atomic_store.i64",
         "atomic_store.i32",
         "imgstore2d.f32x4",
@@ -306,6 +317,7 @@ def _build_rigc_isa_tables() -> tuple[
     arg_types["store32.i64"] = ("ptr", "i64")
     arg_types["store16.f32"] = ("ptr", "f32")
     arg_types["store16.f32x4"] = ("ptr", "f32x4")
+    arg_types["store16.f32x8"] = ("ptr", "f32x8")
     arg_types["atomic_store.i64"] = ("ptr", "i64")
     arg_types["atomic_store.i32"] = ("ptr", "i32")
     arg_types["check"] = ("bool",)

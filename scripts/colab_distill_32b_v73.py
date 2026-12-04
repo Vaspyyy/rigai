@@ -257,9 +257,9 @@ _TEACHER_WAVE3_ADDENDUM = f"""
 Wave-3 SIMD & sub-byte intrinsics (prefer these when targeting Wave-3 `rigc`):
 - Horizontal vector sum (`hsum.{{f32x8,f32x4,i32x8,i32x4}}`):
   `%s8: f32 = hsum.f32x8 %v8`  |  `%s4: f32 = hsum.f32x4 %v4`  |  `%si8: i32 = hsum.i32x8 %iv8`  |  `%si4: i32 = hsum.i32x4 %iv4`
-- Hardware Q4 nibble unpack (`unpack_u4.i32x8`, `unpack_u4_lo.i32x4`, `unpack_u4_hi.i32x4`):
-  `%q8: i32x8 = unpack_u4.i32x8 %word32`  (8 unsigned 4-bit nibbles from low 32 bits into `i32x8`)
-  `%qlo: i32x4 = unpack_u4_lo.i32x4 %word32`  |  `%qhi: i32x4 = unpack_u4_hi.i32x4 %word32`
+- Hardware Q4 nibble unpack (`unpack_u4.i32x8`, `unpack_u4_lo.i32x4`, `unpack_u4_hi.i32x4`; operand `%word32` MUST be `i32`, e.g. `load.i32 %p` or `trunc.i32 %w64`):
+  `%q8: i32x8 = unpack_u4.i32x8 %word32`  (8 unsigned 4-bit nibbles `[w&15, (w>>4)&15, ..., (w>>28)&15]` -> `i32x8`)
+  `%qlo: i32x4 = unpack_u4_lo.i32x4 %word32`  |  `%qhi: i32x4 = unpack_u4_hi.i32x4 %word32`  (low/high 4 nibbles; CPU + SPIR-V GPU)
 - Zero-extending 8-byte load (`load_u8x8.i32x8`):
   `%u8v: i32x8 = load_u8x8.i32x8 %byte_ptr`
 - 8-wide IEEE binary16 storage (`load16.f32x8` / `store16.f32x8`, 16-byte memory span):
