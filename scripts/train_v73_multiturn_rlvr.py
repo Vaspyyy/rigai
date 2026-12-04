@@ -75,7 +75,9 @@ from rigai.iterative_engineer import (  # noqa: E402
     PerfSummary,
     build_progressive_feedback,
     compute_engineering_metrics,
+    compute_gated_turn_advantages,
     compute_trajectory_credit,
+    is_step_eligible_positive,
 )
 from rigai.ssa_patch import apply_localized_patch  # noqa: E402
 from rigai.weight_fingerprint import (  # noqa: E402
@@ -96,6 +98,8 @@ class TurnRollout:
     step_masks: list[frozenset[int] | None] | None
     node_id: str
     credit: float = 0.0
+    is_alpha_clone: bool = False
+    eligible_positive: bool = False
 
 
 def _generate_batch_with_masks(
@@ -377,13 +381,34 @@ def _rollout_multiturn_groups(
 
     # Assign trajectory-level discounted credit to every step in every trajectory!
     for ri in range(n_rec):
+        is_opt_r = bool(metas[ri]["is_opt"])
         for gi in range(group_size):
             if not trajs[ri][gi]:
                 continue
+            lin = lineages[ri][gi]
             leaf_id = trajs[ri][gi][-1].node_id
-            credits = compute_trajectory_credit(lineages[ri][gi], leaf_id, gamma=gamma)
+            leaf_node = lin.nodes[leaf_id]
+            leaf_ok = (
+                leaf_node.promoted
+                if is_opt_r
+                else (
+                    leaf_node.oracle.oracle_ok
+                    and not leaf_node.alpha_equivalent_to_root
+                    and not leaf_node.alpha_equivalent_to_parent
+                )
+            )
+            credits = compute_trajectory_credit(lin, leaf_id, gamma=gamma)
             for tr_step, sc in zip(trajs[ri][gi], credits):
                 tr_step.credit = sc.total_credit
+                nd = lin.nodes[tr_step.node_id]
+                par = lin.nodes[nd.parent_id] if nd.parent_id else lin.root
+                tr_step.is_alpha_clone = bool(nd.alpha_equivalent_to_parent or nd.alpha_equivalent_to_root)
+                tr_step.eligible_positive = is_step_eligible_positive(
+                    nd,
+                    par,
+                    is_opt=is_opt_r,
+                    leaf_succeeded=leaf_ok,
+                )
 
     return [(lineages[ri], trajs[ri]) for ri in range(n_rec)]
 
@@ -418,24 +443,25 @@ def _backward_prompt_group(
         for ts in tr:
             by_turn.setdefault(ts.turn_idx, []).append(ts)
 
-    has_var = any(
-        (max(x.credit for x in items) - min(x.credit for x in items) >= 1e-4)
-        for items in by_turn.values()
-        if len(items) >= 2
-    )
-    if not has_var:
+    positive_gate = not bool(getattr(args, "no_positive_gate", False))
+    turn_advs: list[tuple[list[TurnRollout], list[float]]] = []
+    for _t_idx, items in sorted(by_turn.items()):
+        advs = compute_gated_turn_advantages(
+            [x.credit for x in items],
+            eligible_positive=[x.eligible_positive for x in items],
+            is_alpha_clone=[x.is_alpha_clone for x in items],
+            positive_gate=positive_gate,
+        )
+        if advs is not None:
+            turn_advs.append((items, advs))
+    if not turn_advs:
         return 0
 
     norm_denom = float(args.max_new_tokens * args.group_size * n_groups_total * args.max_turns)
-    for _t_idx, items in sorted(by_turn.items()):
-        if len(items) < 2:
-            continue
-        c_vals = [x.credit for x in items]
-        if max(c_vals) - min(c_vals) < 1e-4:
-            continue
-        c_mean = sum(c_vals) / len(c_vals)
-        for ts in items:
-            adv = ts.credit - c_mean
+    for items, advs in turn_advs:
+        for ts, adv in zip(items, advs):
+            if abs(adv) < 1e-6 and args.beta_kl <= 0.0:
+                continue
             p_len = int(ts.prompt_ids.shape[1])
             c_len = len(ts.comp_ids)
             full_ids = torch.cat(
@@ -514,6 +540,11 @@ def main() -> int:
         "--exclude-families",
         default="",
         help="Comma-separated train families to exclude (e.g. high baseline-similarity opt families).",
+    )
+    ap.add_argument(
+        "--no-positive-gate",
+        action="store_true",
+        help="Disable DAPO-style zero-winner dynamic filtering & alpha-clone positive-advantage clamp.",
     )
     ap.add_argument("--quant-4bit", action="store_true")
     ap.add_argument("--seed", type=int, default=20261204)
@@ -762,11 +793,15 @@ def main() -> int:
             optim.zero_grad(set_to_none=True)
 
             sm = compute_engineering_metrics(step_lins)
+            step_non_root = [n for lin in step_lins for nid, n in lin.nodes.items() if nid != "c0"]
+            step_clones = sum(1 for n in step_non_root if n.alpha_equivalent_to_parent or n.alpha_equivalent_to_root)
             row = {
                 "step": step,
                 "active_groups": active_groups,
                 "groups_total": n_groups_total,
                 "prompts_per_batch": P,
+                "alpha_clones": step_clones,
+                "total_candidates": len(step_non_root),
                 "mean_kl": round(sum(step_kls) / max(1, len(step_kls)), 5) if step_kls else 0.0,
                 "elapsed_s": round(time.perf_counter() - t_s, 1),
                 **sm.to_dict(),
@@ -776,6 +811,7 @@ def main() -> int:
             print(
                 f"step {step}/{args.steps} | ver_imp={sm.verified_improvements_total} "
                 f"repair_sr={sm.repair_success_rate:.2f} ret={sm.correctness_retention_rate:.2f} "
+                f"clones={step_clones}/{len(step_non_root)} "
                 f"active={active_groups}/{n_groups_total} kl={row['mean_kl']:.4f} ({row['elapsed_s']}s)",
                 flush=True,
             )

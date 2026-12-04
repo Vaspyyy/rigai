@@ -932,20 +932,28 @@ class TrajectoryStepCredit:
 
 
 def node_potential(node: CandidateNode, *, min_speedup_x: float = 1.05) -> float:
-    """Strict correctness-first potential Phi(s) in [0.0, 1.0] for trajectory-level RLVR credit."""
+    """Strict correctness-first potential Phi(s) in [0.0, 1.0] for trajectory-level RLVR credit.
+
+    Anti-reward-hacking invariants (diagnosed in v7.3-RLVR v1 step-12 eval):
+    - Any non-root candidate alpha-equivalent to root OR parent gets 0.0 (previously opt-pair
+      root clones returned 0.25 > partial SIMD rewrite 0.05, and partial-draft parent clones
+      kept 0.20..0.45, causing Dr. GRPO to positively reinforce verbatim copying!).
+    - Zero-passing compiling stubs (`cases_passed == 0`) receive 0.08 instead of 0.20 so
+      trivial `ret 0` stubs do not dominate real partial attempts.
+    """
     o = node.oracle
+    if node.node_id != "c0" and (node.alpha_equivalent_to_root or node.alpha_equivalent_to_parent):
+        return 0.0
     if not o.compile_ok:
         return 0.0
     if not o.oracle_ok:
-        # Compile = 0.20; non-regressing partial oracle = up to +0.25 -> max 0.45
-        base = 0.20 + 0.25 * o.pass_fraction
+        compile_base = 0.08 if o.cases_passed == 0 else 0.20
+        base = compile_base + 0.25 * o.pass_fraction
         if node.retention and node.retention.regressed_case_ids:
             reg_frac = len(node.retention.regressed_case_ids) / max(1, node.retention.parent_passed)
-            base = max(0.05, base - 0.30 * reg_frac)
+            base = max(0.02, base - 0.30 * reg_frac)
         return round(base, 4)
-    # Full parity achieved!
-    if node.alpha_equivalent_to_root and node.node_id != "c0":
-        return 0.25  # Anti-alpha-rename cap
+    # Full parity achieved (strictly non-clone)!
     spd = node.perf.speedup_x if (node.perf.measured and node.perf.speedup_x is not None) else 1.0
     if spd < min_speedup_x:
         # Full parity below speedup target gets 0.65 (strong productive intermediate state!)
@@ -968,7 +976,8 @@ def compute_trajectory_credit(
     Intermediate productive steps (e.g. achieving 0.965x full parity in turn 1 so turn 2 can
     optimize to 2.4x) receive both their potential delta AND discounted terminal credit
     `gamma^(T - t) * max(0, Phi(leaf) - Phi(root))`, while regressions or alpha-renames
-    get strictly negative/zero credit.
+    get strictly negative credit (alpha-clones subtract an explicit -0.15 penalty below
+    compile failure so copying is strictly dominated by attempting a real edit).
     """
     path = lineage.path_to_root(leaf_id)
     if len(path) < 2:
@@ -980,11 +989,13 @@ def compute_trajectory_credit(
     for t in range(1, len(path)):
         node = path[t]
         parent = path[t - 1]
+        is_clone = node.alpha_equivalent_to_parent or node.alpha_equivalent_to_root
         delta = phis[t] - phis[t - 1]
+        if is_clone:
+            delta -= 0.15
         # Only propagate terminal credit to steps that did not regress or alpha-clone
         eligible = (
-            not node.alpha_equivalent_to_parent
-            and not node.alpha_equivalent_to_root
+            not is_clone
             and (node.retention is None or not node.retention.regressed_case_ids)
         )
         term_credit = (gamma ** (t_max - t)) * terminal_gain if eligible else 0.0
@@ -1002,6 +1013,78 @@ def compute_trajectory_credit(
             )
         )
     return credits
+
+
+def is_step_eligible_positive(
+    node: CandidateNode,
+    parent: CandidateNode,
+    *,
+    is_opt: bool,
+    leaf_succeeded: bool = False,
+    min_opt_speedup_x: float = 1.02,
+) -> bool:
+    """Return True only when a rollout made genuine non-clone engineering progress.
+
+    Used by multi-turn Dr. GRPO positive-advantage gating so alpha-clones, zero-case stubs,
+    and cosmetic <1.02x rewrites can never receive positive policy-gradient reinforcement.
+    """
+    if node.node_id == "c0":
+        return False
+    if node.alpha_equivalent_to_parent or node.alpha_equivalent_to_root:
+        return False
+    if not node.oracle.compile_ok:
+        return False
+    regressed = bool(node.retention is not None and node.retention.regressed_case_ids)
+    if node.oracle.oracle_ok:
+        if not is_opt:
+            return True
+        if node.promoted:
+            return True
+        if node.perf.measured and node.perf.speedup_x is not None and node.perf.speedup_x >= min_opt_speedup_x:
+            return True
+        # Recovering full non-clone parity from a broken Turn-1 rewrite is genuine repair progress
+        if not parent.oracle.oracle_ok:
+            return True
+        # Intermediate non-clone full-parity step that enabled a promoted Turn-2 leaf
+        return leaf_succeeded
+    if node.measurable_progress and node.oracle.cases_passed > 0 and not regressed:
+        return True
+    if leaf_succeeded and not regressed:
+        return True
+    return False
+
+
+def compute_gated_turn_advantages(
+    credits: Sequence[float],
+    *,
+    eligible_positive: Sequence[bool],
+    is_alpha_clone: Sequence[bool],
+    positive_gate: bool = True,
+    min_span: float = 1e-4,
+) -> list[float] | None:
+    """Compute centered Dr. GRPO turn advantages with optional anti-reward-hacking gating.
+
+    When `positive_gate=True`:
+    - Skip the turn entirely (`return None`) if NO rollout in the group is `eligible_positive`
+      (DAPO-style zero-winner dynamic filtering).
+    - Clamp `adv <= 0.0` for any alpha-clone or non-eligible rollout so it can NEVER be
+      positively reinforced even when sibling rollouts crashed worse.
+    """
+    n = len(credits)
+    if n < 2 or (max(credits) - min(credits) < min_span):
+        return None
+    if positive_gate and not any(eligible_positive):
+        return None
+    mean_c = sum(credits) / n
+    advs: list[float] = []
+    for c, elig, clone in zip(credits, eligible_positive, is_alpha_clone):
+        a = c - mean_c
+        if positive_gate and (clone or not elig):
+            a = min(0.0, a)
+        advs.append(a)
+    if all(abs(a) < min_span for a in advs):
+        return None
+    return advs
 
 
 # ---------------------------------------------------------------------------

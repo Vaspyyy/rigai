@@ -1100,3 +1100,86 @@ def test_authentic_failure_to_ref_builder_with_real_rigc(tmp_path: Path) -> None
         if row["edit_style"] == "full_repair":
             body = row["messages"][2]["content"].split("```rig\n", 1)[1].rsplit("\n```", 1)[0]
             assert ev(rec, body)[0].oracle_ok
+
+
+def test_anti_reward_hacking_alpha_clone_penalty_and_positive_gate() -> None:
+    from rigai.iterative_engineer import (
+        compute_gated_turn_advantages,
+        is_step_eligible_positive,
+        node_potential,
+    )
+
+    params = (("%a", "ptr"), ("%b", "ptr"), ("%n", "i64"))
+    ok_o = OracleSummary(compile_ok=True, oracle_ok=True, cases_passed=8, cases_total=8, passing_case_ids=tuple(range(8)))
+    part_o = OracleSummary(compile_ok=True, oracle_ok=False, cases_passed=2, cases_total=8, passing_case_ids=(0, 1))
+    fail_o = OracleSummary(compile_ok=False, oracle_ok=False, cases_passed=0, cases_total=8)
+    stub_o = OracleSummary(compile_ok=True, oracle_ok=False, cases_passed=0, cases_total=8)
+
+    # 1. Opt-pair: alpha-clone of slow baseline must be strictly BELOW compile fail AND partial SIMD attempt
+    lin_opt = CandidateLineage(
+        task_id="opt_t",
+        fn_name="f",
+        fn_params=params,
+        baseline_body=_SCALAR_LOOP_BODY,
+        baseline_oracle=ok_o,
+        baseline_perf=PerfSummary(measured=True, speedup_x=1.0),
+    )
+    clone_body = _SCALAR_LOOP_BODY.replace("%i", "%idx")
+    c_clone = lin_opt.add_candidate("c0", clone_body, ok_o, perf=PerfSummary(measured=True, speedup_x=1.0))
+    c_fail = lin_opt.add_candidate("c0", "entry:\n  bad", fail_o)
+    c_simd_bug = lin_opt.add_candidate("c0", "entry:\n  %z: i64 = add.i64 %n, 1:i64\n  ret", part_o)
+    c_simd_win = lin_opt.add_candidate(
+        "c0",
+        "entry:\n  %z: i64 = add.i64 %n, 2:i64\n  ret",
+        ok_o,
+        perf=PerfSummary(measured=True, speedup_x=2.2, speedup_ci_low=1.9, noise_verified=True),
+    )
+    assert c_clone.alpha_equivalent_to_root
+    assert node_potential(c_clone) == 0.0
+    cr_clone = compute_trajectory_credit(lin_opt, c_clone.node_id)[0].total_credit
+    cr_fail = compute_trajectory_credit(lin_opt, c_fail.node_id)[0].total_credit
+    cr_bug = compute_trajectory_credit(lin_opt, c_simd_bug.node_id)[0].total_credit
+    cr_win = compute_trajectory_credit(lin_opt, c_simd_win.node_id)[0].total_credit
+    assert cr_clone < cr_fail < cr_bug < cr_win
+
+    # Zero-winner group ({clone, fail, bug, bug}) is completely filtered out by positive_gate
+    assert (
+        compute_gated_turn_advantages(
+            [cr_clone, cr_fail, cr_bug, cr_bug],
+            eligible_positive=[False, False, False, False],
+            is_alpha_clone=[True, False, False, False],
+            positive_gate=True,
+        )
+        is None
+    )
+    # Mixed group with 1 winner reinforces ONLY the winner and never gives clone/bug positive adv
+    advs = compute_gated_turn_advantages(
+        [cr_clone, cr_fail, cr_bug, cr_win],
+        eligible_positive=[
+            is_step_eligible_positive(c_clone, lin_opt.root, is_opt=True),
+            is_step_eligible_positive(c_fail, lin_opt.root, is_opt=True),
+            is_step_eligible_positive(c_simd_bug, lin_opt.root, is_opt=True),
+            is_step_eligible_positive(c_simd_win, lin_opt.root, is_opt=True),
+        ],
+        is_alpha_clone=[True, False, False, False],
+        positive_gate=True,
+    )
+    assert advs is not None
+    assert advs[0] < 0.0 and advs[1] <= 0.0 and advs[2] <= 0.0 and advs[3] > 0.0
+
+    # 2. Fresh task: Turn-2 alpha-clone of partial draft gets negative credit, 0-case stub < partial draft
+    lin_fr = CandidateLineage(
+        task_id="fr_t",
+        fn_name="g",
+        fn_params=params,
+        baseline_body="entry:\n  ret",
+        baseline_oracle=fail_o,
+    )
+    c_stub = lin_fr.add_candidate("c0", "entry:\n  %z: i64 = add.i64 %n, 0:i64\n  ret", stub_o)
+    c_part = lin_fr.add_candidate("c0", _SCALAR_LOOP_BODY, part_o)
+    c_pclone = lin_fr.add_candidate(c_part.node_id, clone_body, part_o)
+    assert node_potential(c_stub) == 0.08 < node_potential(c_part)
+    assert not is_step_eligible_positive(c_stub, lin_fr.root, is_opt=False)
+    assert is_step_eligible_positive(c_part, lin_fr.root, is_opt=False)
+    assert c_pclone.alpha_equivalent_to_parent and node_potential(c_pclone) == 0.0
+    assert compute_trajectory_credit(lin_fr, c_pclone.node_id)[-1].total_credit < -0.15
