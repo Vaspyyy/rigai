@@ -536,7 +536,7 @@ def _run_arm_on_node(
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="P0 Factorial Ablation + Constrained Decoding on Stage-2")
-    ap.add_argument("--model", type=Path, default=ROOT / "checkpoints" / "rwtm" / "rai2_7b_v7k_true_s80.rwtm")
+    ap.add_argument("--model", type=Path, default=ROOT / "checkpoints" / "rwtm" / "rai2_7b_v73_wiseft.rwtm")
     ap.add_argument("--tokenizer", type=Path, default=DEFAULT_TOK)
     ap.add_argument("--rigc-bin", type=Path, default=WAVE2_RIGC)
     ap.add_argument("--rigvk-bin", type=Path, default=WAVE2_RIGVK)

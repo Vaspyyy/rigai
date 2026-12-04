@@ -49,7 +49,7 @@ WAVE2_RIGC = Path("/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a47
 WAVE2_RIGVK = Path("/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a4708a2e617d74/build/rigvk")
 DEFAULT_TOK = Path("/home/ransom/.t3/projects/rigai/checkpoints/rai3_1.5b_v6_rlvr/merged_hf/tokenizer.json")
 DEFAULT_15B = Path("checkpoints/rwtm/rai3_1.5b_v6_rlvr.rwtm")
-DEFAULT_7B = Path("checkpoints/rwtm/rai2_7b_v52.rwtm")
+DEFAULT_7B = Path("checkpoints/rwtm/rai2_7b_v73_wiseft.rwtm")
 DEFAULT_REG = Path("checkpoints/riginfer_registry")
 
 
