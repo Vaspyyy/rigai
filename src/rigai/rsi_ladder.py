@@ -758,7 +758,7 @@ class RSILadderRunner:
                     if use_patch_turn and active_parent is not None:
                         raw_reply = candidate.raw_text or body or ""
                         pa_rep = apply_localized_patch(active_parent.body, raw_reply, fn_params=fn.params)
-                        record["edit_mode"] = pa_rep.mode
+                        record["edit_mode"] = pa_rep.edit_mode
                         record["lines_changed"] = pa_rep.lines_changed
                         if not pa_rep.ok or not pa_rep.patched_body:
                             perr = pa_rep.error or "empty rigpatch"
