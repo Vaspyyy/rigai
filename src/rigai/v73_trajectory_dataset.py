@@ -69,7 +69,7 @@ def _assert_not_eval(rec: dict[str, Any]) -> None:
         raise ValueError(f"EVAL LEAKAGE BLOCKED: contaminated record {rec.get('task_id')}")
     if str(rec.get("split", "")).lower() == "val":
         raise ValueError(f"EVAL LEAKAGE BLOCKED: val split record {rec.get('task_id')}")
-    if str(rec.get("fn_name", "")).startswith("riginfer_"):
+    if str(rec.get("fn_name", "")).lower().startswith("riginfer_"):
         raise ValueError(f"EVAL LEAKAGE BLOCKED: riginfer function {rec.get('fn_name')}")
 
 

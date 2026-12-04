@@ -342,6 +342,9 @@ def score_rollout(
         return {"reward": round(rew, 4), "compile_ok": True, "spirv_ok": spv_ok, "oracle_ok": False, "frac": round(frac, 4), "reason": f"mismatch_{matched}/{n_exp}"}
 
 
+_VOCAB_RANGE_CACHE: dict[int, frozenset[int]] = {}
+
+
 def sequence_token_logprobs(
     model: Any,
     input_ids: torch.Tensor,
@@ -349,7 +352,7 @@ def sequence_token_logprobs(
     comp_len: int,
     chunk_size: int = 128,
     step_masks: list[frozenset[int] | None] | None = None,
-    mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] | None = None,
+    mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int] | None]] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute `(lp_raw, lp_masked)` per-token logprobs for `[prompt_len : prompt_len + comp_len]`.
 
@@ -399,18 +402,34 @@ def sequence_token_logprobs(
                         mask_cache.move_to_end(allowed)
                         idx_t, pos_map = hit
                     else:
-                        valid_ids = [tid for tid in allowed if tid < vocab_dim]
-                        pos_map = {tid: i for i, tid in enumerate(valid_ids)}
-                        idx_t = torch.tensor(valid_ids, dtype=torch.long, device=sl.device)
+                        if len(allowed) > vocab_dim // 2:
+                            full = _VOCAB_RANGE_CACHE.get(vocab_dim)
+                            if full is None:
+                                full = frozenset(range(vocab_dim))
+                                _VOCAB_RANGE_CACHE[vocab_dim] = full
+                            blocked = sorted(full - allowed)
+                            idx_t = torch.tensor(blocked, dtype=torch.long, device=sl.device)
+                            pos_map = None
+                        else:
+                            valid_ids = [tid for tid in allowed if 0 <= tid < vocab_dim]
+                            pos_map = {tid: i for i, tid in enumerate(valid_ids)}
+                            idx_t = torch.tensor(valid_ids, dtype=torch.long, device=sl.device)
                         mask_cache[allowed] = (idx_t, pos_map)
                         if len(mask_cache) > 1024:
                             mask_cache.popitem(last=False)
-                    pos = pos_map.get(tgt_id)
-                    if pos is None:
-                        m_row.append(lp_r[local_i])
+                    if pos_map is None:
+                        if idx_t.numel() == 0:
+                            m_row.append(lp_r[local_i])
+                        else:
+                            masked_row = sl[local_i].index_fill(0, idx_t, float("-inf"))
+                            m_row.append(sl[local_i, tgt_id] - torch.logsumexp(masked_row, dim=0))
                     else:
-                        sub_logits = sl[local_i].index_select(0, idx_t)
-                        m_row.append(sub_logits[pos] - torch.logsumexp(sub_logits, dim=0))
+                        pos = pos_map.get(tgt_id)
+                        if pos is None:
+                            m_row.append(lp_r[local_i])
+                        else:
+                            sub_logits = sl[local_i].index_select(0, idx_t)
+                            m_row.append(sub_logits[pos] - torch.logsumexp(sub_logits, dim=0))
             masked_parts.append(torch.stack(m_row, dim=0))
     lp_raw = torch.cat(raw_parts, dim=0).unsqueeze(0)
     lp_masked = torch.cat(masked_parts, dim=0).unsqueeze(0)

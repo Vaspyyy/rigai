@@ -151,7 +151,8 @@ class RigConstrainedLogitsProcessor:
         self._eos_id = vocab.eos_token_id
         self._eos_only: frozenset[int] = frozenset({self._eos_id})
         self._tensor_cache_max = int(tensor_cache_max)
-        self._tensor_cache: OrderedDict[tuple[str, frozenset[int]], Any] = OrderedDict()
+        self._tensor_cache: OrderedDict[tuple[str, int, frozenset[int]], tuple[bool, Any]] = OrderedDict()
+        self._vocab_range_cache: dict[int, frozenset[int]] = {}
 
     @property
     def all_done(self) -> bool:
@@ -161,18 +162,29 @@ class RigConstrainedLogitsProcessor:
     def texts(self) -> list[str]:
         return list(self._texts)
 
-    def _get_index_tensor(self, allowed: frozenset[int], device: Any, torch_mod: Any) -> Any:
+    def _get_mask_tensor(
+        self, allowed: frozenset[int], vocab_dim: int, device: Any, torch_mod: Any
+    ) -> tuple[bool, Any]:
+        """Return `(is_complement, idx_tensor)` using tiny blocked indices for large exclusion masks."""
         dev_key = str(device)
-        key = (dev_key, allowed)
+        key = (dev_key, vocab_dim, allowed)
         hit = self._tensor_cache.get(key)
         if hit is not None:
             self._tensor_cache.move_to_end(key)
             return hit
-        t = torch_mod.tensor(sorted(allowed), dtype=torch_mod.long, device=device)
-        self._tensor_cache[key] = t
+        if len(allowed) > vocab_dim // 2:
+            full = self._vocab_range_cache.get(vocab_dim)
+            if full is None:
+                full = frozenset(range(vocab_dim))
+                self._vocab_range_cache[vocab_dim] = full
+            entry = (True, torch_mod.tensor(sorted(full - allowed), dtype=torch_mod.long, device=device))
+        else:
+            valid = sorted(tid for tid in allowed if 0 <= tid < vocab_dim)
+            entry = (False, torch_mod.tensor(valid, dtype=torch_mod.long, device=device))
+        self._tensor_cache[key] = entry
         if len(self._tensor_cache) > self._tensor_cache_max:
             self._tensor_cache.popitem(last=False)
-        return t
+        return entry
 
     def _is_fence_closed(self, txt: str) -> bool:
         idx = txt.find("```")
@@ -237,10 +249,11 @@ class RigConstrainedLogitsProcessor:
                 self.step_masks[b].append(allowed)
 
             if allowed is not None and allowed:
-                idx_t = self._get_index_tensor(allowed, scores.device, torch)
-                if vocab_dim < int(idx_t[-1].item()) + 1:
-                    idx_t = idx_t[idx_t < vocab_dim]
-                if idx_t.numel() > 0:
+                is_comp, idx_t = self._get_mask_tensor(allowed, vocab_dim, scores.device, torch)
+                if is_comp:
+                    if 0 < idx_t.numel() < vocab_dim:
+                        scores[b].index_fill_(0, idx_t, neg_inf)
+                elif idx_t.numel() > 0:
                     keep = scores[b].index_select(0, idx_t).clone()
                     scores[b].fill_(neg_inf)
                     scores[b].index_copy_(0, idx_t, keep)
