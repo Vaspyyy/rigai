@@ -29,6 +29,78 @@ from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_t
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+try:
+    from rigai.weight_fingerprint import (  # noqa: E402
+        compute_dir_backbone_fingerprint,
+        compute_torch_backbone_fingerprint,
+        verify_adapter_base_fingerprint,
+        verify_expected_base_fingerprint,
+        write_adapter_base_fingerprint,
+    )
+except ImportError:
+    import hashlib
+    import re
+
+    def compute_torch_backbone_fingerprint(model: Any, *, source_label: str = "in_memory_torch") -> dict[str, Any]:
+        sd = model.state_dict()
+        clean_map: dict[str, str] = {}
+        layer_ids: set[int] = set()
+        for k in sd.keys():
+            if ".lora_" in k or ".modules_to_save." in k:
+                continue
+            ck = re.sub(r"^base_model\.model\.", "", k)
+            ck = re.sub(r"\.base_layer\.weight$", ".weight", ck)
+            clean_map[ck] = k
+            m = re.match(r"^model\.layers\.(\d+)\.", ck)
+            if m:
+                layer_ids.add(int(m.group(1)))
+        lo, hi = min(layer_ids), max(layer_ids)
+        mid = (lo + hi) // 2
+        probe_keys = [
+            c for c in (
+                f"model.layers.{lo}.self_attn.q_proj.weight",
+                f"model.layers.{mid}.mlp.down_proj.weight",
+                f"model.layers.{hi}.self_attn.o_proj.weight",
+            ) if c in clean_map
+        ]
+        h_all = hashlib.sha256()
+        digests: dict[str, Any] = {}
+        for ck in probe_keys:
+            t_bf16 = sd[clean_map[ck]].detach().to(device="cpu", dtype=torch.bfloat16).contiguous()
+            raw = t_bf16.view(torch.uint16).numpy().tobytes()
+            shape = list(t_bf16.shape)
+            digests[ck] = {"sha256": hashlib.sha256(raw).hexdigest(), "shape": shape, "source_dtype": "torch.bfloat16"}
+            h_all.update(ck.encode("utf-8"))
+            h_all.update(json.dumps(shape).encode("utf-8"))
+            h_all.update(raw)
+        return {"version": 1, "backbone_sha256": h_all.hexdigest(), "probe_tensors": digests, "source": source_label}
+
+    def compute_dir_backbone_fingerprint(model_dir: Path | str) -> dict[str, Any]:
+        raise RuntimeError("Install rigai or load BF16 model in-memory for standalone fingerprinting")
+
+    def verify_expected_base_fingerprint(actual: dict[str, Any], expected_sha256: str, *, context: str = "training") -> None:
+        exp = expected_sha256.strip().lower()
+        if exp and not str(actual["backbone_sha256"]).lower().startswith(exp):
+            raise ValueError(f"[{context}] BASE WEIGHT FINGERPRINT MISMATCH: expected={exp} actual={actual['backbone_sha256']}")
+
+    def write_adapter_base_fingerprint(adapter_dir: Path | str, fingerprint: dict[str, Any]) -> Path:
+        p = Path(adapter_dir) / "base_weight_fingerprint.json"
+        p.write_text(json.dumps(fingerprint, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return p
+
+    def verify_adapter_base_fingerprint(base_model_or_dir: Any, adapter_dir: Path | str, *, allow_missing: bool = False) -> dict[str, Any]:
+        fp_path = Path(adapter_dir) / "base_weight_fingerprint.json"
+        actual = compute_torch_backbone_fingerprint(base_model_or_dir)
+        if not fp_path.is_file():
+            if allow_missing:
+                return {"status": "missing_allowed", "actual_sha256": actual["backbone_sha256"]}
+            raise ValueError(f"Missing {fp_path}")
+        rec = json.loads(fp_path.read_text(encoding="utf-8"))
+        if str(rec.get("backbone_sha256", "")).lower() != str(actual["backbone_sha256"]).lower():
+            raise ValueError(f"OFF-MANIFOLD MERGE BLOCKED: recorded={rec.get('backbone_sha256')} actual={actual['backbone_sha256']}")
+        return {"status": "verified", "backbone_sha256": actual["backbone_sha256"]}
 
 
 def _zeropower_newtonschulz5(g: torch.Tensor, steps: int = 5) -> torch.Tensor:
@@ -187,12 +259,15 @@ def batch_loss(
     attn_mask: torch.Tensor | None,
     labels: torch.Tensor,
     first_col: int = 0,
+    amp_dtype: torch.dtype | None = None,
 ) -> tuple[torch.Tensor, int]:
     shift_labels = labels[:, 1:]
     seq_len = input_ids.shape[1]
     keep = max(2, seq_len - first_col)
     sub_labels = shift_labels[:, first_col:].contiguous()
-    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+    if amp_dtype is None:
+        amp_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+    with torch.amp.autocast("cuda", dtype=amp_dtype):
         kw = {"input_ids": input_ids, "logits_to_keep": keep}
         if attn_mask is not None:
             kw["attention_mask"] = attn_mask
@@ -260,6 +335,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-model", required=True)
     ap.add_argument("--dataset", required=True)
+    ap.add_argument("--val-dataset", default="", help="Optional separate family-disjoint validation JSONL")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--slug", required=True)
     ap.add_argument("--mode", choices=("full-muon", "full-adamw", "lora-bf16", "qlora-4bit"), default="full-muon")
@@ -268,6 +344,12 @@ def main() -> int:
     ap.add_argument("--modules-to-save", default="", help="Comma-separated modules_to_save for LoRA (e.g. embed_tokens,lm_head for Track B wire-vocab)")
     ap.add_argument("--embed-lr", type=float, default=0.0, help="Optional separate LR for modules_to_save (embed_tokens/lm_head); 0 uses --lr")
     ap.add_argument("--init-adapter", default="", help="Optional existing LoRA adapter dir to merge into base before training")
+    ap.add_argument(
+        "--resume-adapter",
+        default="",
+        help="Optional existing LoRA adapter dir to resume training directly on top of base WITHOUT merging (preserves single-delta base fingerprint)",
+    )
+    ap.add_argument("--adapter-only", action="store_true", help="In LoRA/QLoRA mode, save adapter checkpoints only and skip merged_hf/GGUF export")
     ap.add_argument("--epochs", type=float, default=1.5)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--save-every", type=int, default=0, help="Optional intermediate LoRA adapter snapshot interval")
@@ -286,6 +368,7 @@ def main() -> int:
     ap.add_argument("--quantize-bin", default="llama-quantize")
     ap.add_argument("--prune-vocab", type=int, default=0, help="If >0, also prune vocab via COMPACT and export pruned GGUF")
     ap.add_argument("--force-pre-tokenizer", default="", help="Optional --force-pre-tokenizer passed to convert_to_gguf.py (e.g. qwen2 for pre-pruned wire-vocab bases)")
+    ap.add_argument("--expected-base-fingerprint", default="", help="Optional required backbone SHA-256 prefix/hash checked BEFORE training")
     ap.add_argument("--skip-export", action="store_true")
     ap.add_argument("--keep-f16", action="store_true", help="Keep f16 gguf after quantizing")
     args = ap.parse_args()
@@ -302,9 +385,13 @@ def main() -> int:
     records = [json.loads(ln) for ln in Path(args.dataset).read_text(encoding="utf-8").splitlines() if ln.strip()]
     rng = random.Random(args.seed)
     rng.shuffle(records)
-    val_n = max(48, min(64, len(records) // 25))
-    val_records = records[:val_n]
-    train_records = records[val_n:]
+    if args.val_dataset:
+        val_records = [json.loads(ln) for ln in Path(args.val_dataset).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        train_records = records
+    else:
+        val_n = max(48, min(64, len(records) // 25))
+        val_records = records[:val_n]
+        train_records = records[val_n:]
     if args.shuffle_seed:
         rng = random.Random(args.shuffle_seed)
     if args.sample_limit > 0 and len(train_records) > args.sample_limit:
@@ -320,20 +407,27 @@ def main() -> int:
 
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()
+    base_fp: dict[str, Any] | None = None
 
     if args.mode == "qlora-4bit":
+        if Path(args.base_model).is_dir():
+            base_fp = compute_dir_backbone_fingerprint(args.base_model)
+            verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft_fast:qlora")
+            print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']} ({args.base_model})", flush=True)
         import bitsandbytes as bnb
 
+        compute_dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+        print(f"[qlora-4bit] compute_dtype={compute_dtype}", flush=True)
         bnb_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
             bnb_4bit_use_double_quant=True,
-            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_compute_dtype=compute_dtype,
         )
         model = AutoModelForCausalLM.from_pretrained(
             args.base_model,
             quantization_config=bnb_cfg,
-            dtype=torch.bfloat16,
+            dtype=compute_dtype,
             attn_implementation="sdpa",
             device_map={"": 0},
         )
@@ -344,9 +438,20 @@ def main() -> int:
         if args.grad_ckpt:
             model.enable_input_require_grads()
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-        if args.init_adapter:
-            print(f"Resuming QLoRA adapter {args.init_adapter} as trainable...", flush=True)
-            model = PeftModel.from_pretrained(model, args.init_adapter, is_trainable=True)
+        if args.init_adapter and args.resume_adapter:
+            raise ValueError("Pass only one of --init-adapter or --resume-adapter")
+        resume_src = args.resume_adapter or args.init_adapter
+        if resume_src:
+            if base_fp is not None:
+                fp_file = Path(resume_src) / "base_weight_fingerprint.json"
+                if fp_file.is_file():
+                    rec = json.loads(fp_file.read_text(encoding="utf-8"))
+                    if str(rec.get("backbone_sha256", "")).lower() != str(base_fp["backbone_sha256"]).lower():
+                        raise ValueError(
+                            f"OFF-MANIFOLD RESUME BLOCKED: adapter={rec.get('backbone_sha256')} base={base_fp['backbone_sha256']}"
+                        )
+            print(f"Resuming QLoRA adapter {resume_src} as trainable...", flush=True)
+            model = PeftModel.from_pretrained(model, resume_src, is_trainable=True)
         else:
             lora_cfg = LoraConfig(
                 r=args.lora_r,
@@ -370,11 +475,19 @@ def main() -> int:
             attn_implementation="sdpa",
             device_map={"": 0},
         )
+        if args.init_adapter and args.resume_adapter:
+            raise ValueError("Pass only one of --init-adapter or --resume-adapter")
         if args.init_adapter:
             print(f"Merging init adapter {args.init_adapter} into base before training...", flush=True)
             model = PeftModel.from_pretrained(model, args.init_adapter).merge_and_unload()
+        base_fp = compute_torch_backbone_fingerprint(
+            model, source_label=f"{args.base_model}{('+' + args.init_adapter) if args.init_adapter else ''}"
+        )
+        verify_expected_base_fingerprint(base_fp, args.expected_base_fingerprint, context="train_sft_fast")
+        print(f"[fingerprint] Base backbone sha256={base_fp['backbone_sha256']}", flush=True)
         model.config.use_cache = False
         if args.grad_ckpt:
+            model.enable_input_require_grads()
             model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
         if args.mode == "lora-bf16":
@@ -385,20 +498,29 @@ def main() -> int:
                 # by saving embed_tokens and re-tying lm_head after merge_and_unload!
                 mts = [m for m in mts if m != "lm_head"]
                 print("[lora-bf16] Model has tie_word_embeddings=True: using modules_to_save=['embed_tokens'] and re-tying lm_head after merge", flush=True)
-            lora_cfg = LoraConfig(
-                r=args.lora_r,
-                lora_alpha=args.lora_alpha,
-                lora_dropout=0.05,
-                bias="none",
-                task_type="CAUSAL_LM",
-                target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-                modules_to_save=mts or None,
-            )
-            model = get_peft_model(model, lora_cfg)
-            if tied and "embed_tokens" in mts:
-                # Tie lm_head weight directly to the trainable modules_to_save embed_tokens weight during forward/backward!
-                emb_w = model.base_model.model.model.embed_tokens.modules_to_save["default"].weight
-                model.base_model.model.lm_head.weight = emb_w
+            if args.resume_adapter:
+                verify_adapter_base_fingerprint(model, args.resume_adapter)
+                print(
+                    f"[lora-bf16] Resuming adapter {args.resume_adapter} directly on top of base "
+                    f"(no merge; single-delta sha256={base_fp['backbone_sha256'][:12]})...",
+                    flush=True,
+                )
+                model = PeftModel.from_pretrained(model, args.resume_adapter, is_trainable=True)
+            else:
+                lora_cfg = LoraConfig(
+                    r=args.lora_r,
+                    lora_alpha=args.lora_alpha,
+                    lora_dropout=0.05,
+                    bias="none",
+                    task_type="CAUSAL_LM",
+                    target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+                    modules_to_save=mts or None,
+                )
+                model = get_peft_model(model, lora_cfg)
+                if tied and "embed_tokens" in mts:
+                    # Tie lm_head weight directly to the trainable modules_to_save embed_tokens weight during forward/backward!
+                    emb_w = model.base_model.model.model.embed_tokens.modules_to_save["default"].weight
+                    model.base_model.model.lm_head.weight = emb_w
             model.print_trainable_parameters()
             if mts and args.embed_lr > 0:
                 emb_params = []
@@ -465,6 +587,14 @@ def main() -> int:
     running_n = 0
     warmup_steps = max(5, total_opt_steps // 10)
     history: list[dict[str, float]] = [{"step": 0, "val_loss": round(init_val, 4)}]
+    best_val_loss = init_val
+    best_val_step = 0
+    if args.resume_adapter and args.mode in ("lora-bf16", "qlora-4bit"):
+        best_dir = out_dir / "adapter_best"
+        model.save_pretrained(best_dir)
+        tokenizer.save_pretrained(best_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(best_dir, base_fp)
 
     while opt_step < total_opt_steps:
         # Length-bucketed shuffle: sort into chunks of 32*micro_batch, shuffle within chunk, shuffle batches
@@ -509,23 +639,41 @@ def main() -> int:
                 opt.step()
                 opt.zero_grad(set_to_none=True)
 
-                if args.save_every > 0 and opt_step % args.save_every == 0 and opt_step < total_opt_steps and args.mode in ("lora-bf16", "qlora-4bit"):
+                is_snap = (
+                    args.save_every > 0
+                    and opt_step % args.save_every == 0
+                    and opt_step < total_opt_steps
+                    and args.mode in ("lora-bf16", "qlora-4bit")
+                )
+                if is_snap:
                     snap_dir = out_dir / f"adapter_step{opt_step}"
                     model.save_pretrained(snap_dir)
                     tokenizer.save_pretrained(snap_dir)
+                    if base_fp is not None:
+                        write_adapter_base_fingerprint(snap_dir, base_fp)
                     print(f"  [SNAP] Saved intermediate adapter -> {snap_dir}", flush=True)
 
-                if opt_step % 25 == 0 or opt_step == total_opt_steps:
+                if is_snap or opt_step % 25 == 0 or opt_step == total_opt_steps:
                     avg_tr = running_loss / max(1, running_n)
                     running_loss = 0.0
                     running_n = 0
                     peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
                     elapsed_s = time.perf_counter() - t0
-                    if opt_step % 100 == 0 or opt_step == total_opt_steps:
+                    if is_snap or opt_step % 100 == 0 or opt_step == total_opt_steps:
                         vl = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch)
                         history.append({"step": opt_step, "train_loss": round(avg_tr, 4), "val_loss": round(vl, 4)})
+                        best_tag = ""
+                        if vl < best_val_loss and args.mode in ("lora-bf16", "qlora-4bit"):
+                            best_val_loss = vl
+                            best_val_step = opt_step
+                            best_dir = out_dir / "adapter_best"
+                            model.save_pretrained(best_dir)
+                            tokenizer.save_pretrained(best_dir)
+                            if base_fp is not None:
+                                write_adapter_base_fingerprint(best_dir, base_fp)
+                            best_tag = " *BEST*"
                         print(
-                            f"  step {opt_step:4d}/{total_opt_steps} | train={avg_tr:.4f} | val={vl:.4f} "
+                            f"  step {opt_step:4d}/{total_opt_steps} | train={avg_tr:.4f} | val={vl:.4f}{best_tag} "
                             f"| peak_vram={peak_gb:.2f} GiB | elapsed={elapsed_s:.1f}s",
                             flush=True,
                         )
@@ -544,28 +692,36 @@ def main() -> int:
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
+        if base_fp is not None:
+            write_adapter_base_fingerprint(adapter_dir, base_fp)
         del model
         del opt
         torch.cuda.empty_cache()
-        print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
-        cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
-        merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
-        merged.save_pretrained(merged_dir, safe_serialization=True)
-        tokenizer.save_pretrained(merged_dir)
-        del merged
-        del cpu_base
+        if not args.adapter_only:
+            print(f"Merging QLoRA adapter into clean CPU BF16 {args.base_model} ...", flush=True)
+            cpu_base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
+            if base_fp is not None:
+                verify_adapter_base_fingerprint(cpu_base, adapter_dir)
+            merged = PeftModel.from_pretrained(cpu_base, adapter_dir).merge_and_unload()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+            tokenizer.save_pretrained(merged_dir)
+            del merged
+            del cpu_base
     elif args.mode == "lora-bf16":
         adapter_dir = out_dir / "adapter"
         model.save_pretrained(adapter_dir)
         tokenizer.save_pretrained(adapter_dir)
-        tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
-        merged = model.merge_and_unload()
-        if tied_merge:
-            merged.lm_head.weight = merged.model.embed_tokens.weight
-            merged.tie_weights()
-        merged.save_pretrained(merged_dir, safe_serialization=True)
-        tokenizer.save_pretrained(merged_dir)
-        del merged
+        if base_fp is not None:
+            write_adapter_base_fingerprint(adapter_dir, base_fp)
+        if not args.adapter_only:
+            tied_merge = bool(getattr(model.config, "tie_word_embeddings", False))
+            merged = model.merge_and_unload()
+            if tied_merge:
+                merged.lm_head.weight = merged.model.embed_tokens.weight
+                merged.tie_weights()
+            merged.save_pretrained(merged_dir, safe_serialization=True)
+            tokenizer.save_pretrained(merged_dir)
+            del merged
         del model
         del opt
         torch.cuda.empty_cache()
@@ -577,7 +733,7 @@ def main() -> int:
         torch.cuda.empty_cache()
 
     ggufs: dict[str, str] = {}
-    if not args.skip_export:
+    if not args.skip_export and not args.adapter_only:
         quants = [q.strip() for q in args.quants.split(",") if q.strip()]
         if args.prune_vocab > 0:
             pruned_dir = out_dir / f"pruned_v{args.prune_vocab}_hf"
@@ -615,12 +771,16 @@ def main() -> int:
 
     summary = {
         "base_model": args.base_model,
+        "base_weight_fingerprint": base_fp["backbone_sha256"] if base_fp else None,
         "dataset": args.dataset,
         "mode": args.mode,
         "lr": args.lr,
         "adam_lr": args.adam_lr if args.mode == "full-muon" else None,
         "eff_batch": eff_batch,
         "opt_steps": opt_step,
+        "best_val_step": best_val_step,
+        "best_val_loss": round(best_val_loss, 4),
+        "resume_adapter": args.resume_adapter or None,
         "seed": args.seed,
         "peak_vram_gib": peak_vram_gib,
         "train_elapsed_s": train_elapsed_s,

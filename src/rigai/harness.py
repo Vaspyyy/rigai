@@ -29,7 +29,11 @@ from rigai.protocol import (
 )
 from rigai.repair_slice import extract_ssa_backward_slice, file_line_to_body_line
 from rigai.rig_sketch import run_rig_sketch
-from rigai.rig_trace import capture_concrete_trace
+from rigai.rig_trace import (
+    capture_buffer_oracle_trace,
+    capture_compile_scope_trace,
+    capture_concrete_trace,
+)
 from rigai.rig_solver import (
     RigSolverConfig,
     RigSolverOutcome,
@@ -424,6 +428,11 @@ def run_work_order(
                     if diag and isinstance(diag.get("line"), int):
                         body_line = file_line_to_body_line(patched_source, fn_name, diag["line"])
                         err_slice = extract_ssa_backward_slice(norm_body, body_line, hops=2)
+                    compile_rt: str | None = None
+                    if cfg.enable_rig_trace:
+                        ctr = capture_compile_scope_trace(target_fn.header, norm_body, diag)
+                        if ctr.ok and ctr.trace_text:
+                            compile_rt = ctr.trace_text
                     feedback = RepairFeedback(
                         kind="compile_error",
                         summary=summary,
@@ -431,6 +440,7 @@ def run_work_order(
                         source_excerpt=comp.source_excerpt,
                         failed_body=norm_body,
                         error_slice=err_slice,
+                        runtime_trace=compile_rt,
                     )
                     attempts.append(
                         AttemptRecord(
@@ -622,6 +632,17 @@ def run_work_order(
                     )
                     if tr.ok and tr.trace_text:
                         rt_trace = tr.trace_text
+                if rt_trace is None:
+                    btr = capture_buffer_oracle_trace(
+                        target_fn.header,
+                        norm_body,
+                        failing_input=oracle_res.failing_input,
+                        expected=oracle_res.expected,
+                        actual=oracle_res.actual,
+                        summary=oracle_res.summary,
+                    )
+                    if btr.ok and btr.trace_text:
+                        rt_trace = btr.trace_text
             feedback = RepairFeedback(
                 kind=fb_kind,
                 summary=oracle_res.summary,

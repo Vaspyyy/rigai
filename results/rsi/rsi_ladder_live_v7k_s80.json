@@ -1,0 +1,1069 @@
+{
+  "schema_version": 1,
+  "verify_controls": false,
+  "correctness_only": false,
+  "require_pulse_quiet_for_perf_gate": true,
+  "compiler_revision": "7af3215717194f7d66e41bdd5f0b772004d3e115",
+  "rungs": [
+    {
+      "rung_id": "rung1_cpu_q4_gemv_naive",
+      "source_sha256": "dc5ff273ff1858b1d9770fdfe900305702baf839cc1f97ea28dddd49eb09516d",
+      "min_speedup_x": 1.15,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2792
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2703
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got -12.8936)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "-12.8936",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br scan(1:i64, %word0, %scale0, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32)\nscan(%i: i64, %prev_word: i64, %prev_scale: f32, %a0: f32, %a1: f32, %a2: f32, %a3: f32, %a4: f32, %a5: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %ln: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %prev_word, 4:i64\n  %nbits: i64 = and.i64 %prev_word, 15:i64\n  %q: i64 = sub.i64 %nbits, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d0: f32 = fma.f32 %qf, %v, %a0\n  %c4: i64 = and.i64 %ln, 4:i64\n  %lo_ok: bool = eq.i64 %c4, 0:i64\n  %lo_b: f32 = select.f32 %lo_ok, %d0, %a0\n  %c5: i64 = and.i64 %ln, 8:i64\n  %hi_ok: bool = eq.i64 %c5, 0:i64\n  %hi_b: f32 = select.f32 %hi_ok, %d0, %a0\n  %d1: f32 = fma.f32 %qf, %v, %a1\n  %d2: f32 = fma.f32 %qf, %v, %a2\n  %d3: f32 = fma.f32 %qf, %v, %a3\n  %d4: f32 = fma.f32 %qf, %v, %a4\n  %d5: f32 = fma.f32 %qf, %v, %a5\n  %w_i64: i64 = div.i64 %i, 8:i64\n  %w_off: i64 = mul.i64 %w_i64, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %w_off\n  %word: i64 = load32.i64 %wp\n  %b_i64: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %b_i64, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %sc: f32 = load16.f32 %sp\n  %i2: i64 = add.i64 %i, 1:i64\n  br scan(%i2, %word, %sc, %lo_b, %hi_b, %d1, %d2, %d3, %d4)\ndone:\n  %f0: f32 = fma.f32 %a0, %scale0, %a0\n  %f1: f32 = fma.f32 %a1, %scale0, %a1\n  %f2: f32 = fma.f32 %a2, %scale0, %a2\n  %f3: f32 = fma.f32 %a3, %scale0, %a3\n  %f4: f32 = fma.f32 %a4, %scale0, %a4\n  %f5: f32 = fma.f32 %a5, %scale0, %a5\n  ret %f0\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=-12.8936\n  candidate_cfg=['entry', 'zero', 'init', 'scan', 'step', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32)\nzero_done:\n  ret 0.0:f32\nloop(%i: i64, %word: i64, %scale: f32, %p0: f32, %p1: f32, %p2: f32, %p3: f32, %p4: f32, %p5: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d0: f32 = fma.f32 %qf, %v, %p0\n  %d1: f32 = fma.f32 %qf, %v, %p1\n  %d2: f32 = fma.f32 %qf, %v, %p2\n  %d3: f32 = fma.f32 %qf, %v, %p3\n  %d4: f32 = fma.f32 %qf, %v, %p4\n  %d5: f32 = fma.f32 %qf, %v, %p5\n  %w64: i64 = shr.i64 %word, 8:i64\n  %n6: i64 = and.i64 %w64, 15:i64\n  %q6: i64 = sub.i64 %n6, 8:i64\n  %qf6: f32 = sitofp.f32 %q6\n  %d6: f32 = fma.f32 %qf6, %v, %d0\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %word, 16:i64\n  %n7: i64 = and.i64 %w2, 15:i64\n  %q7: i64 = sub.i64 %n7, 8:i64\n  %qf7: f32 = sitofp.f32 %q7\n  %d7: f32 = fma.f32 %qf7, %v, %d1\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d0, %d1, %d2, %d3, %d4, %d5)\ndone:\n  %a0: f32 = fma.f32 %p0, %scale0, %p0\n  %a1: f32 = fma.f32 %p1, %scale0, %p1\n  %a2: f32 = fma.f32 %p2, %scale0, %p2\n  %a3: f32 = fma.f32 %p3, %scale0, %p3\n  %a4: f32 = fma.f32 %p4, %scale0, %p4\n  %a5: f32 = fma.f32 %p5, %scale0, %p5\n  br zero_done\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'init', 'zero_done', 'loop', 'step', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 4.77606)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "4.77606",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  br loop(%i2, %w2, %scale, %d)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, 0.0:f32\n  ret %af\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=4.77606\n  candidate_cfg=['entry', 'zero', 'init', 'loop', 'step', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 10033)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "10033",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  %n2: i64 = and.i64 %w2, 15:i64\n  %q2: i64 = sub.i64 %n2, 8:i64\n  %qf2: f32 = sitofp.f32 %q2\n  %d2: f32 = fma.f32 %qf2, %v, %d\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d2)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=10033\n  candidate_cfg=['entry', 'zero', 'init', 'loop', 'step', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 10033)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "10033",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  %n2: i64 = and.i64 %w2, 15:i64\n  %q2: i64 = sub.i64 %n2, 8:i64\n  %qf2: f32 = sitofp.f32 %q2\n  %d2: f32 = fma.f32 %qf2, %v, %d\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d2)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=10033\n  candidate_cfg=['entry', 'zero', 'init', 'loop', 'step', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 24.3193)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "24.3193",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  br loop(%i2, %w2, %scale, %d)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\nzero_done:\n  ret 0.0:f32\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=24.3193\n  candidate_cfg=['entry', 'zero', 'init', 'loop', 'step', 'done', 'zero_done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 308952.22233899403
+    },
+    {
+      "rung_id": "rung2_cpu_q4_gemv_scalar",
+      "source_sha256": "d1cd020b361386eb1cab02615bd6492915e90a64aab2e48e490c95365e2589dd",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 4",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_j8ebky3j/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                234,
+                239
+              ],
+              "line": 4,
+              "expected": "i64",
+              "got": "4:i32",
+              "got_type": "i32",
+              "hint": "splat.i32x8 accepts i64"
+            },
+            "source_excerpt": "     1 | fn riginfer_rwt_q4_gemv_row(%w_q4: ptr, %scales_f16: ptr, %x: ptr, %k: i64) -> f32 {\n     2 | entry:\n     3 |   %z0: f32x8 = splat.f32x8 0.0:f32\n>    4 |   %z4: i32x8 = splat.i32x8 4:i32\n     5 |   %nz: i32x8 = splat.i32x8 0:i32\n     6 |   %bad: bool = le.i64 %k, 0:i64\n     7 |   br %bad, ret_z, start",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i32x8 = splat.i32x8 4:i32\n  %nz: i32x8 = splat.i32x8 0:i32\n  %bad: bool = le.i64 %k, 0:i64\n  br %bad, ret_z, start\nstart:\n  %n_words: i64 = shr.i64 %k, 3:i64\n  %t_w: i32x8 = splat.i32x8 %n_words\n  %t_k: i32x8 = splat.i32x8 %k\n  %rdone: i32x8 = splat.i32x8 -1:i32\n  br wloop(0:i64, %rdone, %z0)\nwloop(%wi: i64, %wm: i32x8, %acc: f32x8):\n  %woff: i64 = shl.i64 %wi, 2:i64\n  %wp: ptr = ptradd.ptr %w_q4, %woff\n  %wd: i64 = load.i64 %wp\n  %wv: i32x8 = splat.i32x8 %wd\n  %ok: i32x8 = shl.i32x8 %wm, 2:i64\n  %nom: bool = lt.i32 %ok, %t_k\n  %t0: i32x8 = select.i32x8 %nz, %wv, %ok\n  %t1: i32x8 = and.i32x8 %t0, %t_w\n  %tile: i64 = shr.i64 %wi, 3:i64\n  %soff: i64 = shl.i64 %tile, 1:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %soff\n  %sc: f32 = load16.f32 %sp\n  %sv: f32x8 = splat.f32x8 %sc\n  %a0: f32x8 = select.f32x8 %z0, %sv, %z0\n  %acc2: f32x8 = fma.f32x8 %a0, %sv, %acc\n  br jloop(%wi, %t1, %acc2)\njloop(%wi2: i64, %wmb: i32x8, %accb: f32x8):\n  %sh: i64 = shl.i64 %wi2, 1:i64\n  %tq: i32x8 = loadu.i32x8 %wp\n  %q0: i32x8 = and.i32x8 %tq, %z4\n  %q: i32x8 = sub.i32x8 %q0, %z4\n  %qf: f32x8 = sitofp.f32x8 %q\n  %ei: i64 = add.i64 %wi2, %sh\n  %xoff: i64 = shl.i64 %ei, 2:i64\n  %xv: f32x8 = loadu.f32x8 %x\n  %d8: f32x8 = fma.f32x8 %qf, %xv, %accb\n  %wi3: i64 = add.i64 %wi2, 4:i64\n  %m4: bool = lt.i64 %wi3, %n_words\n  br %m4, jloop(%wi3, %wmb, %d8), done(%accb)\nret_z:\n  ret 0.0:f32\ndone(%a: f32x8):\n  %r: f32 = add.f32 (extract.f32 %sc, 0:i64) (extract.f32 %sc, 1:i64)\n  ret %r\n",
+            "error_slice": "L1: entry:\nL3:   %z4: i32x8 = splat.i32x8 4:i32  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64, %z0:f32x8\n  offending line: %z4: i32x8 = splat.i32x8 4:i32\n  valid `i32x8` ops include: add.i32x8, and.i32x8, andn.i32x8, bitcast.i32x8, call, eq.i32x8, fptosi.i32x8, gt.i32x8, icall, load.i32x8, loadu.i32x8, max.i32x8, min.i32x8, mul.i32x8, or.i32x8, sar.i32x8, select.i32x8, shl.i32x8"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2664
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Invalid column-0 line 38 in body: 'j32: i32 = zext.i32 %j3' (expected block label ending with ':')",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "entry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i32x8 = splat.i32x8 0:i32\n  %bad: bool = le.i64 %k, 0:i64\n  br %bad, ret_z, start\nstart:\n  %n_words: i64 = shr.i64 %k, 3:i64\n  %wi0: i32x8 = splat.i32x8 0:i32\n  %sh8: i32x8 = splat.i32x8 2:i32\n  br wloop(%wi0, %z0)\nwloop(%wi: i32x8, %acc: f32x8):\n  %off: i32x8 = shl.i32x8 %wi, 2:i32\n  %wb: ptr = ptradd.ptr %w_q4, %k\n  %pw: ptr = ptradd.ptr %wb, %k\n  %xoff: i32x8 = add.i32x8 %off, %off\n  %pxb: ptr = ptradd.ptr %x, %k\n  %px: ptr = ptradd.ptr %pxb, %k\n  %sv: f32x8 = loadu.f32x8 %scales_f16\n  br jloop(%wi, %acc, %sv, %off, %xoff, 0:i32, %z0)\njloop(%w: i32x8, %a: f32x8, %sc: f32x8, %oo: i32x8, %xo: i32x8, %j: i32, %d8: f32x8):\n  %tm: i32x8 = shr.i32x8 %w, 3:i32\n  %ti: i32x8 = and.i32x8 %tm, 7:i32x8\n  %tbo: i32x8 = shl.i32x8 %ti, 1:i32\n  %so: ptr = ptradd.ptr %scales_f16, %k\n  %sb: f32x8 = loadu.f32x8 %so\n  %sc2: f32x8 = fma.f32x8 %sb, %sv, %sc\n  br jmore(8:i32, %a, %sc2, %oo, %xo, 0:i32, %d8)\njmore(%jb: i32, %ja: f32x8, %js: f32x8, %jo: i32x8, %jx: i32x8, %j: i32, %jd: f32x8):\n  %aj: f32x8 = add.f32x8 %ja, %jd\n  %j2: i32 = add.i32 %j, 1:i32\n  br %bad, ret_z, jloop(%w, %aj, %js, %jo, %jx, %j2, %jd)\n  br wmore(8:i32, %aj, %js, %jo, %jx, %j2, %jd)\nwmore(%wi2: i32x8, %wa: f32x8, %ws: f32x8, %oj: i32x8, %ox: i32x8, %j3: i32, %wd: f32x8):\n  %ad: f32x8 = fma.f32x8 %wd, %ws, %wa\n  %wi3: i32x8 = add.i32x8 %wi2, %sh8\n  %m3: bool = lt.i32 %j3, %j3\n  br %m3, done(%ad), wmore(%wi3, %ad, %ws, %oj, %ox, %j3, %wd)\nj32: i32 = zext.i32 %j3\n  %rf: f32 = add.f32 %j3, 1:i32\n  %rm: bool = lt.i32 %j3, %j3\n  br %rm, jmore(%jb, %ja, %js, %jo, %jx, %j3, %jd), done(%ja)\nret_z:\n  ret 0.0:f32\ndone(%fa: f32x8):\n  %r: f32 = add.f32 (extract.f32 %rf, 7:i32), (extract.f32 %rf, 6:i32))\n  br done2(%r)\ndone2(%rf2: f32):\n  ret %rf2",
+            "error_slice": null,
+            "runtime_trace": null
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 4",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_ihexd6tj/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                234,
+                239
+              ],
+              "line": 4,
+              "expected": "i64",
+              "got": "4:i32",
+              "got_type": "i32",
+              "hint": "splat.i32x8 accepts i64"
+            },
+            "source_excerpt": "     1 | fn riginfer_rwt_q4_gemv_row(%w_q4: ptr, %scales_f16: ptr, %x: ptr, %k: i64) -> f32 {\n     2 | entry:\n     3 |   %z0: f32x8 = splat.f32x8 0.0:f32\n>    4 |   %z4: i32x8 = splat.i32x8 4:i32\n     5 |   %nzp: ptr = ptradd.ptr %x, 0:i64\n     6 |   %nzv: f32x8 = loadu.f32x8 %nzp\n     7 |   %kz: bool = le.i64 %k, 0:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i32x8 = splat.i32x8 4:i32\n  %nzp: ptr = ptradd.ptr %x, 0:i64\n  %nzv: f32x8 = loadu.f32x8 %nzp\n  %kz: bool = le.i64 %k, 0:i64\n  br %kz, ret_z, start\nstart:\n  %t0: i64 = shr.i64 %k, 1:i64\n  %n8: i64 = shr.i64 %t0, 3:i64\n  br w8_loop(0:i64, %z0)\nw8_loop(%wi8: i64, %acc8: f32x8):\n  %wo8: i64 = shl.i64 %wi8, 4:i64\n  %wp8: ptr = ptradd.ptr %w_q4, %wo8\n  %wd8: i64 = load.i64 %wp8\n  %wv8: i32x8 = splat.i32x8 %wd8\n  %t1: i64 = shr.i64 %wi8, 3:i64\n  %so8: i64 = shl.i64 %t1, 1:i64\n  %sp8: ptr = ptradd.ptr %scales_f16, %so8\n  %sc8: f32x8 = loadu.f32x8 %sp8\n  br j8_loop(%wi8, %acc8, %wv8, %sc8, 0:i64, %z0)\nj8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\n  %off8: i64 = shl.i64 %j8, 2:i64\n  %nib8: i32x8 = shr.i32x8 %w9, %z4\n  %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8\n  %qf8: f32x8 = sitofp.f32x8 %q8\n  %ei8: i64 = add.i64 %j8, 0:i64\n  %xoff8: i64 = shl.i64 %ei8, 2:i64\n  %xpx8: ptr = ptradd.ptr %x, %xoff8\n  %xv8: f32x8 = loadu.f32x8 %xpx8\n  %d82: f32x8 = fma.f32x8 %qf8, %xv8, %d8\n  %j82: i64 = add.i64 %j8, 1:i64\n  %m8: bool = lt.i64 %j82, 8:i64\n  br %m8, j8_loop(%wi9, %acc9, %w9, %s9, %j82, %d82), w8_done(%wi9, %acc9, %sc8, %d82)\nw8_done(%wi10: i64, %acc10: f32x8, %sc10: f32x8, %d810: f32x8):\n  %ad8: f32x8 = fma.f32x8 %sc10, %d810, %acc10\n  %wi11: i64 = add.i64 %wi10, 1:i64\n  %m12: bool = lt.i64 %wi11, %n8\n  br %m12, w8_loop(%wi11, %ad8), done8(%ad8)\nret_z:\n  %r0: f32 = extract.f32 %z0, 0:i64\n  ret %r0\ndone8(%fa: f32x8):\n  %r1: f32 = add.f32 (extract.f32 %r0, 0:i64) (extract.f32 %r0, 1:i64))\n  %r2: f32 = add.f32 %r1, (extract.f32 %r1, 2:i64))\n  %r3: f32 = add.f32 %r2, (extract.f32 %r2, 3:i64))\n  %r4: f32 = add.f32 %r3, (extract.f32 %r3, 4:i64))\n  %r5: f32 = add.f32 %r4, (extract.f32 %r4, 5:i64))\n  %r6: f32 = add.f32 %r5, (extract.f32 %r5, 6:i64))\n  %r7: f32 = add.f32 %r6, (extract.f32 %r6, 7:i64))\n  ret %r7\n",
+            "error_slice": "L1: entry:\nL3:   %z4: i32x8 = splat.i32x8 4:i32  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64, %z0:f32x8\n  offending line: %z4: i32x8 = splat.i32x8 4:i32\n  valid `i32x8` ops include: add.i32x8, and.i32x8, andn.i32x8, bitcast.i32x8, call, eq.i32x8, fptosi.i32x8, gt.i32x8, icall, load.i32x8, loadu.i32x8, max.i32x8, min.i32x8, mul.i32x8, or.i32x8, sar.i32x8, select.i32x8, shl.i32x8"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 4",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_dqsgtzt4/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                234,
+                239
+              ],
+              "line": 4,
+              "expected": "i64",
+              "got": "4:i32",
+              "got_type": "i32",
+              "hint": "splat.i32x8 accepts i64"
+            },
+            "source_excerpt": "     1 | fn riginfer_rwt_q4_gemv_row(%w_q4: ptr, %scales_f16: ptr, %x: ptr, %k: i64) -> f32 {\n     2 | entry:\n     3 |   %z0: f32x8 = splat.f32x8 0.0:f32\n>    4 |   %z4: i32x8 = splat.i32x8 4:i32\n     5 |   %nzp: ptr = ptradd.ptr %x, 0:i64\n     6 |   %nzv: f32x8 = loadu.f32x8 %nzp\n     7 |   %kz: bool = le.i64 %k, 0:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i32x8 = splat.i32x8 4:i32\n  %nzp: ptr = ptradd.ptr %x, 0:i64\n  %nzv: f32x8 = loadu.f32x8 %nzp\n  %kz: bool = le.i64 %k, 0:i64\n  br %kz, ret_z, start\nstart:\n  %t0: i64 = shr.i64 %k, 1:i64\n  %n8: i64 = shr.i64 %t0, 3:i64\n  br w8_loop(0:i64, %z0)\nw8_loop(%wi8: i64, %acc8: f32x8):\n  %wo8: i64 = shl.i64 %wi8, 4:i64\n  %wp8: ptr = ptradd.ptr %w_q4, %wo8\n  %wd8: i64 = load.i64 %wp8\n  %wv8: i32x8 = splat.i32x8 %wd8\n  %t1: i64 = shr.i64 %wi8, 3:i64\n  %so8: i64 = shl.i64 %t1, 1:i64\n  %sp8: ptr = ptradd.ptr %scales_f16, %so8\n  %sc8: f32x8 = loadu.f32x8 %sp8\n  br j8_loop(%wi8, %acc8, %wv8, %sc8, 0:i64, %z0)\nj8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\n  %off8: i64 = shl.i64 %j8, 2:i64\n  %nib8: i32x8 = shr.i32x8 %w9, %z4\n  %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8\n  %qf8: f32x8 = sitofp.f32x8 %q8\n  %ei8: i64 = add.i64 %j8, 0:i64\n  %xoff8: i64 = shl.i64 %ei8, 2:i64\n  %xpx8: ptr = ptradd.ptr %x, %xoff8\n  %xv8: f32x8 = loadu.f32x8 %xpx8\n  %d82: f32x8 = fma.f32x8 %qf8, %xv8, %d8\n  %j82: i64 = add.i64 %j8, 1:i64\n  %m8: bool = lt.i64 %j82, 8:i64\n  br %m8, j8_loop(%wi9, %acc9, %w9, %s9, %j82, %d82), w8_done(%wi9, %acc9, %sc8, %d82)\nw8_done(%wi10: i64, %acc10: f32x8, %sc10: f32x8, %d810: f32x8):\n  %ad8: f32x8 = fma.f32x8 %sc10, %d810, %acc10\n  %wi11: i64 = add.i64 %wi10, 1:i64\n  %m12: bool = lt.i64 %wi11, %n8\n  br %m12, w8_loop(%wi11, %ad8), done8(%ad8)\nret_z:\n  %r0: f32 = extract.f32 %z0, 0:i64\n  ret %r0\ndone8(%fa: f32x8):\n  %r1: f32 = add.f32 (extract.f32 %r0, 0:i64) (extract.f32 %r0, 1:i64))\n  %r2: f32 = add.f32 %r1, (extract.f32 %r1, 2:i64))\n  %r3: f32 = add.f32 %r2, (extract.f32 %r2, 3:i64))\n  %r4: f32 = add.f32 %r3, (extract.f32 %r3, 4:i64))\n  %r5: f32 = add.f32 %r4, (extract.f32 %r4, 5:i64))\n  %r6: f32 = add.f32 %r5, (extract.f32 %r5, 6:i64))\n  %r7: f32 = add.f32 %r6, (extract.f32 %r6, 7:i64))\n  ret %r7\n",
+            "error_slice": "L1: entry:\nL3:   %z4: i32x8 = splat.i32x8 4:i32  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64, %z0:f32x8\n  offending line: %z4: i32x8 = splat.i32x8 4:i32\n  valid `i32x8` ops include: add.i32x8, and.i32x8, andn.i32x8, bitcast.i32x8, call, eq.i32x8, fptosi.i32x8, gt.i32x8, icall, load.i32x8, loadu.i32x8, max.i32x8, min.i32x8, mul.i32x8, or.i32x8, sar.i32x8, select.i32x8, shl.i32x8"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'bad_literal' at line 19",
+            "diagnostic": {
+              "err": "bad_literal",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_5dtuby7a/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                781,
+                782
+              ],
+              "line": 19,
+              "expected": "valid i64|i32(-2^31..2^32-1)|f64|f32|ptr|bool(0/1) literal; f32x8 via splat",
+              "got": "8",
+              "hint": "no vector literals; broadcast a scalar with splat.<vec_type>"
+            },
+            "source_excerpt": "    16 | jloop(%wi2: i64, %acc2: f32x8, %wv2: i32x8, %sc2: f32x8, %j: i64, %d8: f32x8):\n    17 |   %off: i64 = shl.i64 %j, 2:i64\n    18 |   %nib: i32x8 = shr.i32x8 %wv2, %wv2\n>   19 |   %q: i32x8 = sub.i32x8 %nib, 8:i32x8\n    20 |   %qf: f32x8 = sitofp.f32x8 %q\n    21 |   %ei: i64 = add.i64 %j, 0:i64\n    22 |   %xoff: i64 = shl.i64 %ei, 2:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i64 = shr.i64 %k, 3:i64\n  br wloop(0:i64, %z0)\nwloop(%wi: i64, %acc: f32x8):\n  %woff: i64 = shl.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %woff\n  %wd: i64 = load.i64 %wp\n  %wv: i32x8 = splat.i32x8 %wd\n  %t1: i64 = shr.i64 %wi, 3:i64\n  %soff: i64 = shl.i64 %t1, 1:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %soff\n  %sc: f32x8 = loadu.f32x8 %sp\n  br jloop(%wi, %acc, %wv, %sc, 0:i64, %z0)\njloop(%wi2: i64, %acc2: f32x8, %wv2: i32x8, %sc2: f32x8, %j: i64, %d8: f32x8):\n  %off: i64 = shl.i64 %j, 2:i64\n  %nib: i32x8 = shr.i32x8 %wv2, %wv2\n  %q: i32x8 = sub.i32x8 %nib, 8:i32x8\n  %qf: f32x8 = sitofp.f32x8 %q\n  %ei: i64 = add.i64 %j, 0:i64\n  %xoff: i64 = shl.i64 %ei, 2:i64\n  %xpx: ptr = ptradd.ptr %x, %xoff\n  %xv: f32x8 = loadu.f32x8 %xpx\n  %d8_2: f32x8 = fma.f32x8 %qf, %xv, %d8\n  %j2: i64 = add.i64 %j, 1:i64\n  %m2: bool = lt.i64 %j2, 8:i64\n  br %m2, jloop(%wi2, %acc2, %wv2, %sc2, %j2, %d8_2), next_w(%wi2, %acc2, %sc2, %d8_2)\nnext_w(%wi3: i64, %acc3: f32x8, %sc3: f32x8, %dot8: f32x8):\n  %acc4: f32x8 = fma.f32x8 %dot8, %sc3, %acc3\n  %wi4: i64 = add.i64 %wi3, 1:i64\n  %m4: bool = lt.i64 %wi4, %z4\n  br %m4, wloop(%wi4, %acc4), done(%acc4)\ndone(%fa: f32x8):\n  %r0: f32 = extract.f32 %fa, 0:i64\n  %r1: f32 = extract.f32 %fa, 1:i64\n  %r2: f32 = add.f32 %r0, %r1\n  %r3: f32 = extract.f32 %fa, 2:i64\n  %r4: f32 = add.f32 %r2, %r3\n  %r5: f32 = extract.f32 %fa, 3:i64\n  %r6: f32 = add.f32 %r4, %r5\n  ret %r6\n",
+            "error_slice": "L15: jloop(%wi2: i64, %acc2: f32x8, %wv2: i32x8, %sc2: f32x8, %j: i64, %d8: f32x8):\nL17:   %nib: i32x8 = shr.i32x8 %wv2, %wv2\nL18:   %q: i32x8 = sub.i32x8 %nib, 8:i32x8  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64\n  offending line: %z0: f32x8 = splat.f32x8 0.0:f32"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'bad_literal' at line 26",
+            "diagnostic": {
+              "err": "bad_literal",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_hwf8fdj8/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                993,
+                994
+              ],
+              "line": 26,
+              "expected": "valid i64|i32(-2^31..2^32-1)|f64|f32|ptr|bool(0/1) literal; f32x8 via splat",
+              "got": "8",
+              "hint": "no vector literals; broadcast a scalar with splat.<vec_type>"
+            },
+            "source_excerpt": "    23 | j8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\n    24 |   %off8: i64 = shl.i64 %j8, 2:i64\n    25 |   %nib8: i32x8 = shr.i32x8 %w9, %wv8\n>   26 |   %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8\n    27 |   %qf8: f32x8 = sitofp.f32x8 %q8\n    28 |   %ei8: i64 = add.i64 %j8, 0:i64\n    29 |   %xoff8: i64 = shl.i64 %ei8, 2:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i64 = zext.i64 4:i32\n  %nzp: ptr = ptradd.ptr %x, 0:i64\n  %nzv: f32x8 = loadu.f32x8 %nzp\n  %kz: bool = le.i64 %k, 0:i64\n  br %kz, ret_z, start\nstart:\n  %t0: i64 = shr.i64 %k, 1:i64\n  %n8: i64 = shr.i64 %t0, 3:i64\n  br w8_loop(0:i64, %z0)\nw8_loop(%wi8: i64, %acc8: f32x8):\n  %wo8: i64 = shl.i64 %wi8, 4:i64\n  %wp8: ptr = ptradd.ptr %w_q4, %wo8\n  %wd8: i64 = load.i64 %wp8\n  %wv8: i32x8 = splat.i32x8 %wd8\n  %t1: i64 = shr.i64 %wi8, 3:i64\n  %so8: i64 = shl.i64 %t1, 1:i64\n  %sp8: ptr = ptradd.ptr %scales_f16, %so8\n  %sc8: f32x8 = loadu.f32x8 %sp8\n  br j8_loop(%wi8, %acc8, %wv8, %sc8, 0:i64, %z0)\nj8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\n  %off8: i64 = shl.i64 %j8, 2:i64\n  %nib8: i32x8 = shr.i32x8 %w9, %wv8\n  %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8\n  %qf8: f32x8 = sitofp.f32x8 %q8\n  %ei8: i64 = add.i64 %j8, 0:i64\n  %xoff8: i64 = shl.i64 %ei8, 2:i64\n  %xpx8: ptr = ptradd.ptr %x, %xoff8\n  %xv8: f32x8 = loadu.f32x8 %xpx8\n  %d82: f32x8 = fma.f32x8 %qf8, %xv8, %d8\n  %j82: i64 = add.i64 %j8, 1:i64\n  %m8: bool = lt.i64 %j82, 8:i64\n  br %m8, j8_loop(%wi9, %acc9, %w9, %s9, %j82, %d82), w8_done(%wi9, %acc9, %sc8, %d82)\nw8_done(%wi10: i64, %acc10: f32x8, %sc10: f32x8, %d810: f32x8):\n  %ad8: f32x8 = fma.f32x8 %sc10, %d810, %acc10\n  %wi11: i64 = add.i64 %wi10, 1:i64\n  %m12: bool = lt.i64 %wi11, %n8\n  br %m12, w8_loop(%wi11, %ad8), done8(%ad8)\nret_z:\n  %r0: f32 = extract.f32 %z0, 0:i64\n  ret %r0\ndone8(%fa: f32x8):\n  %r1: f32 = add.f32 (extract.f32 %r0, 0:i64) (extract.f32 %r0, 1:i64))\n  %r2: f32 = add.f32 %r1, (extract.f32 %r1, 2:i64))\n  %r3: f32 = add.f32 %r2, (extract.f32 %r2, 3:i64))\n  %r4: f32 = add.f32 %r3, (extract.f32 %r3, 4:i64))\n  %r5: f32 = add.f32 %r4, (extract.f32 %r4, 5:i64))\n  %r6: f32 = add.f32 %r5, (extract.f32 %r5, 6:i64))\n  %r7: f32 = add.f32 %r6, (extract.f32 %r6, 7:i64))\n  ret %r7\n",
+            "error_slice": "L12: w8_loop(%wi8: i64, %acc8: f32x8):\nL16:   %wv8: i32x8 = splat.i32x8 %wd8\nL22: j8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\nL24:   %nib8: i32x8 = shr.i32x8 %w9, %wv8\nL25:   %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64\n  offending line: %z0: f32x8 = splat.f32x8 0.0:f32"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 4",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_5a8y11ib/rung2_cpu_q4_gemv_scalar.rig",
+              "span": [
+                234,
+                239
+              ],
+              "line": 4,
+              "expected": "i64",
+              "got": "4:i32",
+              "got_type": "i32",
+              "hint": "splat.i32x8 accepts i64"
+            },
+            "source_excerpt": "     1 | fn riginfer_rwt_q4_gemv_row(%w_q4: ptr, %scales_f16: ptr, %x: ptr, %k: i64) -> f32 {\n     2 | entry:\n     3 |   %z0: f32x8 = splat.f32x8 0.0:f32\n>    4 |   %z4: i32x8 = splat.i32x8 4:i32\n     5 |   %nzp: ptr = ptradd.ptr %x, 0:i64\n     6 |   %nzv: f32x8 = loadu.f32x8 %nzp\n     7 |   %kz: bool = le.i64 %k, 0:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %z0: f32x8 = splat.f32x8 0.0:f32\n  %z4: i32x8 = splat.i32x8 4:i32\n  %nzp: ptr = ptradd.ptr %x, 0:i64\n  %nzv: f32x8 = loadu.f32x8 %nzp\n  %kz: bool = le.i64 %k, 0:i64\n  br %kz, ret_z, start\nstart:\n  %t0: i64 = shr.i64 %k, 1:i64\n  %n8: i64 = shr.i64 %t0, 3:i64\n  br w8_loop(0:i64, %z0)\nw8_loop(%wi8: i64, %acc8: f32x8):\n  %wo8: i64 = shl.i64 %wi8, 4:i64\n  %wp8: ptr = ptradd.ptr %w_q4, %wo8\n  %wd8: i64 = load.i64 %wp8\n  %wv8: i32x8 = splat.i32x8 %wd8\n  %t1: i64 = shr.i64 %wi8, 3:i64\n  %so8: i64 = shl.i64 %t1, 1:i64\n  %sp8: ptr = ptradd.ptr %scales_f16, %so8\n  %sc8: f32x8 = loadu.f32x8 %sp8\n  br j8_loop(%wi8, %acc8, %wv8, %sc8, 0:i64, %z0)\nj8_loop(%wi9: i64, %acc9: f32x8, %w9: i32x8, %s9: f32x8, %j8: i64, %d8: f32x8):\n  %off8: i64 = shl.i64 %j8, 2:i64\n  %nib8: i32x8 = shr.i32x8 %w9, %z4\n  %q8: i32x8 = sub.i32x8 %nib8, 8:i32x8\n  %qf8: f32x8 = sitofp.f32x8 %q8\n  %ei8: i64 = add.i64 %j8, 0:i64\n  %xoff8: i64 = shl.i64 %ei8, 2:i64\n  %xpx8: ptr = ptradd.ptr %x, %xoff8\n  %xv8: f32x8 = loadu.f32x8 %xpx8\n  %d82: f32x8 = fma.f32x8 %qf8, %xv8, %d8\n  %j82: i64 = add.i64 %j8, 1:i64\n  %m8: bool = lt.i64 %j82, 8:i64\n  br %m8, j8_loop(%wi9, %acc9, %w9, %s9, %j82, %d82), w8_done(%wi9, %acc9, %sc8, %d82)\nw8_done(%wi10: i64, %acc10: f32x8, %sc10: f32x8, %d810: f32x8):\n  %ad8: f32x8 = fma.f32x8 %sc10, %d810, %acc10\n  %wi11: i64 = add.i64 %wi10, 1:i64\n  %m12: bool = lt.i64 %wi11, %n8\n  br %m12, w8_loop(%wi11, %ad8), done8(%ad8)\nret_z:\n  %r0: f32 = extract.f32 %z0, 0:i64\n  ret %r0\ndone8(%fa: f32x8):\n  %r1: f32 = add.f32 (extract.f32 %r0, 0:i64) (extract.f32 %r0, 1:i64))\n  %r2: f32 = add.f32 %r1, (extract.f32 %r1, 2:i64))\n  %r3: f32 = add.f32 %r2, (extract.f32 %r2, 3:i64))\n  %r4: f32 = add.f32 %r3, (extract.f32 %r3, 4:i64))\n  %r5: f32 = add.f32 %r4, (extract.f32 %r4, 5:i64))\n  %r6: f32 = add.f32 %r5, (extract.f32 %r5, 6:i64))\n  %r7: f32 = add.f32 %r6, (extract.f32 %r6, 7:i64))\n  ret %r7\n",
+            "error_slice": "L1: entry:\nL3:   %z4: i32x8 = splat.i32x8 4:i32  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %w_q4:ptr, %scales_f16:ptr, %x:ptr, %k:i64, %z0:f32x8\n  offending line: %z4: i32x8 = splat.i32x8 4:i32\n  valid `i32x8` ops include: add.i32x8, and.i32x8, andn.i32x8, bitcast.i32x8, call, eq.i32x8, fptosi.i32x8, gt.i32x8, icall, load.i32x8, loadu.i32x8, max.i32x8, min.i32x8, mul.i32x8, or.i32x8, sar.i32x8, select.i32x8, shl.i32x8"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 347743.7693370157
+    },
+    {
+      "rung_id": "rung3_cpu_rmsnorm_simd_unroll",
+      "source_sha256": "a6f6d67df075a3d44127e22602d6907ecff36a07f4c660da48d48066770cff15",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 37
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 18",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_rx0fs31j/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                734,
+                738
+              ],
+              "line": 18,
+              "expected": "i64",
+              "got": "%eps",
+              "got_type": "f32",
+              "hint": "operand is already f32; no sitofp.f32 needed"
+            },
+            "source_excerpt": "    15 | finish_inv(%sq: f32, %sum: f32):\n    16 |   %nf: f32 = sitofp.f32 %n\n    17 |   %mean: f32 = div.f32 %sq, %nf\n>   18 |   %epsf: f32 = sitofp.f32 %eps\n    19 |   %me: f32 = add.f32 %mean, %epsf\n    20 |   %r2: f32 = mul.f32 %me, 2.0:f32\n    21 |   %inv2: f32 = rsqrt.f32 %r2",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_loop(0:i64, 0.0:f32, 0.0:f32)\nsum2_loop(%i: i64, %s1: f32, %s2: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %v2: f32 = mul.f32 %v, %v\n  %s1a: f32 = add.f32 %s1, %v2\n  %s2a: f32 = fma.f32 %v, %v, %s2\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum2_loop(%i2, %s1a, %s2a), finish_inv(%s1a, %s2a)\nfinish_inv(%sq: f32, %sum: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %sq, %nf\n  %epsf: f32 = sitofp.f32 %eps\n  %me: f32 = add.f32 %mean, %epsf\n  %r2: f32 = mul.f32 %me, 2.0:f32\n  %inv2: f32 = rsqrt.f32 %r2\n  %iv8: f32x8 = splat.f32x8 %inv2\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %s8: f32x8 = mul.f32x8 %x8, %iv8\n  %out8: f32x8 = mul.f32x8 %s8, %w8\n  storeu.f32x8 %pd8, %out8\n  %idx2: i64 = add.i64 %idx, 16:i64\n  %more8: bool = lt.i64 %idx2, %n\n  br %more8, apply8, check8(%idx2)\ntail:\n  %tm: bool = lt.i64 %idx, %n\n  br %tm, apply_loop(%idx, %inv2), done\napply_loop(%j: i64, %inv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %v2x: f32 = mul.f32 %vx, %inv\n  %ov: f32 = mul.f32 %v2x, %v2x\n  %outv: f32 = mul.f32 %ov, %v2x\n  store.f32 %jd, %outv\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %inv), done\ndone:\n  ret\n",
+            "error_slice": "L14: finish_inv(%sq: f32, %sum: f32):\nL17:   %epsf: f32 = sitofp.f32 %eps  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `finish_inv`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %s1:f32, %s2:f32, %off:i64, %px:ptr, %v:f32, %v2:f32, %s1a:f32\n  offending line: %epsf: f32 = sitofp.f32 %eps\n  valid `f32` ops include: abs.f32, acos.f32, add.f32, asin.f32, atan.f32, atan2.f32, atomic_add.f32, bitcast.f32, call, ceil.f32, clamp.f32, cos.f32, div.f32, dot3.f32, dot4.f32, exp.f32, exp2.f32, extract.f32"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'type_mismatch' at line 18",
+            "diagnostic": {
+              "err": "type_mismatch",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_tsdlkuha/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                719,
+                723
+              ],
+              "line": 18,
+              "expected": "i64",
+              "got": "%eps",
+              "got_type": "f32",
+              "hint": "operand is already f32; no sitofp.f32 needed"
+            },
+            "source_excerpt": "    15 | finish2(%fa: f32, %fb: f32):\n    16 |   %nf: f32 = sitofp.f32 %n\n    17 |   %mf: f32 = div.f32 %fa, %nf\n>   18 |   %ef: f32 = sitofp.f32 %eps\n    19 |   %md: f32 = add.f32 %mf, %ef\n    20 |   %r2: f32 = sqrt.f32 %md\n    21 |   %ri: f32 = div.f32 1.0:f32, %r2",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_loop(0:i64, 0.0:f32, 0.0:f32)\nsum2_loop(%i: i64, %s1: f32, %s2: f32):\n  %off: i64 = shl.i64 %i, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %v2: f32 = mul.f32 %v, %v\n  %s1a: f32 = add.f32 %s1, %v\n  %s2a: f32 = add.f32 %s2, %v2\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum2_loop(%i2, %s1a, %s2a), finish2(%s1a, %s2a)\nfinish2(%fa: f32, %fb: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mf: f32 = div.f32 %fa, %nf\n  %ef: f32 = sitofp.f32 %eps\n  %md: f32 = add.f32 %mf, %ef\n  %r2: f32 = sqrt.f32 %md\n  %ri: f32 = div.f32 1.0:f32, %r2\n  br check4(0:i64, %ri)\ncheck4(%idx: i64, %inv: f32):\n  %after: i64 = add.i64 %idx, 4:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply4, tail2\napply4:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x4 = loadu.f32x4 %px8\n  %w8: f32x4 = loadu.f32x4 %pw8\n  %s8: f32x4 = mul.f32x4 %x8, %x8\n  %d8: f32x4 = div.f32x4 %s8, %s8\n  %o8: f32x4 = mul.f32x4 %d8, %w8\n  storeu.f32x4 %pd8, %o8\n  %i4: i64 = add.i64 %idx, 4:i64\n  %m4: bool = lt.i64 %i4, %n\n  br %m4, apply4, check4(%i4, %inv)\ntail2:\n  %tm: bool = lt.i64 %idx, %n\n  br %tm, apply_loop2(%idx, %inv), done\napply_loop2(%j: i64, %iv: f32):\n  %joff: i64 = shl.i64 %j, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %v2x: f32 = mul.f32 %vx, %vx\n  %sv: f32 = div.f32 %v2x, %s2\n  %wv: f32 = load.f32 %jw\n  %ov: f32 = mul.f32 %sv, %wv\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop2(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": "L14: finish2(%fa: f32, %fb: f32):\nL17:   %ef: f32 = sitofp.f32 %eps  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `finish2`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %s1:f32, %s2:f32, %off:i64, %px:ptr, %v:f32, %v2:f32, %s1a:f32\n  offending line: %ef: f32 = sitofp.f32 %eps\n  valid `f32` ops include: abs.f32, acos.f32, add.f32, asin.f32, atan.f32, atan2.f32, atomic_add.f32, bitcast.f32, call, ceil.f32, clamp.f32, cos.f32, div.f32, dot3.f32, dot4.f32, exp.f32, exp2.f32, extract.f32"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_value' at line 39",
+            "diagnostic": {
+              "err": "redefined_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_p1et0o5q/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                1545,
+                1548
+              ],
+              "line": 39,
+              "expected": "unique SSA name",
+              "got": "%s0",
+              "hint": "first defined on line 12 as f32; SSA values cannot be reassigned (use a fresh %name or a block param)"
+            },
+            "source_excerpt": "    36 |   %jw: ptr = ptradd.ptr %weight, %joff\n    37 |   %jd: ptr = ptradd.ptr %dst, %joff\n    38 |   %vx: f32 = load.f32 %jx\n>   39 |   %s0: f32 = mul.f32 %vx, %i0\n    40 |   %s1: f32 = mul.f32 %vx, %i1\n    41 |   %vwx: f32 = load.f32 %jw\n    42 |   %o0: f32 = mul.f32 %s0, %vwx",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_unroll(0:i64, 0.0:f32, 0.0:f32)\nsum2_unroll(%i: i64, %a0: f32, %a1: f32):\n  %more4: bool = lt.i64 %i, 4:i64\n  br %more4, sum4_body(%i, %a0, %a1), sum4_done(%i, %a0, %a1)\nsum4_body(%ib: i64, %ab0: f32, %ab1: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px0: ptr = ptradd.ptr %x, %off\n  %v0: f32 = load.f32 %px0\n  %s0: f32 = fma.f32 %v0, %v0, %ab0\n  %s1: f32 = fma.f32 %v0, %v0, %ab1\n  %ib2: i64 = add.i64 %ib, 2:i64\n  br sum4_body(%ib2, %s0, %s1)\nsum4_done(%iend: i64, %sb0: f32, %sb1: f32):\n  %more: bool = lt.i64 %iend, %n\n  br %more, sum2_unroll(%iend, %sb0, %sb1), finish_inv(%sb0, %sb1)\nfinish_inv(%sum0: f32, %sum1: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m0: f32 = div.f32 %sum0, %nf\n  %m1: f32 = div.f32 %sum1, %nf\n  %d0: f32 = add.f32 %m0, %eps\n  %d1: f32 = add.f32 %m1, %eps\n  %r0: f32 = sqrt.f32 %d0\n  %r1: f32 = sqrt.f32 %d1\n  %inv0: f32 = div.f32 1.0:f32, %r0\n  %inv1: f32 = div.f32 1.0:f32, %r1\n  br apply2(0:i64, %inv0, %inv1)\napply2(%j: i64, %invb0: f32, %invb1: f32):\n  %jmore4: bool = lt.i64 %j, 4:i64\n  br %jmore4, apply4_body(%j, %invb0, %invb1), apply4_done(%j, %invb0, %invb1)\napply4_body(%jb2: i64, %i0: f32, %i1: f32):\n  %joff: i64 = shl.i64 %jb2, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %s0: f32 = mul.f32 %vx, %i0\n  %s1: f32 = mul.f32 %vx, %i1\n  %vwx: f32 = load.f32 %jw\n  %o0: f32 = mul.f32 %s0, %vwx\n  %o1: f32 = mul.f32 %s1, %vwx\n  store.f32 %jd, %o0\n  store.f32 (ptradd.ptr %jd, 4:i64), %o1\n  %jb3: i64 = add.i64 %jb2, 2:i64\n  br apply4_body(%jb3, %i0, %i1)\napply4_done(%jend: i64, %wi0: f32, %wi1: f32):\n  %tm: bool = lt.i64 %jend, %n\n  br %tm, apply2(%jend, %wi0, %wi1), done\ndone:\n  ret\n",
+            "error_slice": "L11:   %s0: f32 = fma.f32 %v0, %v0, %ab0\nL32: apply4_body(%jb2: i64, %i0: f32, %i1: f32):\nL34:   %jx: ptr = ptradd.ptr %x, %joff\nL37:   %vx: f32 = load.f32 %jx\nL38:   %s0: f32 = mul.f32 %vx, %i0  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum4_body`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %a0:f32, %a1:f32, %more4:bool, %ib:i64, %ab0:f32, %ab1:f32, %off:i64\n  offending line: %s0: f32 = fma.f32 %v0, %v0, %ab0"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 3197
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_value' at line 42",
+            "diagnostic": {
+              "err": "redefined_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_dy0jhkl4/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                1642,
+                1645
+              ],
+              "line": 42,
+              "expected": "unique SSA name",
+              "got": "%s0",
+              "hint": "first defined on line 12 as f32; SSA values cannot be reassigned (use a fresh %name or a block param)"
+            },
+            "source_excerpt": "    39 |   %jw: ptr = ptradd.ptr %weight, %joff\n    40 |   %jd: ptr = ptradd.ptr %dst, %joff\n    41 |   %vx: f32 = load.f32 %jx\n>   42 |   %s0: f32 = mul.f32 %vx, %i0\n    43 |   %s1: f32 = mul.f32 %vx, %i1\n    44 |   %vwx: f32 = load.f32 %jw\n    45 |   %o0: f32 = mul.f32 %s0, %vwx",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_unroll(0:i64, 0.0:f32, 0.0:f32)\nsum2_unroll(%i: i64, %a0: f32, %a1: f32):\n  %more4: bool = lt.i64 %i, 4:i64\n  br %more4, sum4_body(%i, %a0, %a1), sum4_done(%i, %a0, %a1)\nsum4_body(%ib: i64, %ab0: f32, %ab1: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px0: ptr = ptradd.ptr %x, %off\n  %v0: f32 = load.f32 %px0\n  %s0: f32 = fma.f32 %v0, %v0, %ab0\n  %off1: i64 = add.i64 %off, 4:i64\n  %px1: ptr = ptradd.ptr %x, %off1\n  %v1: f32 = load.f32 %px1\n  %s1: f32 = fma.f32 %v1, %v1, %ab1\n  %ib2: i64 = add.i64 %ib, 2:i64\n  br sum4_body(%ib2, %s0, %s1)\nsum4_done(%iend: i64, %sb0: f32, %sb1: f32):\n  %more: bool = lt.i64 %iend, %n\n  br %more, sum2_unroll(%iend, %sb0, %sb1), finish_inv(%sb0, %sb1)\nfinish_inv(%sum0: f32, %sum1: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m0: f32 = div.f32 %sum0, %nf\n  %m1: f32 = div.f32 %sum1, %nf\n  %d0: f32 = add.f32 %m0, %eps\n  %d1: f32 = add.f32 %m1, %eps\n  %r0: f32 = sqrt.f32 %d0\n  %r1: f32 = sqrt.f32 %d1\n  %inv0: f32 = div.f32 1.0:f32, %r0\n  %inv1: f32 = div.f32 1.0:f32, %r1\n  br apply2(0:i64, %inv0, %inv1)\napply2(%j: i64, %invb0: f32, %invb1: f32):\n  %jmore4: bool = lt.i64 %j, 4:i64\n  br %jmore4, apply4_body(%j, %invb0, %invb1), apply4_done(%j, %invb0, %invb1)\napply4_body(%jb2: i64, %i0: f32, %i1: f32):\n  %joff: i64 = shl.i64 %jb2, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %s0: f32 = mul.f32 %vx, %i0\n  %s1: f32 = mul.f32 %vx, %i1\n  %vwx: f32 = load.f32 %jw\n  %o0: f32 = mul.f32 %s0, %vwx\n  %o1: f32 = mul.f32 %s1, %vwx\n  store.f32 %jd, %o0\n  store.f32 (ptradd.ptr %jd, 4:i64), %o1\n  %jb3: i64 = add.i64 %jb2, 2:i64\n  br apply4_body(%jb3, %i0, %i1)\napply4_done(%jend: i64, %wi0: f32, %wi1: f32):\n  %tm: bool = lt.i64 %jend, %n\n  br %tm, apply2(%jend, %wi0, %wi1), done\ndone:\n  ret\n",
+            "error_slice": "L11:   %s0: f32 = fma.f32 %v0, %v0, %ab0\nL35: apply4_body(%jb2: i64, %i0: f32, %i1: f32):\nL37:   %jx: ptr = ptradd.ptr %x, %joff\nL40:   %vx: f32 = load.f32 %jx\nL41:   %s0: f32 = mul.f32 %vx, %i0  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum4_body`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %a0:f32, %a1:f32, %more4:bool, %ib:i64, %ab0:f32, %ab1:f32, %off:i64\n  offending line: %s0: f32 = fma.f32 %v0, %v0, %ab0"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_value' at line 42",
+            "diagnostic": {
+              "err": "redefined_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_1jl10zpi/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                1642,
+                1645
+              ],
+              "line": 42,
+              "expected": "unique SSA name",
+              "got": "%s0",
+              "hint": "first defined on line 12 as f32; SSA values cannot be reassigned (use a fresh %name or a block param)"
+            },
+            "source_excerpt": "    39 |   %jw: ptr = ptradd.ptr %weight, %joff\n    40 |   %jd: ptr = ptradd.ptr %dst, %joff\n    41 |   %vx: f32 = load.f32 %jx\n>   42 |   %s0: f32 = mul.f32 %vx, %i0\n    43 |   %s1: f32 = mul.f32 %vx, %i1\n    44 |   %vwx: f32 = load.f32 %jw\n    45 |   %o0: f32 = mul.f32 %s0, %vwx",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum4_unroll(0:i64, 0.0:f32, 0.0:f32)\nsum4_unroll(%i: i64, %a0: f32, %a1: f32):\n  %more4: bool = lt.i64 %i, 4:i64\n  br %more4, sum4_body(%i, %a0, %a1), sum4_done(%i, %a0, %a1)\nsum4_body(%ib: i64, %ab0: f32, %ab1: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px0: ptr = ptradd.ptr %x, %off\n  %v0: f32 = load.f32 %px0\n  %s0: f32 = fma.f32 %v0, %v0, %ab0\n  %off1: i64 = add.i64 %off, 4:i64\n  %px1: ptr = ptradd.ptr %x, %off1\n  %v1: f32 = load.f32 %px1\n  %s1: f32 = fma.f32 %v1, %v1, %ab1\n  %ib2: i64 = add.i64 %ib, 2:i64\n  br sum4_body(%ib2, %s0, %s1)\nsum4_done(%iend: i64, %sb0: f32, %sb1: f32):\n  %more: bool = lt.i64 %iend, %n\n  br %more, sum4_unroll(%iend, %sb0, %sb1), finish_inv(%sb0, %sb1)\nfinish_inv(%sum0: f32, %sum1: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m0: f32 = div.f32 %sum0, %nf\n  %m1: f32 = div.f32 %sum1, %nf\n  %d0: f32 = add.f32 %m0, %eps\n  %d1: f32 = add.f32 %m1, %eps\n  %r0: f32 = sqrt.f32 %d0\n  %r1: f32 = sqrt.f32 %d1\n  %inv0: f32 = div.f32 1.0:f32, %r0\n  %inv1: f32 = div.f32 1.0:f32, %r1\n  br apply2(0:i64, %inv0, %inv1)\napply2(%j: i64, %invb0: f32, %invb1: f32):\n  %jmore4: bool = lt.i64 %j, 4:i64\n  br %jmore4, apply4_body(%j, %invb0, %invb1), apply4_done(%j, %invb0, %invb1)\napply4_body(%jb2: i64, %i0: f32, %i1: f32):\n  %joff: i64 = shl.i64 %jb2, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %s0: f32 = mul.f32 %vx, %i0\n  %s1: f32 = mul.f32 %vx, %i1\n  %vwx: f32 = load.f32 %jw\n  %o0: f32 = mul.f32 %s0, %vwx\n  %o1: f32 = mul.f32 %s1, %vwx\n  store.f32 %jd, %o0\n  store.f32 (ptradd.ptr %jd, 4:i64), %o1\n  %jb3: i64 = add.i64 %jb2, 2:i64\n  br apply4_body(%jb3, %i0, %i1)\napply4_done(%jend: i64, %wi0: f32, %wi1: f32):\n  %tm: bool = lt.i64 %jend, %n\n  br %tm, apply2(%jend, %wi0, %wi1), done\ndone:\n  ret\n",
+            "error_slice": "L11:   %s0: f32 = fma.f32 %v0, %v0, %ab0\nL35: apply4_body(%jb2: i64, %i0: f32, %i1: f32):\nL37:   %jx: ptr = ptradd.ptr %x, %joff\nL40:   %vx: f32 = load.f32 %jx\nL41:   %s0: f32 = mul.f32 %vx, %i0  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum4_body`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %a0:f32, %a1:f32, %more4:bool, %ib:i64, %ab0:f32, %ab1:f32, %off:i64\n  offending line: %s0: f32 = fma.f32 %v0, %v0, %ab0"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_value' at line 42",
+            "diagnostic": {
+              "err": "redefined_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_ef1oxd33/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                1642,
+                1645
+              ],
+              "line": 42,
+              "expected": "unique SSA name",
+              "got": "%s0",
+              "hint": "first defined on line 12 as f32; SSA values cannot be reassigned (use a fresh %name or a block param)"
+            },
+            "source_excerpt": "    39 |   %jw: ptr = ptradd.ptr %weight, %joff\n    40 |   %jd: ptr = ptradd.ptr %dst, %joff\n    41 |   %vx: f32 = load.f32 %jx\n>   42 |   %s0: f32 = mul.f32 %vx, %i0\n    43 |   %s1: f32 = mul.f32 %vx, %i1\n    44 |   %vwx: f32 = load.f32 %jw\n    45 |   %o0: f32 = mul.f32 %s0, %vwx",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_unroll(0:i64, 0.0:f32, 0.0:f32)\nsum2_unroll(%i: i64, %a0: f32, %a1: f32):\n  %more4: bool = lt.i64 %i, 4:i64\n  br %more4, sum4_body(%i, %a0, %a1), sum4_done(%i, %a0, %a1)\nsum4_body(%ib: i64, %ab0: f32, %ab1: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px0: ptr = ptradd.ptr %x, %off\n  %v0: f32 = load.f32 %px0\n  %s0: f32 = fma.f32 %v0, %v0, %ab0\n  %off1: i64 = add.i64 %off, 4:i64\n  %px1: ptr = ptradd.ptr %x, %off1\n  %v1: f32 = load.f32 %px1\n  %s1: f32 = fma.f32 %v1, %v1, %ab1\n  %ib2: i64 = add.i64 %ib, 2:i64\n  br sum4_body(%ib2, %s0, %s1)\nsum4_done(%iend: i64, %sb0: f32, %sb1: f32):\n  %more: bool = lt.i64 %iend, %n\n  br %more, sum2_unroll(%iend, %sb0, %sb1), finish_inv(%sb0, %sb1)\nfinish_inv(%sum0: f32, %sum1: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m0: f32 = div.f32 %sum0, %nf\n  %m1: f32 = div.f32 %sum1, %nf\n  %d0: f32 = add.f32 %m0, %eps\n  %d1: f32 = add.f32 %m1, %eps\n  %r0: f32 = sqrt.f32 %d0\n  %r1: f32 = sqrt.f32 %d1\n  %inv0: f32 = div.f32 1.0:f32, %r0\n  %inv1: f32 = div.f32 1.0:f32, %r1\n  br apply2(0:i64, %inv0, %inv1)\napply2(%j: i64, %invb0: f32, %invb1: f32):\n  %jmore4: bool = lt.i64 %j, 4:i64\n  br %jmore4, apply4_body(%j, %invb0, %invb1), apply4_done(%j, %invb0, %invb1)\napply4_body(%jb2: i64, %i0: f32, %i1: f32):\n  %joff: i64 = shl.i64 %jb2, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %s0: f32 = mul.f32 %vx, %i0\n  %s1: f32 = mul.f32 %vx, %i1\n  %vwx: f32 = load.f32 %jw\n  %o0: f32 = mul.f32 %s0, %vwx\n  %o1: f32 = mul.f32 %s1, %vwx\n  store.f32 %jd, %o0\n  store.f32 (ptradd.ptr %jd, 4:i64), %o1\n  %jb3: i64 = add.i64 %jb2, 2:i64\n  br apply4_body(%jb3, %i0, %i1)\napply4_done(%jend: i64, %wi0: f32, %wi1: f32):\n  %tm: bool = lt.i64 %jend, %n\n  br %tm, apply2(%jend, %wi0, %wi1), done\ndone:\n  ret\n",
+            "error_slice": "L11:   %s0: f32 = fma.f32 %v0, %v0, %ab0\nL35: apply4_body(%jb2: i64, %i0: f32, %i1: f32):\nL37:   %jx: ptr = ptradd.ptr %x, %joff\nL40:   %vx: f32 = load.f32 %jx\nL41:   %s0: f32 = mul.f32 %vx, %i0  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum4_body`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool, %i:i64, %a0:f32, %a1:f32, %more4:bool, %ib:i64, %ab0:f32, %ab1:f32, %off:i64\n  offending line: %s0: f32 = fma.f32 %v0, %v0, %ab0"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_block' at line 19",
+            "diagnostic": {
+              "err": "redefined_block",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_ctobsi0t/rung3_cpu_rmsnorm_simd_unroll.rig",
+              "span": [
+                778,
+                789
+              ],
+              "line": 19,
+              "expected": "unique block label",
+              "got": "sum2_unroll"
+            },
+            "source_excerpt": "    16 |   %s1: f32 = fma.f32 %v1, %v1, %ab1\n    17 |   %i2: i64 = add.i64 %ib, 2:i64\n    18 |   br sum4_body(%i2, %s0, %s1)\n>   19 | sum2_unroll(%i2: i64, %a2: f32, %a3: f32):\n    20 |   %more4t: bool = lt.i64 %i2, 4:i64\n    21 |   br %more4t, sum4_body_t(%i2, %a2, %a3), sum2_unroll(%i2, %a2, %a3)\n    22 | sum4_body_t(%ib2: i64, %ab2: f32, %ab3: f32):",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum2_unroll(0:i64, 0.0:f32, 0.0:f32)\nsum2_unroll(%i: i64, %a0: f32, %a1: f32):\n  %more4: bool = lt.i64 %i, 4:i64\n  br %more4, sum4_body(%i, %a0, %a1), sum2_unroll(%i, %a0, %a1)\nsum4_body(%ib: i64, %ab0: f32, %ab1: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px0: ptr = ptradd.ptr %x, %off\n  %v0: f32 = load.f32 %px0\n  %s0: f32 = fma.f32 %v0, %v0, %ab0\n  %off1: i64 = add.i64 %off, 4:i64\n  %px1: ptr = ptradd.ptr %x, %off1\n  %v1: f32 = load.f32 %px1\n  %s1: f32 = fma.f32 %v1, %v1, %ab1\n  %i2: i64 = add.i64 %ib, 2:i64\n  br sum4_body(%i2, %s0, %s1)\nsum2_unroll(%i2: i64, %a2: f32, %a3: f32):\n  %more4t: bool = lt.i64 %i2, 4:i64\n  br %more4t, sum4_body_t(%i2, %a2, %a3), sum2_unroll(%i2, %a2, %a3)\nsum4_body_t(%ib2: i64, %ab2: f32, %ab3: f32):\n  %toff: i64 = shl.i64 %ib2, 2:i64\n  %tpx0: ptr = ptradd.ptr %x, %toff\n  %tv0: f32 = load.f32 %tpx0\n  %ts0: f32 = fma.f32 %tv0, %tv0, %ab2\n  %toff1: i64 = add.i64 %toff, 4:i64\n  %tpx1: ptr = ptradd.ptr %x, %toff1\n  %tv1: f32 = load.f32 %tpx1\n  %ts1: f32 = fma.f32 %tv1, %tv1, %ab3\n  %i3: i64 = add.i64 %ib2, 2:i64\n  br sum2_unroll(%i3, %ts0, %ts1)\nsum2_done(%iend: i64, %sb0: f32, %sb1: f32):\n  %tm: bool = lt.i64 %iend, %n\n  br %tm, sum2_unroll(%iend, %sb0, %sb1), finish_inv(%sb0, %sb1)\nfinish_inv(%sum0: f32, %sum1: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m0: f32 = div.f32 %sum0, %nf\n  %m1: f32 = div.f32 %sum1, %nf\n  %d0: f32 = add.f32 %m0, %eps\n  %d1: f32 = add.f32 %m1, %eps\n  %r0: f32 = sqrt.f32 %d0\n  %r1: f32 = sqrt.f32 %d1\n  %inv0: f32 = div.f32 1.0:f32, %r0\n  %inv1: f32 = div.f32 1.0:f32, %r1\n  br apply2(0:i64, %inv0, %inv1)\napply2(%j: i64, %invb0: f32, %invb1: f32):\n  %jmore4: bool = lt.i64 %j, 4:i64\n  br %jmore4, apply4_body_a(%j, %invb0, %invb1), apply2(%j, %invb0, %invb1)\napply4_body_a(%jb2: i64, %i0: f32, %i1: f32):\n  %joff: i64 = shl.i64 %jb2, 2:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %s0: f32 = mul.f32 %vx, %i0\n  %vwx: f32 = load.f32 %jw\n  %o0: f32 = mul.f32 %s0, %vwx\n  store.f32 %jd, %o0\n  %jb3: i64 = add.i64 %jb2, 2:i64\n  br apply4_body_a(%jb3, %i0, %i1)\napply4_done_a(%jend: i64, %wi0: f32, %wi1: f32):\n  %tm2: bool = lt.i64 %jend, %n\n  br %tm2, apply2(%jend, %wi0, %wi1), done\ndone:\n  ret\n",
+            "error_slice": "L18: sum2_unroll(%i2: i64, %a2: f32, %a3: f32):  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %dst:ptr, %x:ptr, %weight:ptr, %n:i64, %eps:f32, %empty:bool\n  offending line: br %empty, done, sum2_unroll(0:i64, 0.0:f32, 0.0:f32)"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 340592.9266900057
+    },
+    {
+      "rung_id": "rung4_gpu_k_rmsnorm_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 3.1028659630560895e-06
+        },
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 37",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_w_r38z61/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                1190,
+                1191
+              ],
+              "line": 37,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    34 |   %a23: f32x4 = add.f32x4 %s2, %s3\n    35 |   %a03: f32x4 = add.f32x4 %a01, %a23\n    36 |   %tot: f32x4 = add.f32x4 %a03, %part\n>   37 |   %nf: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n    38 |   %mean: f32x4 = div.f32x4 %tot, %nf\n    39 |   %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n    40 |   %de: f32x4 = add.f32x4 %mean, %eps",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  %shoff: i32 = shl.i32 %sg32, 2:i32\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 %z0\n  %s1: f32x4 = splat.f32x4 %z1\n  %s2: f32x4 = splat.f32x4 %z2\n  %s3: f32x4 = splat.f32x4 %z3\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %part\n  %nf: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 (rsqrt.f32x4 %de)\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %vn: f32x4 = mul.f32x4 %v2, %inv\n  %r: f32x4 = mul.f32x4 %vn, %wv\n  store.f32x4 %po, %r\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L18: sum_d(%part: f32x4):\nL23:   %z3: f32 = lds_load.f32 12:i32\nL32:   %nf: f32x4 = splat.f32x4 (sitofp.f32 %z3)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32, %shoff:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'redefined_value' at line 17",
+            "diagnostic": {
+              "err": "redefined_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_75_ae7bd/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                520,
+                522
+              ],
+              "line": 17,
+              "expected": "unique SSA name",
+              "got": "%x",
+              "hint": "first defined on line 2 as ptr; SSA values cannot be reassigned (use a fresh %name or a block param)"
+            },
+            "source_excerpt": "    14 |   br %m, sum_b(%i, %ss), sum_d(%ss)\n    15 | sum_b(%ib: i64, %ssb: f32):\n    16 |   %off: i64 = shl.i64 %ib, 2:i64\n>   17 |   %x: ptr = ptradd.ptr %x, %off\n    18 |   %v: f32x4 = load.f32x4 %x\n    19 |   %dd: f32x4 = mul.f32x4 %v, %v\n    20 |   %ss2: f32x4 = add.f32x4 %dd, %dd",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  %shoff: i32 = shl.i32 %sg32, 2:i32\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %x: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %x\n  %dd: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %dd, %dd\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%ps: f32x4):\n  %sgs: f32x4 = add.f32x4 %ps, sg_add.f32x4 %ps\n  %z0: bool = eq.i32 %ln32, 0:i32\n  br %z0, st_s(%sgs), wa\nst_s(%sv: f32x4):\n  lds_store.f32 %shoff, %ss\n  br wa\nwa:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %tot: f32 = add.f32 %a01, %a23\n  %nf: f32 = sitofp.f32 %n\n  %me: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %de: f32 = add.f32 %me, %eps\n  %inv: f32 = rsqrt.f32 %de\n  %iv: f32x4 = splat.f32x4 %inv\n  br no_chk(%l, %iv)\nno_chk(%j: i64, %invv: f32x4):\n  %nmo: bool = lt.i64 %j, %n\n  br %nmo, no_b(%j, %invv), done\nno_b(%jb: i64, %invb: f32x4):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %oj: ptr = ptradd.ptr %out, %jo\n  %wv: f32x4 = load.f32x4 %xj\n  %nh: f32x4 = mul.f32x4 %wv, %invb\n  store.f32x4 %oj, %nh\n  %j2: i64 = add.i64 %jb, 256:i64\n  br no_chk(%j2, %invb)\ndone:\n  ret\n",
+            "error_slice": "L10: sum_b(%ib: i64, %ssb: f32):\nL11:   %off: i64 = shl.i64 %ib, 2:i64\nL12:   %x: ptr = ptradd.ptr %x, %off  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum_b`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32, %shoff:i32, %i:i64, %ss:f32, %m:bool, %ib:i64, %ssb:f32\n  offending line: %x: ptr = ptradd.ptr %x, %off"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 23",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_7idvtt6t/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                729,
+                741
+              ],
+              "line": 23,
+              "expected": "operand: %value or literal:type",
+              "got": "sg_sum.f32x4",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    20 |   %in: i64 = add.i64 %ib, 256:i64\n    21 |   br sum_chk(%in, %ss2)\n    22 | sum_d(%part: f32x4):\n>   23 |   %sgs: f32x4 = add.f32x4 %part, sg_sum.f32x4 %part\n    24 |   %is0: bool = eq.i32 %ln32, 0:i32\n    25 |   br %is0, st_s(%sgs), wa_s\n    26 | st_s(%sv: f32x4):",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xptr: ptr = ptradd.ptr %x, %off\n  %xv: f32x4 = load.f32x4 %xptr\n  %dd: f32x4 = mul.f32x4 %xv, %xv\n  %ss2: f32x4 = add.f32x4 %dd, %xv\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = add.f32x4 %part, sg_sum.f32x4 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, st_s(%sgs), wa_s\nst_s(%sv: f32x4):\n  %soff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %soff, %ss\n  br wa_s\nwa_s:\n  barrier\n  %p0: f32x4 = lds_load.f32x4 0:i32\n  %p1: f32x4 = lds_load.f32x4 16:i32\n  %a01: f32x4 = add.f32x4 %p0, %p1\n  %tot: f32x4 = add.f32x4 %a01, %a01\n  %nf: f32x4 = splat.f32x4 %ss\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps0: f32 = bitcast.f32 %eps_bits\n  %eps: f32x4 = splat.f32x4 %eps0\n  %me: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 (rsqrt.f32x4 %me)\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nmo: bool = lt.i64 %j, %n\n  br %nmo, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xjptr: ptr = ptradd.ptr %x, %jo\n  %wjptr: ptr = ptradd.ptr %w, %jo\n  %ojptr: ptr = ptradd.ptr %out, %jo\n  %xv2: f32x4 = load.f32x4 %xjptr\n  %wv2: f32x4 = load.f32x4 %wjptr\n  %xnv: f32x4 = mul.f32x4 %xv2, %inv\n  %yv: f32x4 = mul.f32x4 %xnv, %wv2\n  store.f32x4 %ojptr, %yv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L17: sum_d(%part: f32x4):\nL18:   %sgs: f32x4 = add.f32x4 %part, sg_sum.f32x4 %part  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `sum_d`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32, %i:i64, %ss:f32, %m:bool, %part:f32x4\n  offending line: %sgs: f32x4 = add.f32x4 %part, sg_sum.f32x4 %part\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 37",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_w_f6d190/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                1189,
+                1190
+              ],
+              "line": 37,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    34 |   %a23: f32x4 = add.f32x4 %s2, %s3\n    35 |   %a03: f32x4 = add.f32x4 %a01, %a23\n    36 |   %tot: f32x4 = add.f32x4 %a03, %sgs\n>   37 |   %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n    38 |   %mean: f32x4 = div.f32x4 %tot, %nf\n    39 |   %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n    40 |   %de: f32x4 = add.f32x4 %mean, %eps",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  %shoff: i32 = shl.i32 %sg32, 2:i32\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 %z0\n  %s1: f32x4 = splat.f32x4 %z1\n  %s2: f32x4 = splat.f32x4 %z2\n  %s3: f32x4 = splat.f32x4 %z3\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %sgs\n  %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 %de\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %in2: f32x4 = div.f32x4 %v2, %inv\n  %nv: f32x4 = mul.f32x4 %in2, %wv\n  store.f32x4 %po, %nv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L18: sum_d(%part: f32x4):\nL20:   %z0: f32 = lds_load.f32 0:i32\nL32:   %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32, %shoff:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 29",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_a56btiwk/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                921,
+                922
+              ],
+              "line": 29,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    26 |   %z1: f32 = lds_load.f32 4:i32\n    27 |   %z2: f32 = lds_load.f32 8:i32\n    28 |   %z3: f32 = lds_load.f32 12:i32\n>   29 |   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n    30 |   %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n    31 |   %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n    32 |   %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  %shoff: i32 = shl.i32 %sg32, 2:i32\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n  %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n  %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %sgs\n  %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 %de\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %in2: f32x4 = div.f32x4 %v2, %inv\n  %nv: f32x4 = mul.f32x4 %in2, %wv\n  store.f32x4 %po, %nv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L18: sum_d(%part: f32x4):\nL20:   %z0: f32 = lds_load.f32 0:i32\nL24:   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32, %shoff:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 28",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_7lcj1_ot/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                884,
+                885
+              ],
+              "line": 28,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    25 |   %z1: f32 = lds_load.f32 4:i32\n    26 |   %z2: f32 = lds_load.f32 8:i32\n    27 |   %z3: f32 = lds_load.f32 12:i32\n>   28 |   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n    29 |   %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n    30 |   %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n    31 |   %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n  %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n  %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %sgs\n  %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 %de\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %in2: f32x4 = div.f32x4 %v2, %inv\n  %nv: f32x4 = mul.f32x4 %in2, %wv\n  store.f32x4 %po, %nv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L17: sum_d(%part: f32x4):\nL19:   %z0: f32 = lds_load.f32 0:i32\nL23:   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 28",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_96hoq72g/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                884,
+                885
+              ],
+              "line": 28,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    25 |   %z1: f32 = lds_load.f32 4:i32\n    26 |   %z2: f32 = lds_load.f32 8:i32\n    27 |   %z3: f32 = lds_load.f32 12:i32\n>   28 |   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n    29 |   %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n    30 |   %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n    31 |   %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n  %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n  %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %sgs\n  %nf: f32x4 = splat.f32x4 (sitofp.f64 %z0)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 %de\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %in2: f32x4 = div.f32x4 %v2, %inv\n  %nv: f32x4 = mul.f32x4 %in2, %wv\n  store.f32x4 %po, %nv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L17: sum_d(%part: f32x4):\nL19:   %z0: f32 = lds_load.f32 0:i32\nL23:   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 28",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_wb8t1nk4/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                884,
+                885
+              ],
+              "line": 28,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    25 |   %z1: f32 = lds_load.f32 4:i32\n    26 |   %z2: f32 = lds_load.f32 8:i32\n    27 |   %z3: f32 = lds_load.f32 12:i32\n>   28 |   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n    29 |   %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n    30 |   %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n    31 |   %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %m: bool = lt.i64 %i, %n\n  br %m, sum_b(%i, %ss), sum_d(%ss)\nsum_b(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32x4 = load.f32x4 %px\n  %vs: f32x4 = mul.f32x4 %v, %v\n  %ss2: f32x4 = add.f32x4 %vs, %vs\n  %in: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%in, %ss2)\nsum_d(%part: f32x4):\n  %sgs: f32x4 = sub.f32x4 %part, %part\n  %z0: f32 = lds_load.f32 0:i32\n  %z1: f32 = lds_load.f32 4:i32\n  %z2: f32 = lds_load.f32 8:i32\n  %z3: f32 = lds_load.f32 12:i32\n  %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %s1: f32x4 = splat.f32x4 (sitofp.f32 %z1)\n  %s2: f32x4 = splat.f32x4 (sitofp.f32 %z2)\n  %s3: f32x4 = splat.f32x4 (sitofp.f32 %z3)\n  %a01: f32x4 = add.f32x4 %s0, %s1\n  %a23: f32x4 = add.f32x4 %s2, %s3\n  %a03: f32x4 = add.f32x4 %a01, %a23\n  %tot: f32x4 = add.f32x4 %a03, %sgs\n  %nf: f32x4 = splat.f32x4 (sitofp.f32 %z0)\n  %mean: f32x4 = div.f32x4 %tot, %nf\n  %eps: f32x4 = splat.f32x4 (bitcast.f32 %z0)\n  %de: f32x4 = add.f32x4 %mean, %eps\n  %inv: f32x4 = round.f32x4 %de\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %m2: bool = lt.i64 %j, %n\n  br %m2, norm_b(%j), done\nnorm_b(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %px2: ptr = ptradd.ptr %x, %jo\n  %pw: ptr = ptradd.ptr %w, %jo\n  %po: ptr = ptradd.ptr %out, %jo\n  %v2: f32x4 = load.f32x4 %px2\n  %wv: f32x4 = load.f32x4 %pw\n  %in2: f32x4 = div.f32x4 %v2, %inv\n  %nv: f32x4 = mul.f32x4 %in2, %wv\n  store.f32x4 %po, %nv\n  %jn: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jn)\ndone:\n  ret\n",
+            "error_slice": "L17: sum_d(%part: f32x4):\nL19:   %z0: f32 = lds_load.f32 0:i32\nL23:   %s0: f32x4 = splat.f32x4 (sitofp.f32 %z0)  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 294115.9212299972
+    },
+    {
+      "rung_id": "rung5_gpu_k_swiglu_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 3.1028659630560895e-06
+        },
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_cgfng5uw/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                479
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "zext.f32x4",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n    16 |   %eg: f32x4 = call expv(%ng)\n    17 |   %d1: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  %eg: f32x4 = call expv(%ng)\n  %d1: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_i_ymr7o9/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                479
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "zext.f32x4",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n    18 |   %si: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n  %si: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %si, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_wlx4k90m/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                479
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "zext.f32x4",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %den: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n    18 |   %si: f32x4 = div.f32x4 %gv, %den",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %den: f32x4 = add.f32x4 zext.f32x4 1.0:f32, %eg\n  %si: f32x4 = div.f32x4 %gv, %den\n  %res: f32x4 = mul.f32x4 %si, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 zext.f32x4 0.0:f32, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_icas384s/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                474
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "vzero",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 vzero, %gv\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 vone, %eg\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 vzero, %gv\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 vone, %eg\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 vzero, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 vzero, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch__unzj88_/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                474
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "vzero",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 vzero, %gv\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 vone, %eg\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 vzero, %gv\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 vone, %eg\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 vzero, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 vzero, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_emaevjws/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                469,
+                474
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "vzero",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 vzero, %gv\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 vone, %eg\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 vzero, %gv\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 vone, %eg\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 vzero, %gv  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 vzero, %gv\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_ene5eh9y/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                474,
+                478
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "vone",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 %gv, vone\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 %eg, vone\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %gv, vone\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 %eg, vone\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 %gv, vone  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 %gv, vone\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 15",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_5rbti7o7/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                474,
+                478
+              ],
+              "line": 15,
+              "expected": "operand: %value or literal:type",
+              "got": "vone",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %gv: f32x4 = load.f32x4 %gp\n    14 |   %uv: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 %gv, vone\n    16 |   %eg: f32x4 = call exp_f32x4(%ng)\n    17 |   %d1: f32x4 = add.f32x4 %eg, vone\n    18 |   %s: f32x4 = div.f32x4 %gv, %d1",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %gv: f32x4 = load.f32x4 %gp\n  %uv: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %gv, vone\n  %eg: f32x4 = call exp_f32x4(%ng)\n  %d1: f32x4 = add.f32x4 %eg, vone\n  %s: f32x4 = div.f32x4 %gv, %d1\n  %res: f32x4 = mul.f32x4 %s, %uv\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %gv: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 %gv, vone  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %gv:f32x4, %uv:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 %gv, vone\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 98650.60622000601
+    }
+  ]
+}

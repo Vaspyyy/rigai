@@ -1,0 +1,986 @@
+{
+  "schema_version": 1,
+  "verify_controls": false,
+  "correctness_only": false,
+  "require_pulse_quiet_for_perf_gate": true,
+  "compiler_revision": "7af3215717194f7d66e41bdd5f0b772004d3e115",
+  "rungs": [
+    {
+      "rung_id": "rung1_cpu_q4_gemv_naive",
+      "source_sha256": "dc5ff273ff1858b1d9770fdfe900305702baf839cc1f97ea28dddd49eb09516d",
+      "min_speedup_x": 1.15,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 1, 'k': 128} (expected 2.73144, got 2.6319)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 1,
+              "k": 128
+            },
+            "expected": "2.73144",
+            "actual": "2.6319",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, element(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nelement(%i: i64, %acc: f32, %partial: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %word: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load16.f32 %sp\n  %lane: i64 = rem.i64 %i, 8:i64\n  br seek(%lane, %word)\nseek(%left: i64, %bits: i64):\n  %ready: bool = eq.i64 %left, 0:i64\n  br %ready, decode, shift\nshift:\n  %next: i64 = shr.i64 %bits, 4:i64\n  %less: i64 = sub.i64 %left, 1:i64\n  br seek(%less, %next)\ndecode:\n  %nib: i64 = and.i64 %bits, 15:i64\n  %q: i64 = sub.i64 %nib, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xv: ptr = ptradd.ptr %x, %xo\n  %v: f32 = load.f32 %xv\n  %dot: f32 = fma.f32 %qf, %v, %partial\n  %j: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %j, %k\n  br %more, element(%j, %acc, %dot), done\ndone:\n  %sum: f32 = fma.f32 %dot, %scale, %acc\n  ret %sum\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 1, 'k': 128} | expected=2.73144 | actual=2.6319\n  candidate_cfg=['entry', 'zero', 'element', 'seek', 'shift', 'decode', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0.71419)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0.71419",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, element(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nelement(%i: i64, %acc: f32, %partial: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load16.f32 %sp\n  %lane: i64 = rem.i64 %i, 8:i64\n  br seek(%lane, %word)\nseek(%left: i64, %bits: i64):\n  %ready: bool = eq.i64 %left, 0:i64\n  br %ready, decode, shift\nshift:\n  %next: i64 = shr.i64 %bits, 4:i64\n  %less: i64 = sub.i64 %left, 1:i64\n  br seek(%less, %next)\ndecode:\n  %nib: i64 = and.i64 %bits, 15:i64\n  %q: i64 = sub.i64 %nib, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xoff: i64 = shl.i64 %left, 2:i64\n  %xoffp: ptr = ptradd.ptr %x, %xoff\n  %v: f32 = load.f32 %xoffp\n  %dot: f32 = fma.f32 %qf, %v, %partial\n  %j: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %j, %k\n  br %more, element(%j, %acc, %dot), done\ndone:\n  %sum: f32 = fma.f32 %dot, %scale, %acc\n  ret %sum\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0.71419\n  candidate_cfg=['entry', 'zero', 'element', 'seek', 'shift', 'decode', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 1, 'k': 128} (expected 2.73144, got 2.6319)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 1,
+              "k": 128
+            },
+            "expected": "2.73144",
+            "actual": "2.6319",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, element(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nelement(%i: i64, %acc: f32, %partial: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %word: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load16.f32 %sp\n  %lane: i64 = rem.i64 %i, 8:i64\n  br seek(%lane, %word)\nseek(%left: i64, %bits: i64):\n  %ready: bool = eq.i64 %left, 0:i64\n  br %ready, decode, shift\nshift:\n  %next: i64 = shr.i64 %bits, 4:i64\n  %less: i64 = sub.i64 %left, 1:i64\n  br seek(%less, %next)\ndecode:\n  %nib: i64 = and.i64 %bits, 15:i64\n  %q: i64 = sub.i64 %nib, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xv: ptr = ptradd.ptr %x, %xo\n  %v: f32 = load.f32 %xv\n  %dot: f32 = fma.f32 %qf, %v, %partial\n  %j: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %j, %k\n  br %more, element(%j, %acc, %dot), done\ndone:\n  %sum: f32 = fma.f32 %dot, %scale, %acc\n  ret %sum\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 1, 'k': 128} | expected=2.73144 | actual=2.6319\n  candidate_cfg=['entry', 'zero', 'element', 'seek', 'shift', 'decode', 'done'] | mem_ops=['load32.i64', 'load16.f32', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, loop(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nloop(%i: i64, %acc: f32, %part: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load.f32 %sp\n  %l: i64 = rem.i64 %i, 8:i64\n  br step(0:i64, %word)\nstep(%j: i64, %b: i64):\n  %more: bool = lt.i64 %j, 8:i64\n  br %more, work, done\nwork:\n  %q: i64 = and.i64 %b, 15:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xoff: i64 = shl.i64 %j, 2:i64\n  %xpo: i64 = add.i64 %xo, %xoff\n  %xpp: ptr = ptradd.ptr %x, %xpo\n  %v: f32 = load.f32 %xpp\n  %d: f32 = fma.f32 %qf, %v, %part\n  %b0: i64 = shr.i64 %b, 4:i64\n  %j2: i64 = add.i64 %j, 1:i64\n  br step(%j2, %b0)\ndone:\n  %ad: f32 = fma.f32 %part, %scale, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %m: bool = lt.i64 %i2, %k\n  br %m, loop(%i2, %ad, 0.0:f32), fin(%ad)\nfin(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'loop', 'step', 'work', 'done', 'fin'] | mem_ops=['load.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, loop(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nloop(%i: i64, %acc: f32, %part: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load.f32 %sp\n  %l: i64 = rem.i64 %i, 8:i64\n  br step(0:i64, %word)\nstep(%j: i64, %b: i64):\n  %more: bool = lt.i64 %j, 8:i64\n  br %more, work, done\nwork:\n  %q: i64 = and.i64 %b, 15:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xoff: i64 = shl.i64 %j, 2:i64\n  %xpo: i64 = add.i64 %xo, %xoff\n  %xpp: ptr = ptradd.ptr %x, %xpo\n  %v: f32 = load.f32 %xpp\n  %d: f32 = fma.f32 %qf, %v, %part\n  %b0: i64 = shr.i64 %b, 4:i64\n  %j2: i64 = add.i64 %j, 1:i64\n  br step(%j2, %b0)\ndone:\n  %ad: f32 = fma.f32 %part, %scale, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %m: bool = lt.i64 %i2, %k\n  br %m, loop(%i2, %ad, 0.0:f32), fin(%ad)\nfin(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'loop', 'step', 'work', 'done', 'fin'] | mem_ops=['load.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, element(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nelement(%i: i64, %acc: f32, %part: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load.f32 %sp\n  %l: i64 = rem.i64 %i, 8:i64\n  br seek(0:i64, %word)\nseek(%j: i64, %b: i64):\n  %more: bool = lt.i64 %j, 8:i64\n  br %more, work, done\nwork:\n  %q: i64 = and.i64 %b, 15:i64\n  %qf: f32 = sitofp.f32 %q\n  %xoff: i64 = shl.i64 %j, 2:i64\n  %xo: i64 = add.i64 %i, %xoff\n  %xpo: ptr = ptradd.ptr %x, %xo\n  %v: f32 = load.f32 %xpo\n  %d: f32 = fma.f32 %qf, %v, %part\n  %b0: i64 = shr.i64 %b, 4:i64\n  %j2: i64 = add.i64 %j, 1:i64\n  br seek(%j2, %b0)\ndone:\n  %ad: f32 = fma.f32 %part, %scale, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %m: bool = lt.i64 %i2, %k\n  br %m, element(%i2, %ad, 0.0:f32), fin(%ad)\nfin(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'element', 'seek', 'work', 'done', 'fin'] | mem_ops=['load.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, loop(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nloop(%i: i64, %acc: f32, %part: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load.f32 %sp\n  %l: i64 = rem.i64 %i, 8:i64\n  br step(0:i64, %word)\nstep(%j: i64, %b: i64):\n  %more: bool = lt.i64 %j, 8:i64\n  br %more, work, done\nwork:\n  %q: i64 = and.i64 %b, 15:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xoff: i64 = shl.i64 %j, 2:i64\n  %xpo: i64 = add.i64 %xo, %xoff\n  %xpp: ptr = ptradd.ptr %x, %xpo\n  %v: f32 = load.f32 %xpp\n  %d: f32 = fma.f32 %qf, %v, %part\n  %b0: i64 = shr.i64 %b, 4:i64\n  %j2: i64 = add.i64 %j, 1:i64\n  br step(%j2, %b0)\ndone:\n  %ad: f32 = fma.f32 %part, %scale, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %m: bool = lt.i64 %i2, %k\n  br %m, loop(%i2, %ad, 0.0:f32), fin(%ad)\nfin(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'loop', 'step', 'work', 'done', 'fin'] | mem_ops=['load.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, loop(0:i64, 0.0:f32, 0.0:f32)\nzero:\n  ret 0.0:f32\nloop(%i: i64, %acc: f32, %part: f32):\n  %wi: i64 = div.i64 %i, 8:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wi\n  %word: i64 = load.i64 %wp\n  %bi: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scale: f32 = load.f32 %sp\n  %l: i64 = rem.i64 %i, 8:i64\n  br step(0:i64, %word)\nstep(%j: i64, %b: i64):\n  %more: bool = lt.i64 %j, 8:i64\n  br %more, work, done\nwork:\n  %q: i64 = and.i64 %b, 15:i64\n  %qf: f32 = sitofp.f32 %q\n  %xo: i64 = mul.i64 %i, 4:i64\n  %xoff: i64 = shl.i64 %j, 2:i64\n  %xpo: i64 = add.i64 %xo, %xoff\n  %xpp: ptr = ptradd.ptr %x, %xpo\n  %v: f32 = load.f32 %xpp\n  %d: f32 = fma.f32 %qf, %v, %part\n  %b0: i64 = shr.i64 %b, 4:i64\n  %j2: i64 = add.i64 %j, 1:i64\n  br step(%j2, %b0)\ndone:\n  %ad: f32 = fma.f32 %part, %scale, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %m: bool = lt.i64 %i2, %k\n  br %m, loop(%i2, %ad, 0.0:f32), fin(%ad)\nfin(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'zero', 'loop', 'step', 'work', 'done', 'fin'] | mem_ops=['load.i64', 'load.f32']"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 178161.37871600222
+    },
+    {
+      "rung_id": "rung2_cpu_q4_gemv_scalar",
+      "source_sha256": "d1cd020b361386eb1cab02615bd6492915e90a64aab2e48e490c95365e2589dd",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 4
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2706
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, chk_simd\nchk_simd:\n  %w64: ptr = ptradd.ptr %w_q4, 3:i64\n  %q0: i64 = load32.i64 %w_q4\n  %q1: i64 = load32.i64 %w64\n  %a0: i64 = xor.i64 %q0, -16843009:i64\n  %a1: i64 = xor.i64 %q1, -16843009:i64\n  %c0: bool = lt.i64 %a0, 15:i64\n  %c1: bool = lt.i64 %a1, 15:i64\n  %bad0: bool = or.bool %c0, %c1\n  br %bad0, ret_zero, wloop(0:i64, 0.0:f32)\nret_zero:\n  ret 0.0:f32\nwloop(%i: i64, %acc: f32):\n  %off: i64 = shl.i64 %i, 3:i64\n  %wp: ptr = ptradd.ptr %w_q4, %off\n  %xv: f32 = load.f32 %x\n  %y: f32 = load.f32 %wp\n  %acc2: f32 = fma.f32 %xv, %y, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %k\n  br %more, wloop(%i2, %acc2), done(%acc2)\ndone(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'chk_simd', 'ret_zero', 'wloop', 'done'] | mem_ops=['load32.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2839
+        },
+        {
+          "clarification": "Should the weight scale be applied elementwise (dot product) or matrix-style (outer sum)?"
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, chk_simd\nchk_simd:\n  %w64: ptr = ptradd.ptr %w_q4, 3:i64\n  %q0: i64 = load32.i64 %w_q4\n  %q1: i64 = load32.i64 %w64\n  %a0: i64 = xor.i64 %q0, -16843009:i64\n  %a1: i64 = xor.i64 %q1, -16843009:i64\n  %c0: bool = lt.i64 %a0, 15:i64\n  %c1: bool = lt.i64 %a1, 15:i64\n  %bad0: bool = or.bool %c0, %c1\n  br %bad0, ret_zero, wloop(0:i64, 0.0:f32)\nret_zero:\n  ret 0.0:f32\nwloop(%i: i64, %acc: f32):\n  %off: i64 = shl.i64 %i, 3:i64\n  %wp: ptr = ptradd.ptr %w_q4, %off\n  %xv: f32 = load.f32 %x\n  %y: f32 = load.f32 %wp\n  %acc2: f32 = fma.f32 %xv, %y, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %k\n  br %more, wloop(%i2, %acc2), done(%acc2)\ndone(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'chk_simd', 'ret_zero', 'wloop', 'done'] | mem_ops=['load32.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 4.78227e+34)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "4.78227e+34",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, wloop(0:i64, 0.0:f32)\nwloop(%i: i64, %acc: f32):\n  %off: i64 = shl.i64 %i, 3:i64\n  %wp: ptr = ptradd.ptr %w_q4, %off\n  %xv: f32 = load.f32 %x\n  %y: f32 = load.f32 %wp\n  %acc2: f32 = fma.f32 %xv, %y, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %k\n  br %more, wloop(%i2, %acc2), done(%acc2)\ndone(%r: f32):\n  ret %r\nret_zero:\n  ret 0.0:f32\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=4.78227e+34\n  candidate_cfg=['entry', 'wloop', 'done', 'ret_zero'] | mem_ops=['load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "0",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, chk_simd\nchk_simd:\n  %w64: ptr = ptradd.ptr %w_q4, 3:i64\n  %q0: i64 = load32.i64 %w_q4\n  %q1: i64 = load32.i64 %w64\n  %a0: i64 = xor.i64 %q0, -16843009:i64\n  %a1: i64 = xor.i64 %q1, -16843009:i64\n  %c0: bool = lt.i64 %a0, 15:i64\n  %c1: bool = lt.i64 %a1, 15:i64\n  %bad0: bool = or.bool %c0, %c1\n  br %bad0, ret_zero, wloop(0:i64, 0.0:f32)\nret_zero:\n  ret 0.0:f32\nwloop(%i: i64, %acc: f32):\n  %off: i64 = shl.i64 %i, 3:i64\n  %wp: ptr = ptradd.ptr %w_q4, %off\n  %xv: f32 = load.f32 %x\n  %y: f32 = load.f32 %wp\n  %acc2: f32 = fma.f32 %xv, %y, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %k\n  br %more, wloop(%i2, %acc2), done(%acc2)\ndone(%r: f32):\n  ret %r\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=0\n  candidate_cfg=['entry', 'chk_simd', 'ret_zero', 'wloop', 'done'] | mem_ops=['load32.i64', 'load.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 4.78227e+34)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "case": 0,
+              "k": 64
+            },
+            "expected": "-1.07138",
+            "actual": "4.78227e+34",
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, ret_zero, wloop(0:i64, 0.0:f32)\nwloop(%i: i64, %acc: f32):\n  %off: i64 = shl.i64 %i, 3:i64\n  %wp: ptr = ptradd.ptr %w_q4, %off\n  %xv: f32 = load.f32 %x\n  %y: f32 = load.f32 %wp\n  %acc2: f32 = fma.f32 %xv, %y, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %k\n  br %more, wloop(%i2, %acc2), done(%acc2)\ndone(%r: f32):\n  ret %r\nret_zero:\n  ret 0.0:f32\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'case': 0, 'k': 64} | expected=-1.07138 | actual=4.78227e+34\n  candidate_cfg=['entry', 'wloop', 'done', 'ret_zero'] | mem_ops=['load.f32']"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 204815.55470099556
+    },
+    {
+      "rung_id": "rung3_cpu_rmsnorm_simd_unroll",
+      "source_sha256": "a6f6d67df075a3d44127e22602d6907ecff36a07f4c660da48d48066770cff15",
+      "min_speedup_x": 1.05,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": null,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 4.084131661308277e-06
+        },
+        "error": null,
+        "oracle_cases": 37
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer_rmsnorm_f32 slot 2: got 0.133333, expected 0.182574",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "slot": 2
+            },
+            "expected": 0.1825740641190532,
+            "actual": 0.13333316147327423,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vz: f32 = mul.f32 %vx, %iv\n  %outv: f32 = mul.f32 %vz, %vz\n  store.f32 %jd, %outv\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'slot': 2} | expected=0.1825740641190532 | actual=0.13333316147327423\n  diagnosis: delta=-0.0492409, ratio=0.7303\n  candidate_cfg=['entry', 'sum_loop', 'finish_inv', 'check8', 'apply8', 'tail', 'apply_loop', 'done'] | mem_ops=['load.f32', 'loadu.f32x8', 'storeu.f32x8', 'store.f32']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2786
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 4.084131661308277e-06
+            },
+            "error": null,
+            "oracle_cases": 37
+          },
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "perf_below_gate(0.965x<1.050x)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %s1: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %s1a: f32 = fma.f32 %v, %v, %s1\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %s1a), sum2(%s1a)\nsum2(%s2: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m: f32 = div.f32 %s2, %nf\n  %me: f32 = add.f32 %m, %eps\n  %r: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %r\n  br apply(0:i64, %inv)\napply(%j: i64, %inv_b1: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vwt: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %inv_b1\n  %y: f32 = mul.f32 %sv, %vwt\n  store.f32 %jd, %y\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply(%j2, %inv_b1), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "aad5e6fd25438dbf4e5e0d2a6753ba648ff317b4dc82bb8e80f478c0d433b1ad",
+          "body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %s1: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %s1a: f32 = fma.f32 %v, %v, %s1\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %s1a), sum2(%s1a)\nsum2(%s2: f32):\n  %nf: f32 = sitofp.f32 %n\n  %m: f32 = div.f32 %s2, %nf\n  %me: f32 = add.f32 %m, %eps\n  %r: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %r\n  br apply(0:i64, %inv)\napply(%j: i64, %inv_b1: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vwt: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %inv_b1\n  %y: f32 = mul.f32 %sv, %vwt\n  store.f32 %jd, %y\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply(%j2, %inv_b1), done\ndone:\n  ret\n",
+          "promotion": {
+            "candidate_rev": "rung3_cpu_rmsnorm_simd_u_153f101925bd",
+            "active_rev_before": "v0_baseline_26be04811652",
+            "active_rev_after": "v0_baseline_26be04811652",
+            "status": "rejected",
+            "compile_ok": true,
+            "parity_exact_tokens": true,
+            "parity_max_logit_err": 4.1e-06,
+            "regression_count": 0,
+            "regression_total": 1,
+            "active_median_total_ms": 5.11,
+            "candidate_median_total_ms": 5.293,
+            "independent_perf_delta_x": 0.9654,
+            "pulse_quiet": true,
+            "pulse_status": "quiet: cpu 0.9 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure",
+            "rejection_reason": "perf_below_gate(0.965x<1.050x)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer_rmsnorm_f32 slot 2: got 0.25, expected 0.182574",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "slot": 2
+            },
+            "expected": 0.1825740641190532,
+            "actual": 0.25,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check4(0:i64)\ncheck4(%idx: i64):\n  %after: i64 = add.i64 %idx, 4:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply4, tail\napply4:\n  %off4: i64 = shl.i64 %idx, 2:i64\n  %px4: ptr = ptradd.ptr %x, %off4\n  %pw4: ptr = ptradd.ptr %weight, %off4\n  %pd4: ptr = ptradd.ptr %dst, %off4\n  %x4: f32x4 = loadu.f32x4 %px4\n  %w4: f32x4 = loadu.f32x4 %pw4\n  %scaled: f32x4 = mul.f32x4 %x4, %w4\n  %out4: f32x4 = mul.f32x4 %scaled, %w4\n  storeu.f32x4 %pd4, %out4\n  br check4(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'slot': 2} | expected=0.1825740641190532 | actual=0.25\n  diagnosis: delta=+0.0674259, ratio=1.369\n  candidate_cfg=['entry', 'sum_loop', 'finish_inv', 'check4', 'apply4', 'tail', 'apply_loop', 'done'] | mem_ops=['load.f32', 'loadu.f32x4', 'storeu.f32x4', 'store.f32']"
+          }
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": false,
+              "max_logit_err": 9.75658148742501
+            },
+            "error": "Qwen2 parity failed",
+            "oracle_cases": 37
+          },
+          "feedback": {
+            "kind": "runtime_error",
+            "summary": "Qwen2 parity failed",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "c125ca076adf1614e92dad0e5a05b6a2be2cbb93e1fbfa2383120b867bdd08b1",
+          "body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n"
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": false,
+              "max_logit_err": 9.75658148742501
+            },
+            "error": "Qwen2 parity failed",
+            "oracle_cases": 37
+          },
+          "feedback": {
+            "kind": "runtime_error",
+            "summary": "Qwen2 parity failed",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "c125ca076adf1614e92dad0e5a05b6a2be2cbb93e1fbfa2383120b867bdd08b1",
+          "body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n"
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": null,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": false,
+              "max_logit_err": 9.75658148742501
+            },
+            "error": "Qwen2 parity failed",
+            "oracle_cases": 37
+          },
+          "feedback": {
+            "kind": "runtime_error",
+            "summary": "Qwen2 parity failed",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "c125ca076adf1614e92dad0e5a05b6a2be2cbb93e1fbfa2383120b867bdd08b1",
+          "body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check8(0:i64)\ncheck8(%idx: i64):\n  %after: i64 = add.i64 %idx, 8:i64\n  %wide: bool = lt.i64 %after, %n\n  br %wide, apply8, tail\napply8:\n  %off8: i64 = shl.i64 %idx, 2:i64\n  %px8: ptr = ptradd.ptr %x, %off8\n  %pw8: ptr = ptradd.ptr %weight, %off8\n  %pd8: ptr = ptradd.ptr %dst, %off8\n  %x8: f32x8 = loadu.f32x8 %px8\n  %w8: f32x8 = loadu.f32x8 %pw8\n  %scaled: f32x8 = mul.f32x8 %x8, %w8\n  %out8: f32x8 = mul.f32x8 %scaled, %w8\n  storeu.f32x8 %pd8, %out8\n  br check8(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n"
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "riginfer_rmsnorm_f32 slot 2: got 0.25, expected 0.182574",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "slot": 2
+            },
+            "expected": 0.1825740641190532,
+            "actual": 0.25,
+            "failed_body": "\nentry:\n  %empty: bool = le.i64 %n, 0:i64\n  br %empty, done, sum_loop(0:i64, 0.0:f32)\nsum_loop(%i: i64, %sum: f32):\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %sum2: f32 = fma.f32 %v, %v, %sum\n  %i2: i64 = add.i64 %i, 1:i64\n  %more: bool = lt.i64 %i2, %n\n  br %more, sum_loop(%i2, %sum2), finish_inv(%sum2)\nfinish_inv(%tot: f32):\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %me: f32 = add.f32 %mean, %eps\n  %rms: f32 = sqrt.f32 %me\n  %inv: f32 = div.f32 1.0:f32, %rms\n  br check4(0:i64)\ncheck4(%idx: i64):\n  %after: i64 = add.i64 %idx, 4:i64\n  %wide: bool = le.i64 %after, %n\n  br %wide, apply4, tail\napply4:\n  %off4: i64 = shl.i64 %idx, 2:i64\n  %px4: ptr = ptradd.ptr %x, %off4\n  %pw4: ptr = ptradd.ptr %weight, %off4\n  %pd4: ptr = ptradd.ptr %dst, %off4\n  %x4: f32x4 = loadu.f32x4 %px4\n  %w4: f32x4 = loadu.f32x4 %pw4\n  %scaled: f32x4 = mul.f32x4 %x4, %w4\n  %out4: f32x4 = mul.f32x4 %scaled, %w4\n  storeu.f32x4 %pd4, %out4\n  br check4(%after)\ntail:\n  %tailmore: bool = lt.i64 %idx, %n\n  br %tailmore, apply_loop(%idx, %inv), done\napply_loop(%j: i64, %iv: f32):\n  %joff: i64 = mul.i64 %j, 4:i64\n  %jx: ptr = ptradd.ptr %x, %joff\n  %jw: ptr = ptradd.ptr %weight, %joff\n  %jd: ptr = ptradd.ptr %dst, %joff\n  %vx: f32 = load.f32 %jx\n  %vq: f32 = load.f32 %jw\n  %sv: f32 = mul.f32 %vx, %iv\n  %ov: f32 = mul.f32 %sv, %vq\n  store.f32 %jd, %ov\n  %j2: i64 = add.i64 %j, 1:i64\n  %jmore: bool = lt.i64 %j2, %n\n  br %jmore, apply_loop(%j2, %iv), done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'slot': 2} | expected=0.1825740641190532 | actual=0.25\n  diagnosis: delta=+0.0674259, ratio=1.369\n  candidate_cfg=['entry', 'sum_loop', 'finish_inv', 'check4', 'apply4', 'tail', 'apply_loop', 'done'] | mem_ops=['load.f32', 'loadu.f32x4', 'storeu.f32x4', 'store.f32']"
+          }
+        }
+      ],
+      "promotion": {
+        "candidate_rev": "rung3_cpu_rmsnorm_simd_u_153f101925bd",
+        "active_rev_before": "v0_baseline_26be04811652",
+        "active_rev_after": "v0_baseline_26be04811652",
+        "status": "rejected",
+        "compile_ok": true,
+        "parity_exact_tokens": true,
+        "parity_max_logit_err": 4.1e-06,
+        "regression_count": 0,
+        "regression_total": 1,
+        "active_median_total_ms": 5.11,
+        "candidate_median_total_ms": 5.293,
+        "independent_perf_delta_x": 0.9654,
+        "pulse_quiet": true,
+        "pulse_status": "quiet: cpu 0.9 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure",
+        "rejection_reason": "perf_below_gate(0.965x<1.050x)"
+      },
+      "speedup_x": 0.9654,
+      "status": "failed",
+      "elapsed_ms": 264970.81672700006
+    },
+    {
+      "rung_id": "rung4_gpu_k_rmsnorm_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 3.1028659630560895e-06
+        },
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 16",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_a3hc0jm2/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                524,
+                525
+              ],
+              "line": 16,
+              "expected": "end of operands",
+              "got": ",",
+              "hint": "no trailing comma after the last operand"
+            },
+            "source_excerpt": "    13 |   br %more, sum_body(%i, %ss), sum_done(%ss)\n    14 | sum_body(%ib: i64, %ssb: f32):\n    15 |   %off: i64 = shl.i64 %ib, 2:i64\n>   16 |   %xv: f32x4 = load.f32x4 %x, %off\n    17 |   %ss2: f32x4 = fma.f32x4 %xv, %xv, %xv\n    18 |   %inext: i64 = add.i64 %ib, 256:i64\n    19 |   br sum_chk(%inext, %ss2)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xv: f32x4 = load.f32x4 %x, %off\n  %ss2: f32x4 = fma.f32x4 %xv, %xv, %xv\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32x4):\n  %sgs: f32 = sg_add.f32 %ss\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %tot: f32 = add.f32 %a01, %a23\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xv_j: f32x4 = load.f32x4 %x, %jo\n  %wv_j: f32x4 = load.f32x4 %w, %jo\n  %xv_n: f32x4 = mul.f32x4 %xv_j, %xv_j\n  %yv: f32x4 = mul.f32x4 %xv_n, %wv_j\n  store.f32x4 %out, %yv, %jo\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": "L9: sum_body(%ib: i64, %ssb: f32):\nL10:   %off: i64 = shl.i64 %ib, 2:i64\nL11:   %xv: f32x4 = load.f32x4 %x, %off  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 16",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_aj9tk46h/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                520,
+                521
+              ],
+              "line": 16,
+              "expected": "end of operands",
+              "got": ",",
+              "hint": "no trailing comma after the last operand"
+            },
+            "source_excerpt": "    13 |   br %more, sum_body(%i, %ss), sum_done(%ss)\n    14 | sum_body(%ib: i64, %ssb: f32):\n    15 |   %off: i64 = shl.i64 %ib, 2:i64\n>   16 |   %xv: f32 = load.f32 %x, %off\n    17 |   %ss2: f32 = fma.f32 %xv, %xv, %ssb\n    18 |   %inext: i64 = add.i64 %ib, 256:i64\n    19 |   br sum_chk(%inext, %ss2)",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xv: f32 = load.f32 %x, %off\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %xo: i64 = shl.i64 %jb, 2:i64\n  %xv2: f32x4 = load.f32x4 %x, %xo\n  %wv2: f32x4 = load.f32x4 %w, %xo\n  %yv2: f32x4 = mul.f32x4 %xv2, %wv2\n  store.f32x4 %out, %yv2\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": "L9: sum_body(%ib: i64, %ssb: f32):\nL10:   %off: i64 = shl.i64 %ib, 2:i64\nL11:   %xv: f32 = load.f32 %x, %off  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": true,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 3.1028659630560895e-06
+            },
+            "error": null,
+            "oracle_cases": 328
+          },
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "perf_below_gate(1.002x<1.005x)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "b787cce59f1306c00264c50403209249825279cd10e1319f8e6b616b5d077e2e",
+          "body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+          "promotion": {
+            "candidate_rev": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+            "active_rev_before": "v0_baseline_9079ca0050ed",
+            "active_rev_after": "v0_baseline_9079ca0050ed",
+            "status": "rejected",
+            "compile_ok": true,
+            "parity_exact_tokens": true,
+            "parity_max_logit_err": 3.1e-06,
+            "regression_count": 0,
+            "regression_total": 1,
+            "active_median_total_ms": 499.956,
+            "candidate_median_total_ms": 498.822,
+            "independent_perf_delta_x": 1.0023,
+            "pulse_quiet": true,
+            "pulse_status": "quiet: cpu 1.0 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure",
+            "rejection_reason": "perf_below_gate(1.002x<1.005x)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 16",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_qymd2cc7/rung4_gpu_k_rmsnorm_f32x4.rig",
+              "span": [
+                524,
+                525
+              ],
+              "line": 16,
+              "expected": "end of operands",
+              "got": ",",
+              "hint": "no trailing comma after the last operand"
+            },
+            "source_excerpt": "    13 |   br %more, sum_body(%i, %ss), sum_done(%ss)\n    14 | sum_body(%ib: i64, %ssb: f32):\n    15 |   %off: i64 = shl.i64 %ib, 2:i64\n>   16 |   %xv: f32x4 = load.f32x4 %x, %off\n    17 |   %xx: f32x4 = mul.f32x4 %xv, %xv\n    18 |   %ss2: f32 = dot4.f32 %xx\n    19 |   %inext: i64 = add.i64 %ib, 256:i64",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xv: f32x4 = load.f32x4 %x, %off\n  %xx: f32x4 = mul.f32x4 %xv, %xv\n  %ss2: f32 = dot4.f32 %xx\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: f32 = load.f32 %x, %jo\n  %wv: f32x4 = load.f32x4 %w, %jo\n  %y: f32 = mul.f32 %xj, %inv\n  %yn: f32 = mul.f32 %y, %xj\n  store.f32 %out, %yn, %jo\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": "L9: sum_body(%ib: i64, %ssb: f32):\nL10:   %off: i64 = shl.i64 %ib, 2:i64\nL11:   %xv: f32x4 = load.f32x4 %x, %off  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `entry`):\n  in-scope dominating SSA vars: %out:ptr, %x:ptr, %w:ptr, %n:i64, %eps_bits:i64, %l:i64, %sg32:i32, %ln32:i32\n  offending line: br sum_chk(%l, 0.0:f32)"
+          }
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": true,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 3.1028659630560895e-06
+            },
+            "error": null,
+            "oracle_cases": 328
+          },
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "perf_below_gate(1.003x<1.005x)",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "source_sha256": "b787cce59f1306c00264c50403209249825279cd10e1319f8e6b616b5d077e2e",
+          "body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+          "promotion": {
+            "candidate_rev": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+            "active_rev_before": "v0_baseline_9079ca0050ed",
+            "active_rev_after": "v0_baseline_9079ca0050ed",
+            "status": "rejected",
+            "compile_ok": true,
+            "parity_exact_tokens": true,
+            "parity_max_logit_err": 3.1e-06,
+            "regression_count": 0,
+            "regression_total": 1,
+            "active_median_total_ms": 497.101,
+            "candidate_median_total_ms": 495.644,
+            "independent_perf_delta_x": 1.0029,
+            "pulse_quiet": true,
+            "pulse_status": "quiet: cpu 1.2 of 16 cores, gpu draws 51 of 240 W, no game, no memory pressure",
+            "rejection_reason": "perf_below_gate(1.003x<1.005x)"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_rmsnorm[0] (elem 0): got 3.24566, expected 2.47818",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 2.47818498617996,
+            "actual": 3.245657444000244,
+            "failed_body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %tot: f32 = add.f32 %a01, %a23\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=2.47818498617996 | actual=3.245657444000244\n  diagnosis: delta=+0.767472, ratio=1.31\n  candidate_cfg=['entry', 'sum_chk', 'sum_body', 'sum_done', 'store_sg', 'wait_sg', 'norm_chk', 'norm_body'] | mem_ops=['load.f32', 'lds_store.f32', 'lds_load.f32', 'store.f32']"
+          }
+        },
+        {
+          "validation": {
+            "compile_ok": true,
+            "spirv_ok": true,
+            "oracle_ok": true,
+            "parity": {
+              "exact_tokens": true,
+              "max_logit_err": 3.1028659630560895e-06
+            },
+            "error": null,
+            "oracle_cases": 328
+          },
+          "feedback": null,
+          "source_sha256": "b787cce59f1306c00264c50403209249825279cd10e1319f8e6b616b5d077e2e",
+          "body": "\nentry:\n  %l: i64 = local_id 0:i64\n  %sg32: i32 = sg_id\n  %ln32: i32 = sg_lane\n  br sum_chk(%l, 0.0:f32)\nsum_chk(%i: i64, %ss: f32):\n  %more: bool = lt.i64 %i, %n\n  br %more, sum_body(%i, %ss), sum_done(%ss)\nsum_body(%ib: i64, %ssb: f32):\n  %off: i64 = shl.i64 %ib, 2:i64\n  %xvp: ptr = ptradd.ptr %x, %off\n  %xv: f32 = load.f32 %xvp\n  %ss2: f32 = fma.f32 %xv, %xv, %ssb\n  %inext: i64 = add.i64 %ib, 256:i64\n  br sum_chk(%inext, %ss2)\nsum_done(%part: f32):\n  %sgs: f32 = sg_add.f32 %part\n  %is0: bool = eq.i32 %ln32, 0:i32\n  br %is0, store_sg(%sgs), wait_sg\nstore_sg(%sv: f32):\n  %sgoff: i32 = shl.i32 %sg32, 2:i32\n  lds_store.f32 %sgoff, %sv\n  br wait_sg\nwait_sg:\n  barrier\n  %p0: f32 = lds_load.f32 0:i32\n  %p1: f32 = lds_load.f32 4:i32\n  %p2: f32 = lds_load.f32 8:i32\n  %p3: f32 = lds_load.f32 12:i32\n  %p4: f32 = lds_load.f32 16:i32\n  %p5: f32 = lds_load.f32 20:i32\n  %p6: f32 = lds_load.f32 24:i32\n  %p7: f32 = lds_load.f32 28:i32\n  %a01: f32 = add.f32 %p0, %p1\n  %a23: f32 = add.f32 %p2, %p3\n  %a45: f32 = add.f32 %p4, %p5\n  %a67: f32 = add.f32 %p6, %p7\n  %a03: f32 = add.f32 %a01, %a23\n  %a47: f32 = add.f32 %a45, %a67\n  %tot: f32 = add.f32 %a03, %a47\n  %nf: f32 = sitofp.f32 %n\n  %mean: f32 = div.f32 %tot, %nf\n  %eps: f32 = bitcast.f32 %eps_bits\n  %me: f32 = add.f32 %mean, %eps\n  %inv: f32 = rsqrt.f32 %me\n  br norm_chk(%l)\nnorm_chk(%j: i64):\n  %nm: bool = lt.i64 %j, %n\n  br %nm, norm_body(%j), done\nnorm_body(%jb: i64):\n  %jo: i64 = shl.i64 %jb, 2:i64\n  %xj: ptr = ptradd.ptr %x, %jo\n  %wv: ptr = ptradd.ptr %w, %jo\n  %op: ptr = ptradd.ptr %out, %jo\n  %vj: f32 = load.f32 %xj\n  %wv2: f32 = load.f32 %wv\n  %vnb: f32 = mul.f32 %vj, %inv\n  %yj: f32 = mul.f32 %vnb, %wv2\n  store.f32 %op, %yj\n  %jnext: i64 = add.i64 %jb, 256:i64\n  br norm_chk(%jnext)\ndone:\n  ret\n",
+          "promotion": {
+            "candidate_rev": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+            "active_rev_before": "v0_baseline_9079ca0050ed",
+            "active_rev_after": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+            "status": "promoted",
+            "compile_ok": true,
+            "parity_exact_tokens": true,
+            "parity_max_logit_err": 3.1e-06,
+            "regression_count": 0,
+            "regression_total": 1,
+            "active_median_total_ms": 496.101,
+            "candidate_median_total_ms": 493.213,
+            "independent_perf_delta_x": 1.0059,
+            "pulse_quiet": true,
+            "pulse_status": "quiet: cpu 1.1 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure",
+            "rejection_reason": null
+          }
+        }
+      ],
+      "promotion": {
+        "candidate_rev": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+        "active_rev_before": "v0_baseline_9079ca0050ed",
+        "active_rev_after": "rung4_gpu_k_rmsnorm_f32x_c197fce6afd0",
+        "status": "promoted",
+        "compile_ok": true,
+        "parity_exact_tokens": true,
+        "parity_max_logit_err": 3.1e-06,
+        "regression_count": 0,
+        "regression_total": 1,
+        "active_median_total_ms": 496.101,
+        "candidate_median_total_ms": 493.213,
+        "independent_perf_delta_x": 1.0059,
+        "pulse_quiet": true,
+        "pulse_status": "quiet: cpu 1.1 of 16 cores, gpu draws 49 of 240 W, no game, no memory pressure",
+        "rejection_reason": null
+      },
+      "speedup_x": 1.0059,
+      "status": "failed_audit_alpha_rename",
+      "elapsed_ms": 315781.3742910221,
+      "raw_pre_audit_status": "promoted",
+      "audit_note": "Adversarial diff audit revealed cand 7 (1.0059x, 496.1ms -> 493.2ms) was a pure SSA alpha-rename of the 63-line baseline k_rmsnorm within 0.59% GPU jitter. Retracted from promoted; sealed with _alpha_normalize_rig_body() and GPU min_speedup_x=1.03 in src/rigai/rsi_ladder.py."
+    },
+    {
+      "rung_id": "rung5_gpu_k_swiglu_f32x4",
+      "source_sha256": "65d9a95cdc1a21c37b9aabb7167f8b6b1af4fb155571889efee42b0bca893774",
+      "min_speedup_x": 1.005,
+      "baseline": {
+        "compile_ok": true,
+        "spirv_ok": true,
+        "oracle_ok": true,
+        "parity": {
+          "exact_tokens": true,
+          "max_logit_err": 3.1028659630560895e-06
+        },
+        "error": null,
+        "oracle_cases": 328
+      },
+      "attempts": [
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'undef_value' at line 15",
+            "diagnostic": {
+              "err": "undef_value",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_h0a97qn_/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                467,
+                470
+              ],
+              "line": 15,
+              "expected": "%value defined earlier in this fn",
+              "got": "%.0"
+            },
+            "source_excerpt": "    12 |   %up_p: ptr = ptradd.ptr %up, %off\n    13 |   %v: f32x4 = load.f32x4 %gp\n    14 |   %w: f32x4 = load.f32x4 %up_p\n>   15 |   %ng: f32x4 = sub.f32x4 %.0, %v\n    16 |   %eg: f32x4 = call fast_exp(%ng)\n    17 |   %den: f32x4 = add.f32x4 %.1, %eg\n    18 |   %s: f32x4 = div.f32x4 %v, %den",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = load.f32x4 %gp\n  %w: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %.0, %v\n  %eg: f32x4 = call fast_exp(%ng)\n  %den: f32x4 = add.f32x4 %.1, %eg\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  store.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL7:   %gp: ptr = ptradd.ptr %gate, %off\nL9:   %v: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 %.0, %v  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %v:f32x4, %w:f32x4\n  offending line: %ng: f32x4 = sub.f32x4 %.0, %v"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_swiglu[0] (elem 0): got -1.5, expected 0.413581",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 0.41358095966087727,
+            "actual": -1.5,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = loadu.f32x4 %gp\n  %w: f32x4 = loadu.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = max.f32x4 %ng, %v\n  %den: f32x4 = add.f32x4 %eg, %v\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  storeu.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=0.41358095966087727 | actual=-1.5\n  diagnosis: delta=-1.91358, ratio=-3.627\n  candidate_cfg=['entry', 'work', 'done'] | mem_ops=['loadu.f32x4', 'storeu.f32x4']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "compile_error",
+            "summary": "rigc rejected patch with 'syntax' at line 16",
+            "diagnostic": {
+              "err": "syntax",
+              "file": "/home/ransom/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-PFMdZn/rigai_patch_5k0xg2og/rung5_gpu_k_swiglu_f32x4.rig",
+              "span": [
+                501,
+                502
+              ],
+              "line": 16,
+              "expected": "operand: %value or literal:type",
+              "got": "(",
+              "hint": "operands must be %value, literal:type (e.g. 0:i64), or $CONST"
+            },
+            "source_excerpt": "    13 |   %v: f32x4 = load.f32x4 %gp\n    14 |   %u: f32x4 = load.f32x4 %up_p\n    15 |   %ng: f32x4 = sub.f32x4 %v, %v\n>   16 |   %eg: f32x4 = splat.f32x4 (exp.f32 (extract.f32 %ng, 0:i64)))\n    17 |   %den: f32x4 = add.f32x4 %eg, %eg\n    18 |   %s: f32x4 = div.f32x4 %v, %den\n    19 |   %r: f32x4 = mul.f32x4 %s, %u",
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = load.f32x4 %gp\n  %u: f32x4 = load.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = splat.f32x4 (exp.f32 (extract.f32 %ng, 0:i64)))\n  %den: f32x4 = add.f32x4 %eg, %eg\n  %s: f32x4 = div.f32x4 %v, %den\n  %r: f32x4 = mul.f32x4 %s, %u\n  store.f32x4 %gp, %r\n  br done\ndone:\n  ret\n",
+            "error_slice": "L5: work:\nL9:   %v: f32x4 = load.f32x4 %gp\nL11:   %ng: f32x4 = sub.f32x4 %v, %v\nL12:   %eg: f32x4 = splat.f32x4 (exp.f32 (extract.f32 %ng, 0:i64)))  <-- ERROR",
+            "runtime_trace": "RigTrace compile scope (block `work`):\n  in-scope dominating SSA vars: %gate:ptr, %up:ptr, %n:i64, %i:i64, %oob:bool, %off:i64, %gp:ptr, %up_p:ptr, %v:f32x4, %u:f32x4, %ng:f32x4\n  offending line: %eg: f32x4 = splat.f32x4 (exp.f32 (extract.f32 %ng, 0:i64)))\n  valid `f32x4` ops include: abs.f32x4, add.f32x4, and.f32x4, andn.f32x4, bitcast.f32x4, call, ceil.f32x4, cross3.f32x4, div.f32x4, eq.f32x4, floor.f32x4, fma.f32x4, ge.f32x4, gt.f32x4, icall, imgload2d.f32x4, imgload3d.f32x4, insert.f32x4"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "scope_error",
+            "summary": "Candidate output was truncated before closing ``` fence (hit max_new_tokens). Keep the loop compact without excessive manual unrolling.",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": null,
+            "expected": null,
+            "actual": null,
+            "failed_body": null,
+            "error_slice": null,
+            "runtime_trace": null
+          },
+          "truncated": true,
+          "truncated_chars": 2818
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_swiglu[0] (elem 0): got -1.5, expected 0.413581",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 0.41358095966087727,
+            "actual": -1.5,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = loadu.f32x4 %gp\n  %w: f32x4 = loadu.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = max.f32x4 %ng, %v\n  %den: f32x4 = add.f32x4 %eg, %v\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  storeu.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=0.41358095966087727 | actual=-1.5\n  diagnosis: delta=-1.91358, ratio=-3.627\n  candidate_cfg=['entry', 'work', 'done'] | mem_ops=['loadu.f32x4', 'storeu.f32x4']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_swiglu[0] (elem 0): got -1.5, expected 0.413581",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 0.41358095966087727,
+            "actual": -1.5,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = loadu.f32x4 %gp\n  %w: f32x4 = loadu.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = max.f32x4 %ng, %v\n  %den: f32x4 = add.f32x4 %eg, %v\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  storeu.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=0.41358095966087727 | actual=-1.5\n  diagnosis: delta=-1.91358, ratio=-3.627\n  candidate_cfg=['entry', 'work', 'done'] | mem_ops=['loadu.f32x4', 'storeu.f32x4']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_swiglu[0] (elem 0): got -1.5, expected 0.413581",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 0.41358095966087727,
+            "actual": -1.5,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = loadu.f32x4 %gp\n  %w: f32x4 = loadu.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = max.f32x4 %ng, %v\n  %den: f32x4 = add.f32x4 %eg, %v\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  storeu.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=0.41358095966087727 | actual=-1.5\n  diagnosis: delta=-1.91358, ratio=-3.627\n  candidate_cfg=['entry', 'work', 'done'] | mem_ops=['loadu.f32x4', 'storeu.f32x4']"
+          }
+        },
+        {
+          "validation": null,
+          "feedback": {
+            "kind": "oracle_mismatch",
+            "summary": "k_swiglu[0] (elem 0): got -1.5, expected 0.413581",
+            "diagnostic": null,
+            "source_excerpt": null,
+            "failing_input": {
+              "index": 0
+            },
+            "expected": 0.41358095966087727,
+            "actual": -1.5,
+            "failed_body": "\nentry:\n  %i: i64 = global_id 0:i64\n  %oob: bool = ge.i64 %i, %n\n  br %oob, done, work\nwork:\n  %off: i64 = shl.i64 %i, 2:i64\n  %gp: ptr = ptradd.ptr %gate, %off\n  %up_p: ptr = ptradd.ptr %up, %off\n  %v: f32x4 = loadu.f32x4 %gp\n  %w: f32x4 = loadu.f32x4 %up_p\n  %ng: f32x4 = sub.f32x4 %v, %v\n  %eg: f32x4 = max.f32x4 %ng, %v\n  %den: f32x4 = add.f32x4 %eg, %v\n  %s: f32x4 = div.f32x4 %v, %den\n  %res: f32x4 = mul.f32x4 %s, %w\n  storeu.f32x4 %gp, %res\n  br done\ndone:\n  ret\n",
+            "error_slice": null,
+            "runtime_trace": "RigTrace buffer/kernel diagnostic:\n  failing_case={'index': 0} | expected=0.41358095966087727 | actual=-1.5\n  diagnosis: delta=-1.91358, ratio=-3.627\n  candidate_cfg=['entry', 'work', 'done'] | mem_ops=['loadu.f32x4', 'storeu.f32x4']"
+          }
+        }
+      ],
+      "promotion": null,
+      "speedup_x": null,
+      "status": "failed",
+      "elapsed_ms": 129031.97773901047
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "generated_utc": "2026-12-02T21:49:30Z",
+  "branch": "t3/nano-model-architecture-review",
+  "rebased_onto_main": "3306952",
+  "rigc_revision": "7af3215",
+  "zero_llama_server": true,
+  "pulse_quiet_certified_phases": [
+    "rwt_gpu_gemv_250_gb_s_gate",
+    "promo_v0_scalar_to_v1_avx2",
+    "promo_v1_avx2_to_v2_gpu",
+    "phase_a_stage1_on_v2_gpu",
+    "phase_b_promo_v2_gpu_to_v3_gpu_splitkv",
+    "phase_c1_stage1_on_v3_gpu",
+    "phase_c2_stage2_on_v3_gpu"
+  ],
+  "rwt_gpu_gemv_gate": {
+    "artifact": "results/rsi/rwt_gpu_gemv_gate.json",
+    "shape_3584x3584_best_gb_s": 356.91,
+    "shape_3584x3584_mean_gb_s": 342.27,
+    "shape_3584x3584_best_us": 19.2,
+    "passed_250_gb_s_gate": true,
+    "shape_18944x3584_best_gb_s": 403.85,
+    "shape_18944x3584_mean_gb_s": 393.96,
+    "shape_18944x3584_best_us": 89.54,
+    "rtx3070_peak_gb_s": 448.0,
+    "peak_gddr6_utilization_pct": 90.15
+  },
+  "rwtm_converted_models": {
+    "rai3_1.5b_v6_rlvr": {
+      "path": "checkpoints/rwtm/rai3_1.5b_v6_rlvr.rwtm",
+      "total_mib": 689.85,
+      "n_layers": 28,
+      "hidden_size": 1536,
+      "vocab_size": 32768,
+      "tie_word_embeddings": true,
+      "convert_elapsed_s": 9.72
+    },
+    "rai3_7b_v6_rlvr": {
+      "path": "checkpoints/rwtm/rai3_7b_v6_rlvr.rwtm",
+      "total_mib": 3426.24,
+      "n_layers": 28,
+      "hidden_size": 3584,
+      "vocab_size": 32768,
+      "tie_word_embeddings": false,
+      "convert_elapsed_s": 45.98
+    },
+    "rai2_7b_v52": {
+      "path": "checkpoints/rwtm/rai2_7b_v52.rwtm",
+      "total_mib": 3426.24,
+      "n_layers": 28,
+      "hidden_size": 3584,
+      "vocab_size": 32768,
+      "tie_word_embeddings": false,
+      "convert_elapsed_s": 49.46
+    }
+  },
+  "promotion_chain": [
+    {
+      "step": "v0_scalar -> v1_avx2",
+      "rev_before": "v0_scalar_b6f8d6f0bc00",
+      "rev_after": "v1_avx2_ce2889f695db",
+      "speedup_x": 3.2149,
+      "parity_exact_tokens": true,
+      "parity_max_logit_err": 2.05e-05,
+      "pulse_quiet_verified": true,
+      "artifact": "results/rsi/v2_gpu_promotion_audit.json"
+    },
+    {
+      "step": "v1_avx2 -> v2_gpu (33 KB pure-Rig Vulkan 1.2 Q4_S64 engine)",
+      "rev_before": "v1_avx2_ce2889f695db",
+      "rev_after": "v2_gpu_889c9051cc8f",
+      "bench_model": "rai3_1.5b_v6_rlvr.rwtm",
+      "active_median_total_ms": 4655.495,
+      "candidate_median_total_ms": 419.821,
+      "speedup_x": 11.0892,
+      "parity_exact_tokens": true,
+      "parity_max_logit_err": 0.0002513,
+      "negative_control_rejected": true,
+      "pulse_quiet_verified": true,
+      "artifact": "results/rsi/v2_gpu_promotion_audit.json"
+    },
+    {
+      "step": "v2_gpu -> v3_gpu_splitkv (8-warp Split-KV Flash-Decoding k_gqa_attn)",
+      "rev_before": "v2_gpu_889c9051cc8f",
+      "rev_after": "v3_gpu_splitkv_82f4001c09bf",
+      "bench_model": "rai3_1.5b_v6_rlvr.rwtm (846-tok prompt, 64 gen)",
+      "active_median_total_ms": 12225.4,
+      "candidate_median_total_ms": 4298.6,
+      "speedup_x": 2.8441,
+      "parity_exact_tokens": true,
+      "parity_max_logit_err": 7.14e-05,
+      "pulse_quiet_verified": true,
+      "artifact": "results/rsi/live_rsi_cycles_ledger.jsonl"
+    }
+  ],
+  "live_rsi_cycles_on_riginfer": {
+    "cascade": "Cross-Protocol Cascade: Tier 1 Rai3-1.5B-v6-RLVR (v4_wire) -> Tier 2 Rai2-7B-v5.2 (v3_compact), both persistent in RTX 3070 VRAM via RigInferWorker (ZERO llama-server)",
+    "phase_a_stage1_on_v2_gpu": {
+      "active_rev": "v2_gpu_889c9051cc8f",
+      "local_verified": 5,
+      "total_nodes": 9,
+      "nano_verified": 5,
+      "rigsolver_rescued": 0,
+      "wall_ms": 556252.03,
+      "mean_gpu_decode_tok_s": 33.06,
+      "outer_oracle_passed": true
+    },
+    "phase_c1_stage1_on_v3_gpu": {
+      "active_rev": "v3_gpu_splitkv_82f4001c09bf",
+      "local_verified": 5,
+      "total_nodes": 9,
+      "wall_ms": 359121.0,
+      "mean_gpu_decode_tok_s": 100.18,
+      "hotswapped_elf_sha256": true,
+      "causal_downstream_wall_speedup_x": 1.549,
+      "causal_downstream_gpu_decode_speedup_x": 1.55,
+      "causal_downstream_decode_tok_s_speedup_x": 3.03
+    },
+    "phase_c2_unseen_stage2_on_v3_gpu": {
+      "active_rev": "v3_gpu_splitkv_82f4001c09bf",
+      "local_verified": 1,
+      "total_nodes": 9,
+      "nano_verified": 1,
+      "rigsolver_rescued": 0,
+      "wall_ms": 451890.4,
+      "mean_gpu_decode_tok_s": 96.17,
+      "outer_oracle_passed": true,
+      "note": "Stage-2 introduces FP16 load16/store16 + Vulkan subgroup sg_add/sg_lane ops unseen in Nano 2/3 training data; ready for PunyTrajectoryHarvester + RLVR."
+    },
+    "phase_d_level4_autonomous_optimization": {
+      "status": "executed_pre_curriculum_baseline",
+      "engine_rev": "v3_gpu_splitkv_82f4001c09bf",
+      "worker_model": "rai2_7b_v52.rwtm (persistent VRAM on v3_gpu_splitkv, ZERO llama-server)",
+      "ledger_artifact": "results/rsi/live_rsi_cycles_ledger.jsonl",
+      "accepted_improvements": 0,
+      "total_targets": 2,
+      "targets": [
+        {
+          "cycle_id": "live_auto_opt_q4_gemv_row",
+          "subsystem": "RigInfer-CPU-Engine",
+          "target_function": "riginfer_rwt_q4_gemv_row",
+          "accepted_improvement": false,
+          "promoted_to_active": false,
+          "end_to_end_engineering_ms": 185974.66,
+          "failure_summary": "budget_exceeded (120s) before passing oracle; truncated/hallucinated f16 & AVX2 Q4 unpack ops unseen in training."
+        },
+        {
+          "cycle_id": "live_auto_opt_gpu_k_rmsnorm",
+          "subsystem": "RigInfer-GPU-Engine",
+          "target_function": "k_rmsnorm",
+          "accepted_improvement": false,
+          "promoted_to_active": false,
+          "end_to_end_engineering_ms": 209471.24,
+          "failure_summary": "0/3 valid SPIR-V attempts; hit max_new_tokens leaving unclosed ```rig fence due to OOD Vulkan subgroup + LDS + f32x4 ops."
+        }
+      ]
+    },
+    "p1a_stage2_failure_taxonomy": {
+      "artifact": "results/rsi/stage2_failure_taxonomy.json",
+      "tier1_rai3_1.5b_v4wire_buckets": {
+        "type_mismatch": 3,
+        "wire_decode_or_format": 2,
+        "ssa_or_cfg_error": 2,
+        "unknown_isa_op_or_type": 1,
+        "semantic_numerical_mismatch": 1
+      },
+      "tier2_rai2_7b_v3compact_buckets": {
+        "passed": 1,
+        "ssa_or_cfg_error": 3,
+        "wire_decode_or_format": 2,
+        "unknown_isa_op_or_type": 2,
+        "type_mismatch": 1
+      }
+    },
+    "p1b_v7_kernel_curriculum": {
+      "artifact": "results/rsi/v7_kernel_curriculum_manifest.json",
+      "verified_problems": 432,
+      "spirv_val_verified_kernels": 270,
+      "wire_roundtrip_verified": 432,
+      "sft_v3_compact_records": 732,
+      "sft_v4_wire_records": 732,
+      "rlvr_bank_records": 432,
+      "compile_repair_no_main_pollution": 0,
+      "eval_leakage": 0
+    }
+  },
+  "cumulative_speedup_v0_scalar_to_v3_gpu_x": 101.4
+}

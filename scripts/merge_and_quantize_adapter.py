@@ -20,7 +20,9 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
+from rigai.weight_fingerprint import verify_adapter_base_fingerprint  # noqa: E402
 from train_sft_fast import export_gguf  # noqa: E402
 
 
@@ -41,6 +43,7 @@ def main() -> int:
     ap.add_argument("--force-pre-tokenizer", default="qwen2")
     ap.add_argument("--keep-f16", action="store_true")
     ap.add_argument("--keep-merged-hf", action="store_true")
+    ap.add_argument("--allow-missing-fingerprint", action="store_true", help="Allow legacy adapters without base_weight_fingerprint.json")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -51,6 +54,10 @@ def main() -> int:
     print(f"[merge] Loading {args.base_model} on CPU BF16 and merging {args.adapter_dir} ...", flush=True)
     tok = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=False)
     base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16, device_map="cpu")
+    fp_chk = verify_adapter_base_fingerprint(
+        base, args.adapter_dir, allow_missing=args.allow_missing_fingerprint
+    )
+    print(f"[fingerprint] Base-weight check passed for {args.adapter_dir}: {fp_chk}", flush=True)
     tied = bool(getattr(base.config, "tie_word_embeddings", False))
     merged = PeftModel.from_pretrained(base, args.adapter_dir).merge_and_unload()
     if tied:
@@ -58,6 +65,10 @@ def main() -> int:
         merged.tie_weights()
     for extra_ad in args.extra_adapters:
         if extra_ad:
+            fp_ex = verify_adapter_base_fingerprint(
+                merged, extra_ad, allow_missing=args.allow_missing_fingerprint
+            )
+            print(f"[fingerprint] Chained base-weight check passed for {extra_ad}: {fp_ex}", flush=True)
             print(f"[merge] Chaining adapter {extra_ad} ...", flush=True)
             merged = PeftModel.from_pretrained(merged, extra_ad).merge_and_unload()
             if tied:

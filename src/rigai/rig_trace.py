@@ -543,3 +543,115 @@ def _format_trace_lines(
     exp_s = f" (expected {_fmt_v(expected)})" if expected is not None else ""
     out_lines.append(f"  => {outcome_str}{exp_s}")
     return "\n".join(out_lines)
+
+
+def capture_buffer_oracle_trace(
+    fn_header: str,
+    body: str,
+    *,
+    failing_input: Any,
+    expected: Any,
+    actual: Any,
+    summary: str = "",
+) -> TraceResult:
+    """Compact diagnostic trace for pointer/buffer & GPU kernel oracle failures (`<0.2 ms`)."""
+    t0 = time.perf_counter()
+    clues: list[str] = []
+
+    # Quantitative diagnosis on scalar/float expected vs actual
+    try:
+        if isinstance(expected, (int, float)) and isinstance(actual, (int, float)):
+            ef, af = float(expected), float(actual)
+            if math.isnan(af) or math.isinf(af):
+                clues.append("actual is NaN/Inf -> check div-by-zero, exp overflow, or uninitialized accumulator")
+            elif af == 0.0 and abs(ef) > 1e-6:
+                clues.append("actual==0.0 while expected!=0 -> check loop entry condition, store offset, or zero-initialized acc never updated")
+            elif abs(ef) > 1e-6:
+                diff = af - ef
+                ratio = af / ef
+                clues.append(f"delta={diff:+.6g}, ratio={ratio:.4g}")
+                if abs(ratio + 1.0) < 0.02:
+                    clues.append("sign is inverted (actual ~= -expected)")
+                elif any(abs(ratio - k) < 0.03 for k in (0.5, 2.0, 4.0, 0.25, 8.0, 0.125)):
+                    clues.append("power-of-two factor mismatch -> check byte stride (`shl 1/2/3`), block count, or Q4 nibble shift")
+    except Exception:
+        pass
+
+    low_sum = (summary or "").lower()
+    if "sentinel" in low_sum or "oob" in low_sum or "clobber" in low_sum:
+        clues.append("out-of-bounds memory write detected -> check upper loop bound and byte stride")
+    if "timeout" in low_sum or "loop" in low_sum:
+        clues.append("execution timed out -> check loop counter increment and exit branch condition")
+    if "segfault" in low_sum or "signal" in low_sum:
+        clues.append("memory fault (SIGSEGV/trap) -> check pointer base + byte offset (`ptradd.ptr`) and bounds check before load/store")
+
+    # Summarize memory ops & loop headers actually present in the candidate body
+    mem_ops = re.findall(r"\b(?:load|loadu|load8|load16|load32|store|storeu|store8|store16|store32|lds_load|lds_store)\.[a-z0-9_]+\b", body)
+    uniq_mem = list(dict.fromkeys(mem_ops))[:8]
+    blocks = _parse_blocks(body)
+    blk_names = list(blocks.keys())[:8] if blocks else []
+
+    lines = ["RigTrace buffer/kernel diagnostic:"]
+    if failing_input is not None:
+        lines.append(f"  failing_case={failing_input} | expected={expected} | actual={actual}")
+    if clues:
+        lines.append("  diagnosis: " + "; ".join(clues))
+    if blk_names or uniq_mem:
+        lines.append(f"  candidate_cfg={blk_names} | mem_ops={uniq_mem}")
+    return TraceResult(
+        ok=True,
+        trace_text="\n".join(lines),
+        status="ok",
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+
+
+def capture_compile_scope_trace(
+    fn_header: str,
+    body: str,
+    diagnostic: dict[str, Any] | None,
+) -> TraceResult:
+    """Compact SSA scope + valid-opcode diagnostic trace for compile failures (`<0.2 ms`)."""
+    t0 = time.perf_counter()
+    if not diagnostic:
+        return TraceResult(ok=False, status="unsupported", elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+
+    from rigai.constrained_decode import RIGC_VALUE_OPS_BY_RET_TYPE, _analyze_completed_lines
+    from rigai.rig_wire import parse_fn_header_sig
+
+    try:
+        sig = parse_fn_header_sig(fn_header)
+    except Exception:
+        return TraceResult(ok=False, status="unsupported", elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+
+    body_lines = body.strip("\n").splitlines()
+    # Best-effort locate error line inside body (either direct body-relative or matched via diagnostic token)
+    err_kind = str(diagnostic.get("err", ""))
+    got_tok = str(diagnostic.get("got") or "")
+    target_idx = len(body_lines) - 1
+    if got_tok:
+        for idx, ln in enumerate(body_lines):
+            if got_tok in ln:
+                target_idx = idx
+                break
+
+    prefix_body = "\n".join(body_lines[: max(0, target_idx)])
+    ctx = _analyze_completed_lines(prefix_body, dict(sig.params))
+    scope_items = [f"{k}:{v}" for k, v in list(ctx.current_dom_vars.items())[:14]]
+    lines = [f"RigTrace compile scope (block `{ctx.current_block}`):"]
+    lines.append("  in-scope dominating SSA vars: " + ", ".join(scope_items))
+    if 0 <= target_idx < len(body_lines):
+        bad_ln = body_lines[target_idx].strip()
+        lines.append(f"  offending line: {bad_ln}")
+        am = _ASSIGN_RE.match(bad_ln)
+        if am and err_kind in ("syntax", "bad_op_type", "unknown_op", "type_mismatch"):
+            lhs_ty = am.group(2)
+            ops = sorted(RIGC_VALUE_OPS_BY_RET_TYPE.get(lhs_ty, ()))
+            if ops:
+                lines.append(f"  valid `{lhs_ty}` ops include: {', '.join(ops[:18])}")
+    return TraceResult(
+        ok=True,
+        trace_text="\n".join(lines),
+        status="ok",
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )

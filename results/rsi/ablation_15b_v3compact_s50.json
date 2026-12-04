@@ -1,0 +1,139 @@
+{
+  "generated_utc": "2026-12-03T00:28:38Z",
+  "tag": "ablation_15b_v3compact_s50",
+  "active_engine_rev_start": "v3_gpu_splitkv_82f4001c09bf",
+  "active_engine_rev_end": "v3_gpu_splitkv_82f4001c09bf",
+  "model_15b": "checkpoints/rwtm/rai2_1.5b_v7k_s50.rwtm",
+  "model_7b": "checkpoints/rwtm/rai2_7b_v52.rwtm",
+  "tier2_protocol": "v3_compact",
+  "max_new_15b": 768,
+  "max_new_7b": 768,
+  "zero_llama_server": true,
+  "stage1_regression_check": null,
+  "stage2_unseen_benchmark": {
+    "local_verified": 1,
+    "total_nodes": 9,
+    "nano_verified": 1,
+    "rigsolver_rescued": 0,
+    "frontier_escalated": 8,
+    "total_elapsed_ms": 398065.69,
+    "gpu_decode_ms": 397117.82,
+    "cpu_verify_ms": 628.42,
+    "mean_gpu_decode_tok_s": 77.42,
+    "local_prompt_tokens": 25914,
+    "local_completion_tokens": 8181,
+    "outer_oracle": {
+      "passed": true,
+      "max_abs_err": 4.1e-06,
+      "max_q_gpu_err": 1e-06,
+      "max_attn_tree_err": 1.6e-06,
+      "max_logit_err": 4.1e-06,
+      "max_deq_err": 0.0,
+      "top_token_got": 4,
+      "top_token_exp": 4,
+      "tree_accepted_got": [
+        4,
+        7,
+        11,
+        5
+      ],
+      "tree_accepted_exp": [
+        4,
+        7,
+        11,
+        5
+      ],
+      "elapsed_ms": 20.34
+    },
+    "engine_shas_used": [
+      "018bbf559d64c66e207053deb70c06ea6976d4dbcc61ede579469cdf14bf773d"
+    ],
+    "cascade_escalations": 8,
+    "nodes": [
+      {
+        "fn_name": "riginfer_rwt_q4_dequant_row",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 41489.64,
+        "local_prompt_tokens": 2778,
+        "local_completion_tokens": 702
+      },
+      {
+        "fn_name": "riginfer_rwt_q4_gemv_row",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 42535.47,
+        "local_prompt_tokens": 2764,
+        "local_completion_tokens": 995
+      },
+      {
+        "fn_name": "riginfer_k_rwt_q4_gemv",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 44968.37,
+        "local_prompt_tokens": 2986,
+        "local_completion_tokens": 999
+      },
+      {
+        "fn_name": "riginfer_kv_cache_append_f16",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 46511.09,
+        "local_prompt_tokens": 2812,
+        "local_completion_tokens": 1030
+      },
+      {
+        "fn_name": "riginfer_softmax_inplace_f32",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 37781.69,
+        "local_prompt_tokens": 2640,
+        "local_completion_tokens": 705
+      },
+      {
+        "fn_name": "riginfer_argmax_f32",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 1,
+        "elapsed_ms": 11392.36,
+        "local_prompt_tokens": 1330,
+        "local_completion_tokens": 326
+      },
+      {
+        "fn_name": "riginfer_tree_verify_accept",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 42852.09,
+        "local_prompt_tokens": 2656,
+        "local_completion_tokens": 1134
+      },
+      {
+        "fn_name": "riginfer_rwt_q4_gemv_mat",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 66259.76,
+        "local_prompt_tokens": 4110,
+        "local_completion_tokens": 1099
+      },
+      {
+        "fn_name": "riginfer_gqa_attn_head_f16",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 64194.22,
+        "local_prompt_tokens": 3838,
+        "local_completion_tokens": 1191
+      }
+    ]
+  },
+  "puny1_authentic_harvest": null,
+  "phase_d_level4_autonomous_optimizations": [],
+  "elapsed_s": 398.4
+}

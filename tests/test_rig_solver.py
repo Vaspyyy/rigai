@@ -351,3 +351,325 @@ def test_export_rlef_egca_enforces_eval_guard(tmp_path: Path) -> None:
     assert len(exported) == 1
     assert exported[0]["fn_name"] == "riginfer_rmsnorm_v1"
     assert exported[0]["egca_guilty_lines"] == [5]
+
+
+def test_redefined_block_retargets_only_matching_arity() -> None:
+    from rigai.rig_solver import _propose_compile_fixes
+
+    body = "entry:\n  br %flag, end, end(3:i64)\nend:\n  ret 0:i64\nend(%end: i64):\n  ret %end"
+    repairs = _propose_compile_fixes(body, {"err": "redefined_block"}, 5,
+                                     "fn f(%flag: bool) -> i64", "i64", ())
+    assert any("br %flag, end, end_r1(3:i64)" in fixed and
+               "end_r1(%end: i64):\n  ret %end" in fixed for _, fixed in repairs)
+
+
+def test_coupled_halfword_stride_is_literal_specific() -> None:
+    body = ("entry:\n  %a: i64 = mul.i64 %n, 2:i64\n  %b: i64 = mul.i64 2:i64, %a\n"
+            "  %c: i64 = mul.i64 %b, 32:i64\n  ret %c")
+    mutations = generate_semantic_mutations(body, "fn f(%n: i64) -> i64")
+    candidate = next(c for c in mutations if c.op_desc == "coupled:stride_2->4")
+    assert candidate.guilty_lines == (2, 3)
+    assert "mul.i64 %n, 4:i64" in candidate.body and "mul.i64 4:i64, %a" in candidate.body
+    assert "mul.i64 %b, 32:i64" in candidate.body
+
+
+def test_alpha_rename_repeated_block_parameter() -> None:
+    from rigai.rig_solver import _propose_compile_fixes
+
+    body = "entry:\n  br join(3:i64, 4:i64)\njoin(%x: i64, %x: i64):\n  ret %x"
+    fixes = _propose_compile_fixes(body, {"err": "redefined_value", "got": "%x"}, 3,
+                                   "fn f() -> i64", "i64", ())
+    assert any("join(%x: i64, %x_b1: i64):\n  ret %x_b1" in b for _, b in fixes)
+
+
+# ---------------------------------------------------------------------------
+# Failure-signature-guided general rescue operators (crash / zero output / ratio / NaN)
+# ---------------------------------------------------------------------------
+
+WAVE3_RIGC = Path("/home/ransom/.t3/worktrees/rigc/coevolution-wave3-overnight/build/rigc")
+
+_ACC_LOOP_HDR = "fn s(%x: ptr, %n: i64) -> f32"
+_ACC_LOOP_BODY = """\
+entry:
+  %empty: bool = le.i64 %n, 0:i64
+  br %empty, zero, loop(0:i64, 0.0:f32)
+zero:
+  ret 0.0:f32
+loop(%i: i64, %acc: f32):
+  %p: ptr = elem_ptr.f32 %x, %i
+  %v: f32 = load.f32 %p
+  %acc2: f32 = add.f32 %acc, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %c: bool = lt.i64 %i2, %n
+  br %c, loop(%i2, %acc), done(%acc)
+done(%r: f32):
+  ret %r"""
+
+_SMASH_HDR = "fn fill_sum(%k: i64) -> i64"
+_SMASH_BODY = """\
+entry:
+  %buf: ptr = alloca 64:i64
+  br loop(0:i64)
+loop(%i: i64):
+  %p: ptr = elem_ptr.i32 %buf, %i
+  %v: i64 = add.i64 %i, %k
+  store32.i64 %p, %v
+  %i2: i64 = add.i64 %i, 1:i64
+  %c: bool = le.i64 %i2, 16:i64
+  br %c, loop(%i2), sum(0:i64, 0:i64)
+sum(%j: i64, %acc: i64):
+  %q: ptr = elem_ptr.i32 %buf, %j
+  %x: i64 = load32.i64 %q
+  %acc2: i64 = add.i64 %acc, %x
+  %j2: i64 = add.i64 %j, 1:i64
+  %c2: bool = lt.i64 %j2, 16:i64
+  br %c2, sum(%j2, %acc2), done(%acc2)
+done(%r: i64):
+  ret %r"""
+_SMASH_JSON = '{"err":"stack_smash","fn":"fill_sum","alloca":"%buf","base_ptr":"0x7ffd4309e880","buf_size":64,"smash_offset":64,"wrote_u32":"0x11"}'
+
+
+def test_parse_runtime_guard_diagnostic_and_failure_signature() -> None:
+    from rigai.rig_solver import classify_failure_signature, parse_runtime_guard_diagnostic
+
+    d = parse_runtime_guard_diagnostic(f"Generated binary exited with code 134: {_SMASH_JSON}")
+    assert d is not None and d["err"] == "stack_smash" and d["buf_size"] == 64 and d["smash_offset"] == 64
+    seg = parse_runtime_guard_diagnostic("Runtime exit=139 (SIGSEGV) [segfault fault_addr=0x405000 rip=0x404574]; stdout_bytes=0")
+    assert seg == {"err": "segfault", "fault_addr": "0x405000", "rip": "0x404574"}
+    br = parse_runtime_guard_diagnostic("[stack_smash fn=f alloca=%buf buf_size=32 smash_offset=36 (+4B past end) wrote_u32=0x1]")
+    assert br is not None and br["buf_size"] == 32 and br["smash_offset"] == 36
+    assert parse_runtime_guard_diagnostic("mismatch_1/4") is None
+
+    s = classify_failure_signature("runtime_error", None, None, f"exited with code 134: {_SMASH_JSON}")
+    assert s.crash and s.stack_smash and not s.segfault and s.overrun_bytes == 0
+    assert classify_failure_signature("runtime_error", summary="Runtime exit=-11 (SIGSEGV ...)").segfault
+    assert classify_failure_signature("x", 3.5, 0.0).zero_output
+    assert classify_failure_signature("x", 0.0, -0.09).expected_zero
+    assert classify_failure_signature("x", 1.0, "nan").nan_output
+    assert classify_failure_signature("x", -7.952415, -15.904829).ratio == 2.0
+    assert classify_failure_signature("x", 1.25, -1.25).ratio == -1.0
+    assert classify_failure_signature("x", 0.133, 0.425).ratio is None  # 3.19x is not a simple ratio
+    assert classify_failure_signature("runtime_error", summary="timed out after 0.02s").timeout
+
+
+def test_dead_accumulator_fix_is_top_candidate_on_zero_output() -> None:
+    cands = generate_semantic_mutations(_ACC_LOOP_BODY, _ACC_LOOP_HDR, expected=6.5, actual=0.0)
+    top = cands[0]
+    assert top.op_desc.startswith("dead_acc:%acc->%acc2") and top.priority == 1
+    assert "br %c, loop(%i2, %acc2), done(%acc2)" in top.body
+    assert "%acc2: f32 = add.f32 %acc, %v" in top.body  # the update itself is untouched
+
+
+def test_stack_smash_prioritizes_loop_bound_tightening_not_entry_guards() -> None:
+    cands = generate_semantic_mutations(
+        _SMASH_BODY, _SMASH_HDR, failure_kind="runtime_error", summary=f"exited with code 134: {_SMASH_JSON}"
+    )
+    assert cands[0].op_desc == "oob_tighten:le->lt@L9" and cands[0].priority == 1
+    assert "%c: bool = lt.i64 %i2, 16:i64" in cands[0].body
+    # Non-loop guards are never tightened by the OOB operator.
+    guard_body = "entry:\n  %g: bool = le.i64 %k, 0:i64\n  br %g, bad, ok\nbad:\n  ret 0:i64\nok:\n  ret %k"
+    g = generate_semantic_mutations(guard_body, _SMASH_HDR, failure_kind="runtime_error", summary=_SMASH_JSON)
+    assert not any(c.op_desc.startswith("oob_tighten") for c in g)
+
+
+def test_simd_store_loop_upper_bound_masking_on_crash() -> None:
+    body = """\
+entry:
+  br loop(0:i64)
+loop(%i: i64):
+  %off: i64 = shl.i64 %i, 2:i64
+  %sp: ptr = ptradd.ptr %src, %off
+  %dp: ptr = ptradd.ptr %dst, %off
+  %v: f32x4 = loadu.f32x4 %sp
+  storeu.f32x4 %dp, %v
+  %i2: i64 = add.i64 %i, 4:i64
+  %c: bool = lt.i64 %i2, %n
+  br %c, loop(%i2), done
+done:
+  ret"""
+    smash = '{"err":"stack_smash","fn":"cp","alloca":"%buf","buf_size":40,"smash_offset":40,"wrote_u32":"0x3f800000"}'
+    cands = generate_semantic_mutations(body, "fn cp(%dst: ptr, %src: ptr, %n: i64) -> void",
+                                        failure_kind="runtime_error", summary=smash)
+    top = {c.op_desc: c for c in cands if c.priority <= 2}
+    mask = top["simd_bound_mask:%n&-4@L10"]
+    assert mask.priority == 1
+    assert "  %__rs1: i64 = and.i64 %n, -4:i64\n  %c: bool = lt.i64 %i2, %__rs1" in mask.body
+    look = next(c for c in cands if c.op_desc.startswith("simd_bound_lookahead"))
+    assert "add.i64 %i2, 4:i64" in look.body and "le.i64 %__rs" in look.body
+    assert any(c.op_desc == "byte_stride_halve:shl2->1@L4" for c in cands if c.priority <= 3)
+
+
+def test_zero_output_inverted_entry_guard_swap_and_loop_continue_flip() -> None:
+    inverted = _ACC_LOOP_BODY.replace("br %empty, zero, loop(0:i64, 0.0:f32)", "br %empty, loop(0:i64, 0.0:f32), zero")
+    inverted = inverted.replace("loop(%i2, %acc), done(%acc)", "loop(%i2, %acc2), done(%acc2)")
+    cands = generate_semantic_mutations(inverted, _ACC_LOOP_HDR, expected=6.5, actual=0.0)
+    assert cands[0].op_desc == "br_swap:entry_guard@L3" and cands[0].priority == 2
+    assert "br %empty, zero, loop(0:i64, 0.0:f32)" in cands[0].body
+    flip = next(c for c in cands if c.op_desc.startswith("br_swap:loop_continue"))
+    assert flip.priority == 3 and "br %c, done(%acc2), loop(%i2, %acc2)" in flip.body
+
+
+def test_ratio_guided_sub_swap_shift_and_duplicate_accumulation() -> None:
+    hdr = "fn d(%a: i64, %b: i64) -> i64"
+    neg = generate_semantic_mutations("entry:\n  %d: i64 = sub.i64 %b, %a\n  ret %d", hdr, expected=1.5, actual=-1.5)
+    assert neg[0].op_desc == "ratio_sub_swap@L2" and neg[0].priority == 2 and "sub.i64 %a, %b" in neg[0].body
+
+    body = "entry:\n  %o: i64 = shl.i64 %a, 3:i64\n  %r: i64 = add.i64 %o, %b\n  ret %r"
+    two = generate_semantic_mutations(body, hdr, expected=-7.9, actual=-15.8)
+    shift = {c.op_desc: c.priority for c in two}
+    assert shift["ratio_shift:shl3->2@L2"] == 3 and shift["ratio_shift:shl3->4@L2"] == 7
+
+    # Twin accumulators summed instead of the running accumulator (actual == 2 * expected).
+    dup = _ACC_LOOP_BODY.replace(
+        "loop(%i: i64, %acc: f32):", "loop(%i: i64, %acc: f32, %b2: f32):"
+    ).replace("loop(0:i64, 0.0:f32)", "loop(0:i64, 0.0:f32, 0.0:f32)").replace(
+        "br %c, loop(%i2, %acc), done(%acc)", "br %c, loop(%i2, %acc2, %acc2), done(%acc2)"
+    )
+    dup = dup.replace("done(%r: f32):\n  ret %r", "done(%r: f32):\n  %r2: f32 = add.f32 %r, %r\n  ret %r2")
+    cands = generate_semantic_mutations(dup, _ACC_LOOP_HDR, expected=3.0, actual=6.0)
+    assert any(c.op_desc.startswith("dup_acc_subst:%r->") and c.priority == 5 for c in cands)
+
+
+def test_nan_guards_and_expected_zero_vector_relu_clamp() -> None:
+    body = "entry:\n  %d: f32 = sub.f32 %a, %b\n  %s: f32 = sqrt.f32 %d\n  %q: f32 = div.f32 %s, %b\n  ret %q"
+    cands = generate_semantic_mutations(body, "fn f(%a: f32, %b: f32) -> f32", expected=0.5, actual="nan")
+    by = {c.op_desc: c for c in cands}
+    g = by["nan_sqrt_domain_guard@L3"]
+    assert g.priority == 2 and "%__rs1: f32 = max.f32 %d, 0.0:f32\n  %s: f32 = sqrt.f32 %__rs1" in g.body
+    assert by["nan_div_eps_guard@L4"].priority == 2 and by["nan_sub_swap_before_sqrt@L2"].priority == 3
+    assert not any("ret 0.0:f32" in c.body for c in cands)  # never hacks the return to a constant
+
+    relu = """\
+entry:
+  %v: f32x4 = load.f32x4 %src
+  %bv: f32x4 = splat.f32x4 %b
+  %t: f32x4 = add.f32x4 %v, %bv
+  %r: f32x4 = max.f32x4 %t, %bv
+  store.f32x4 %out, %r
+  ret"""
+    rc = generate_semantic_mutations(relu, "fn k(%out: ptr, %src: ptr, %b: f32) -> void", expected=0.0, actual=-0.09)
+    assert rc[0].op_desc == "zero_clamp:max_arg1->0@L5" and rc[0].priority == 3
+    assert "%__rs1: f32x4 = splat.f32x4 0.0:f32\n  %r: f32x4 = max.f32x4 %t, %__rs1" in rc[0].body
+
+
+def test_signature_tier_never_demotes_generic_priorities() -> None:
+    # Pure oracle mismatch with no signature: the generic tiers keep their exact old priorities.
+    old_style = generate_semantic_mutations(_ACC_LOOP_BODY, _ACC_LOOP_HDR, expected=5, actual=4)
+    prios = {c.op_desc: c.priority for c in old_style}
+    assert prios["cmp_flip:lt->le@L11"] == 11 - 5  # off-by-one boost (6) still applies
+    # Same body from two operators: the best priority wins (here a timeout boosts the br swap to 4).
+    t = generate_semantic_mutations(_ACC_LOOP_BODY, _ACC_LOOP_HDR, failure_kind="runtime_error", summary="timed out")
+    swap = next(c for c in t if "br %c, done(%acc), loop(%i2, %acc)" in c.body)
+    assert swap.priority == 3
+
+
+def _wave3_or_skip() -> Path:
+    import pytest
+
+    if not WAVE3_RIGC.is_file():
+        pytest.skip("Wave-3 rigc not available")
+    return WAVE3_RIGC
+
+
+def _run_fill_sum(rigc: Path, body: str, tmp: Path) -> tuple[int, str]:
+    import subprocess
+
+    src = (
+        f"{_SMASH_HDR} {{\n{body.strip()}\n}}\n"
+        "fn main() -> i64 {\nentry:\n  %r: i64 = call fill_sum(1:i64)\n  %m: i64 = sub.i64 %r, 100:i64\n  ret %m\n}\n"
+    )
+    (tmp / "m.rig").write_text(src)
+    cp = subprocess.run([str(rigc), "m.rig", "-o", "m", "--stack-guard"], cwd=tmp, capture_output=True, timeout=20)
+    if cp.returncode != 0:
+        return -999, cp.stderr.decode(errors="replace")
+    rr = subprocess.run(["./m"], cwd=tmp, capture_output=True, timeout=5)
+    return rr.returncode, rr.stderr.decode(errors="replace")
+
+
+def test_real_wave3_stack_smash_json_drives_bound_tightening_rescue(tmp_path: Path) -> None:
+    from rigai.rig_solver import parse_runtime_guard_diagnostic, rescue_with_evaluator
+
+    rigc = _wave3_or_skip()
+    rc, err = _run_fill_sum(rigc, _SMASH_BODY, tmp_path)
+    assert rc == 134  # REAL Wave-3 stack guard trap
+    diag = parse_runtime_guard_diagnostic(err)
+    assert diag and diag["err"] == "stack_smash" and diag["fn"] == "fill_sum" and diag["buf_size"] == 64
+    assert diag["smash_offset"] == 64
+
+    calls: list[str] = []
+
+    def ev(body: str) -> bool:
+        calls.append(body)
+        d = tmp_path / f"c{len(calls)}"
+        d.mkdir()
+        return _run_fill_sum(rigc, body, d)[0] == 36  # sum(i + 1 for i < 16) - 100
+
+    res = rescue_with_evaluator(_SMASH_BODY, _SMASH_HDR, ev, failure_kind="runtime_error",
+                                summary=f"exited with code {rc}: {err}", max_workers=2, budget_s=20.0)
+    assert res.rescued and res.op_desc == "oob_tighten:le->lt@L9"
+    assert res.tested <= 2  # found in the very first wave
+    assert "lt.i64 %i2, 16:i64" in res.verified_body
+
+
+def _v7x_task(family: str) -> dict:
+    from rigai.v73_trajectory_dataset import load_v7x_train_reference_tasks
+
+    tasks = load_v7x_train_reference_tasks(families=(family,), per_family=1, include_kernels=True)
+    assert len(tasks) == 1 and tasks[0]["split"] == "train"
+    return tasks[0]
+
+
+def _task_evaluator(rigc: Path):
+    import sys
+
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    import ablate_v73_iterative as ab
+    from rigai.iterative_engineer import BudgetCap
+
+    def ev(rec: dict, body: str):
+        return ab.evaluate_task_candidate(rec, body, rigc_bin=rigc, spirv_val_bin=None, budget=BudgetCap(),
+                                          measure_perf_if_parity=False, run_timeout_s=1.0)[0]
+
+    return ev
+
+
+def test_real_rigc_dead_accumulator_and_raw_index_ptradd_rescues() -> None:
+    from rigai.rig_solver import rescue_with_evaluator
+    from rigai.v73_trajectory_dataset import render_task_header
+
+    rigc = _wave3_or_skip()
+    ev = _task_evaluator(rigc)
+
+    # 1) Dead accumulator (`%acc2` computed, `%acc` passed on) -> zero output -> dead_acc fix.
+    rec = _v7x_task("meta_view_reduce")
+    ref = rec["reference_body"].strip("\n")
+    acc_line = next(ln for ln in ref.splitlines() if " = add.f32 " in ln)
+    new_v, old_v = acc_line.split(":")[0].strip(), acc_line.split("add.f32 ")[1].split(",")[0].strip()
+    buggy = "\n".join(
+        ln.replace(new_v, old_v) if ln.strip().startswith("br ") else ln for ln in ref.splitlines()
+    )
+    assert buggy != ref
+    o = ev(rec, buggy)
+    assert o.compile_ok and not o.oracle_ok and o.first_failure is not None
+    ff = o.first_failure
+    res = rescue_with_evaluator(buggy, render_task_header(rec), lambda b: ev(rec, b).oracle_ok,
+                                expected=ff.expected, actual=ff.actual, summary=o.reason, max_workers=2, budget_s=20.0)
+    assert res.rescued and res.op_desc.startswith("dead_acc:"), res
+    assert ev(rec, res.verified_body).oracle_ok
+
+    # 2) Element index used as a raw ptradd byte offset in a SIMD kernel -> real crash -> scaled index.
+    rec = _v7x_task("opt_gpu_vec4_affine")
+    ref = rec["reference_body"].strip("\n")
+    off_line = next(ln for ln in ref.splitlines() if "shl.i64" in ln and "%off" in ln.split("=")[0])
+    base_v = off_line.split("shl.i64 ")[1].split(",")[0].strip()
+    buggy = "\n".join(ln.replace("%off", base_v) for ln in ref.splitlines() if ln != off_line)
+    o = ev(rec, buggy)
+    assert o.compile_ok and o.reason.startswith("run_fail"), o.reason  # real SIGSEGV / guard trap
+    assert "segfault" in (o.compile_error or "") or "stack_smash" in (o.compile_error or "")
+    res = rescue_with_evaluator(buggy, render_task_header(rec), lambda b: ev(rec, b).oracle_ok,
+                                failure_kind="runtime_error", summary=f"{o.compile_error} {o.reason}",
+                                max_workers=2, budget_s=20.0)
+    assert res.rescued and res.op_desc.startswith("ptradd_scale_index:"), res
+    assert res.tested <= 8

@@ -1,0 +1,64 @@
+{
+  "promoted_utc": "2026-12-04T06:56:41Z",
+  "model_id": "rai2_7b_v73_wiseft",
+  "rwtm_path": "checkpoints/rwtm/rai2_7b_v73_wiseft.rwtm",
+  "active_symlink": "checkpoints/rwtm/rai2_7b_active.rwtm",
+  "rwtm_sha256": "b93ab6f979176b44115f06fe5666bb56b59020743665fe9afba4eab70a20e071",
+  "rwtm_bytes": 3592673792,
+  "base_model": "/home/ransom/.t3/projects/rigai/checkpoints/base_7b_v32k_rai2_v52",
+  "base_weight_fingerprint": "00750de693d5eec6f33442e0e705ada65bdd4f15cbade180b9a04489fbee18d6",
+  "recipe": {
+    "method": "wise_ft_linear_lora_soup",
+    "adapters": [
+      {
+        "path": "/home/ransom/.t3/projects/rigai/checkpoints/rai2_7b_v72/out_rlvr_v72/adapter_best",
+        "weight": 0.5
+      },
+      {
+        "path": "/home/ransom/.t3/projects/rigai/checkpoints/rai2_7b_v73/out_sft_v73/adapter_best",
+        "weight": 0.5
+      }
+    ]
+  },
+  "prompt_version": "v3_compact",
+  "compiler_wave": "wave2",
+  "compiler_revision": "7af3215",
+  "verified_metrics": {
+    "stage1_report": "results/rsi/stage1_reg_v73_wiseft.json",
+    "stage1_local_verified": 6,
+    "stage1_nano_verified": 6,
+    "stage1_rigsolver_rescued": 0,
+    "stage1_total": 9,
+    "stage1_outer_passed": true,
+    "stage1_outer_max_abs_err": 4.87e-06,
+    "stage1_wall_s": 353.0,
+    "stage2_report": "results/rsi/stage2_v73_wiseft.json",
+    "stage2_a_const_compile": 1,
+    "stage2_a_const_pass": 0,
+    "stage2_arm_e_compile": 7,
+    "stage2_arm_e_pass": 2,
+    "stage2_arm_e_passed_fns": [
+      "riginfer_softmax_inplace_f32 (direct)",
+      "riginfer_argmax_f32 (rigsolver_semantic)"
+    ],
+    "stage2_arm_e_wall_s": 820.1,
+    "combined_production_kernels": "8/18"
+  },
+  "runner_up_checkpoints": [
+    {
+      "model_id": "rai2_7b_v73_mtrlvr_v2",
+      "rwtm_path": "checkpoints/rwtm/rai2_7b_v73_mtrlvr_v2.rwtm",
+      "strength": "9/9 Stage-2 compile, 6/9 pure-nano Stage-1, 3.6% clones, 84.5/181 4-arm mean (1377s)"
+    },
+    {
+      "model_id": "rai2_7b_v74_wave3_sft",
+      "rwtm_path": "checkpoints/rwtm/rai2_7b_v74_wave3_sft.rwtm",
+      "strength": "Wave-3 ISA (hsum.f32x8), 4.50x shot-1 AVX2 promo, 115/181 rigpatch (88.9%), 6/9 pure-nano Stage-1 incl. relu2_gate_f32"
+    },
+    {
+      "model_id": "rai2_7b_v74_grand_soup",
+      "rwtm_path": "checkpoints/rwtm/rai2_7b_v74_grand_soup.rwtm",
+      "strength": "8/9 Stage-2 compile, newly rescued riginfer_kv_cache_append_f16"
+    }
+  ]
+}

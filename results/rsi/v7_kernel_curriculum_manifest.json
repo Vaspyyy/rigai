@@ -1,0 +1,70 @@
+{
+  "curriculum": "v7-Kernel (Specialized GPU Subgroups, FP16 Storage, Q4/AVX2/GA104 GEMV, Flash-Decoding & HW Opt Rewrites)",
+  "rigc_bin": "/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a4708a2e617d74/build/rigc",
+  "seed": 20261202,
+  "verified_problems": 432,
+  "total_candidates": 432,
+  "pass_rate": 1.0,
+  "spirv_val_verified_kernels": 270,
+  "wire_roundtrip_verified": 432,
+  "families": {
+    "vk_subgroup_lds": 108,
+    "fp16_storage_kv": 84,
+    "quant_bitpack_gemv": 84,
+    "flash_attn_softmax": 84,
+    "hw_kernel_opt_pairs": 72
+  },
+  "archetypes": {
+    "sg_row_add_f32": 12,
+    "sg_row_min_f32": 12,
+    "sg_row_max_f32": 12,
+    "lds_rms_scale_s1": 6,
+    "lds_l2_unit_v4": 6,
+    "lds_mean_center_s1": 6,
+    "lds_rms_scale_v4": 6,
+    "lds_l2_unit_s1": 6,
+    "lds_mean_center_v4": 6,
+    "sg_bcast_scale_i32": 18,
+    "sg_shuffle_diff_i32": 18,
+    "f16_dot_s1": 18,
+    "f16_dot_v4": 18,
+    "f16_strided_slot_write_cpu": 18,
+    "gpu_f16_axpy_v4": 18,
+    "u4_avx2_dot_t64_z8": 18,
+    "u4_avx2_dot_t32_z7": 18,
+    "gpu_u4_gemv_1row_z8": 18,
+    "gpu_u4_gemv_2row_z7": 18,
+    "gpu_flash_attn_1warp": 18,
+    "gpu_flash_attn_split4w": 18,
+    "gpu_lds_argmax": 36,
+    "opt_vec_add_avx2": 12,
+    "opt_vec_fma_avx2": 12,
+    "opt_vec_dot_avx2": 12,
+    "opt_gpu_relu2_gate_v4": 18,
+    "opt_gpu_lds_rms_v4": 18,
+    "cpu_temp_softmax_inplace": 12,
+    "cpu_u4_loop_unpack_t32": 3,
+    "cpu_meta_f16_weighted_proj": 12,
+    "cpu_u4_loop_unpack_t64": 9
+  },
+  "sft_v3_compact_records": 732,
+  "sft_v3_subkinds": {
+    "kernel_fresh": 360,
+    "kernel_compile_repair": 300,
+    "hw_opt_rewrite": 72
+  },
+  "sft_v4_wire_records": 732,
+  "sft_v4_subkinds": {
+    "kernel_fresh": 360,
+    "kernel_compile_repair": 300,
+    "hw_opt_rewrite": 72
+  },
+  "rlvr_bank_records": 432,
+  "outputs": {
+    "sft_v3_compact": "data/rig_sft_v7_kernel_v3.jsonl",
+    "sft_v4_wire": "data/rig_sft_v7_kernel_v4.jsonl",
+    "rlvr_bank": "data/rig_rlvr_bank_v7_kernel.jsonl"
+  },
+  "eval_guard": "FORBIDDEN_EVAL_NAMES_V4 + non-riginfer_* + non-engine-kernels (0% overlap verified)",
+  "elapsed_s": 3.9
+}

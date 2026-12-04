@@ -1,0 +1,131 @@
+{
+  "generated_utc": "2026-12-04T07:32:32Z",
+  "tag": "v74_wiseft_v2_w3_stage1_reg",
+  "active_engine_rev_start": "v3_gpu_splitkv_82f4001c09bf",
+  "active_engine_rev_end": "v3_gpu_splitkv_82f4001c09bf",
+  "model_15b": "checkpoints/rwtm/rai3_1.5b_v7k.rwtm",
+  "model_7b": "checkpoints/rwtm/rai2_7b_v74_wiseft_v2_w3.rwtm",
+  "tier2_protocol": "v3_compact",
+  "max_new_15b": 384,
+  "max_new_7b": 768,
+  "zero_llama_server": true,
+  "stage1_regression_check": {
+    "local_verified": 6,
+    "total_nodes": 9,
+    "nano_verified": 5,
+    "rigsolver_rescued": 1,
+    "frontier_escalated": 3,
+    "total_elapsed_ms": 288924.41,
+    "gpu_decode_ms": 288233.18,
+    "cpu_verify_ms": 504.16,
+    "mean_gpu_decode_tok_s": 88.89,
+    "local_prompt_tokens": 18577,
+    "local_completion_tokens": 2784,
+    "outer_oracle": {
+      "passed": true,
+      "elapsed_ms": 3.0,
+      "max_abs_err": 4.87e-06,
+      "output_vector": [
+        14.14194,
+        -16.13683,
+        -4.43464,
+        -10.60256,
+        22.48738,
+        8.19597,
+        -10.17455,
+        -13.80392
+      ]
+    },
+    "engine_shas_used": [
+      "018bbf559d64c66e207053deb70c06ea6976d4dbcc61ede579469cdf14bf773d"
+    ],
+    "cascade_escalations": 8,
+    "nodes": [
+      {
+        "fn_name": "riginfer_dequant_q8_vec",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 2,
+        "elapsed_ms": 36167.24,
+        "local_prompt_tokens": 2134,
+        "local_completion_tokens": 379
+      },
+      {
+        "fn_name": "riginfer_vec_dot_f32",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 1,
+        "elapsed_ms": 5626.05,
+        "local_prompt_tokens": 751,
+        "local_completion_tokens": 138
+      },
+      {
+        "fn_name": "riginfer_rms_inv_scale",
+        "passed": true,
+        "resolution": "rigsolver_rescued",
+        "attempts": 2,
+        "elapsed_ms": 33934.12,
+        "local_prompt_tokens": 2138,
+        "local_completion_tokens": 361
+      },
+      {
+        "fn_name": "riginfer_rope_apply_pair",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 34514.86,
+        "local_prompt_tokens": 2054,
+        "local_completion_tokens": 405
+      },
+      {
+        "fn_name": "riginfer_relu2_gate_f32",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 33360.29,
+        "local_prompt_tokens": 2056,
+        "local_completion_tokens": 375
+      },
+      {
+        "fn_name": "riginfer_k_residual_add_f32",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 2,
+        "elapsed_ms": 32971.45,
+        "local_prompt_tokens": 2140,
+        "local_completion_tokens": 279
+      },
+      {
+        "fn_name": "riginfer_rmsnorm_f32",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 2,
+        "elapsed_ms": 37310.84,
+        "local_prompt_tokens": 2282,
+        "local_completion_tokens": 419
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_row",
+        "passed": true,
+        "resolution": "nano_verified",
+        "attempts": 2,
+        "elapsed_ms": 43172.64,
+        "local_prompt_tokens": 3006,
+        "local_completion_tokens": 118
+      },
+      {
+        "fn_name": "riginfer_q8_gemv_mat",
+        "passed": true,
+        "resolution": "frontier_escalated",
+        "attempts": 3,
+        "elapsed_ms": 31762.07,
+        "local_prompt_tokens": 2016,
+        "local_completion_tokens": 310
+      }
+    ]
+  },
+  "stage2_unseen_benchmark": null,
+  "puny1_authentic_harvest": null,
+  "phase_d_level4_autonomous_optimizations": [],
+  "elapsed_s": 289.2
+}

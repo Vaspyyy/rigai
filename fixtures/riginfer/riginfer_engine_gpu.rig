@@ -1,0 +1,1305 @@
+import "std/gpu.rig"
+
+const HDR_MAGIC: i64 = 0:i64
+const HDR_VERSION: i64 = 8:i64
+const HDR_VOCAB: i64 = 16:i64
+const HDR_HIDDEN: i64 = 24:i64
+const HDR_INTER: i64 = 32:i64
+const HDR_NLAYERS: i64 = 40:i64
+const HDR_NQH: i64 = 48:i64
+const HDR_NKVH: i64 = 56:i64
+const HDR_HDIM: i64 = 64:i64
+const HDR_HAS_BIAS: i64 = 80:i64
+const HDR_EOS: i64 = 96:i64
+const HDR_EPS_BITS: i64 = 104:i64
+const HDR_THETA_BITS: i64 = 112:i64
+const HDR_TOTAL_BYTES: i64 = 120:i64
+const HDR_OFF_EMB_W: i64 = 128:i64
+const HDR_OFF_EMB_S: i64 = 136:i64
+const HDR_OFF_LAYERS: i64 = 144:i64
+const HDR_LAYER_STRIDE: i64 = 152:i64
+const HDR_OFF_FNORM: i64 = 160:i64
+const HDR_OFF_LM_W: i64 = 168:i64
+const HDR_OFF_LM_S: i64 = 176:i64
+
+const REL_IN_NORM: i64 = 184:i64
+const REL_Q_W: i64 = 192:i64
+const REL_Q_S: i64 = 200:i64
+const REL_Q_B: i64 = 208:i64
+const REL_K_W: i64 = 216:i64
+const REL_K_S: i64 = 224:i64
+const REL_K_B: i64 = 232:i64
+const REL_V_W: i64 = 240:i64
+const REL_V_S: i64 = 248:i64
+const REL_V_B: i64 = 256:i64
+const REL_O_W: i64 = 264:i64
+const REL_O_S: i64 = 272:i64
+const REL_POST_NORM: i64 = 280:i64
+const REL_GATE_W: i64 = 288:i64
+const REL_GATE_S: i64 = 296:i64
+const REL_UP_W: i64 = 304:i64
+const REL_UP_S: i64 = 312:i64
+const REL_DOWN_W: i64 = 320:i64
+const REL_DOWN_S: i64 = 328:i64
+
+const RT_G: i64 = 0:i64
+const RT_MODEL_HOST: i64 = 8:i64
+const RT_VRAM: i64 = 16:i64
+const RT_X: i64 = 24:i64
+const RT_XN: i64 = 32:i64
+const RT_Q: i64 = 40:i64
+const RT_K: i64 = 48:i64
+const RT_V: i64 = 56:i64
+const RT_ATTN: i64 = 64:i64
+const RT_GATE: i64 = 72:i64
+const RT_UP: i64 = 80:i64
+const RT_LOGITS: i64 = 88:i64
+const RT_TOK_OUT: i64 = 96:i64
+const RT_KCACHE: i64 = 104:i64
+const RT_VCACHE: i64 = 112:i64
+const RT_KV_STRIDE: i64 = 120:i64
+const RT_HOST_HEAP: i64 = 128:i64
+const RT_HOST_ADDR: i64 = 136:i64
+const RT_MAX_SEQ: i64 = 144:i64
+
+const STAGING_BYTES: i64 = 16777216:i64
+
+
+kernel fn k_embed_q4(%out: ptr, %w_q4: ptr, %scales_f16: ptr, %tok_id: i64, %hidden: i64) -> void
+  workgroup [128, 1, 1]
+{
+entry:
+  %wi: i64 = global_id 0:i64
+  %n_words: i64 = shr.i64 %hidden, 3:i64
+  %oob: bool = ge.i64 %wi, %n_words
+  br %oob, done, work
+work:
+  %rw_bytes: i64 = shr.i64 %hidden, 1:i64
+  %rs_bytes: i64 = shr.i64 %hidden, 5:i64
+  %rwo: i64 = mul.i64 %tok_id, %rw_bytes
+  %rso: i64 = mul.i64 %tok_id, %rs_bytes
+  %woff: i64 = shl.i64 %wi, 2:i64
+  %wo: i64 = add.i64 %rwo, %woff
+  %wp: ptr = ptradd.ptr %w_q4, %wo
+  %w: i32 = load.i32 %wp
+  %tile: i64 = shr.i64 %wi, 3:i64
+  %soff: i64 = shl.i64 %tile, 1:i64
+  %so: i64 = add.i64 %rso, %soff
+  %sp: ptr = ptradd.ptr %scales_f16, %so
+  %sc: f32 = load16.f32 %sp
+  %scv: f32x4 = splat.f32x4 %sc
+  %sh_lo: i32x4 = vec4.i32x4 0:i32, 4:i32, 8:i32, 12:i32
+  %sh_hi: i32x4 = vec4.i32x4 16:i32, 20:i32, 24:i32, 28:i32
+  %m15: i32x4 = splat.i32x4 15:i32
+  %c8: i32x4 = splat.i32x4 8:i32
+  %wv: i32x4 = splat.i32x4 %w
+  %lo: i32x4 = shr.i32x4 %wv, %sh_lo
+  %hi: i32x4 = shr.i32x4 %wv, %sh_hi
+  %n0: i32x4 = and.i32x4 %lo, %m15
+  %n1: i32x4 = and.i32x4 %hi, %m15
+  %q0: i32x4 = sub.i32x4 %n0, %c8
+  %q1: i32x4 = sub.i32x4 %n1, %c8
+  %f0: f32x4 = sitofp.f32x4 %q0
+  %f1: f32x4 = sitofp.f32x4 %q1
+  %v0: f32x4 = mul.f32x4 %f0, %scv
+  %v1: f32x4 = mul.f32x4 %f1, %scv
+  %oo0: i64 = shl.i64 %wi, 5:i64
+  %op0: ptr = ptradd.ptr %out, %oo0
+  store.f32x4 %op0, %v0
+  %op1: ptr = ptradd.ptr %op0, 16:i64
+  store.f32x4 %op1, %v1
+  br done
+done:
+  ret
+}
+
+kernel fn k_rmsnorm(%out: ptr, %x: ptr, %w: ptr, %n: i64, %eps_bits: i64) -> void
+  workgroup [256, 1, 1]
+  shared [32]
+{
+entry:
+  %lid: i64 = local_id 0:i64
+  %sg32: i32 = sg_id
+  %ln32: i32 = sg_lane
+  br sum_chk(%lid, 0.0:f32)
+sum_chk(%i: i64, %ss: f32):
+  %more: bool = lt.i64 %i, %n
+  br %more, sum_body(%i, %ss), sum_done(%ss)
+sum_body(%ib: i64, %ssb: f32):
+  %off: i64 = shl.i64 %ib, 2:i64
+  %xp: ptr = ptradd.ptr %x, %off
+  %xv: f32 = load.f32 %xp
+  %ss2: f32 = fma.f32 %xv, %xv, %ssb
+  %inext: i64 = add.i64 %ib, 256:i64
+  br sum_chk(%inext, %ss2)
+sum_done(%part: f32):
+  %sgs: f32 = sg_add.f32 %part
+  %is0: bool = eq.i32 %ln32, 0:i32
+  br %is0, store_sg(%sgs), wait_sg
+store_sg(%sv: f32):
+  %sgoff: i32 = shl.i32 %sg32, 2:i32
+  lds_store.f32 %sgoff, %sv
+  br wait_sg
+wait_sg:
+  barrier
+  %p0: f32 = lds_load.f32 0:i32
+  %p1: f32 = lds_load.f32 4:i32
+  %p2: f32 = lds_load.f32 8:i32
+  %p3: f32 = lds_load.f32 12:i32
+  %p4: f32 = lds_load.f32 16:i32
+  %p5: f32 = lds_load.f32 20:i32
+  %p6: f32 = lds_load.f32 24:i32
+  %p7: f32 = lds_load.f32 28:i32
+  %a01: f32 = add.f32 %p0, %p1
+  %a23: f32 = add.f32 %p2, %p3
+  %a45: f32 = add.f32 %p4, %p5
+  %a67: f32 = add.f32 %p6, %p7
+  %a03: f32 = add.f32 %a01, %a23
+  %a47: f32 = add.f32 %a45, %a67
+  %tot: f32 = add.f32 %a03, %a47
+  %nf: f32 = sitofp.f32 %n
+  %mean: f32 = div.f32 %tot, %nf
+  %eps: f32 = bitcast.f32 %eps_bits
+  %me: f32 = add.f32 %mean, %eps
+  %inv: f32 = rsqrt.f32 %me
+  br norm_chk(%lid)
+norm_chk(%j: i64):
+  %nm: bool = lt.i64 %j, %n
+  br %nm, norm_body(%j), done
+norm_body(%jb: i64):
+  %jo: i64 = shl.i64 %jb, 2:i64
+  %xjp: ptr = ptradd.ptr %x, %jo
+  %wjp: ptr = ptradd.ptr %w, %jo
+  %ojp: ptr = ptradd.ptr %out, %jo
+  %xj: f32 = load.f32 %xjp
+  %wj: f32 = load.f32 %wjp
+  %xn: f32 = mul.f32 %xj, %inv
+  %yn: f32 = mul.f32 %xn, %wj
+  store.f32 %ojp, %yn
+  %jnext: i64 = add.i64 %jb, 256:i64
+  br norm_chk(%jnext)
+done:
+  ret
+}
+
+kernel fn k_rwt_q4_gemv(%out: ptr, %w_q4: ptr, %scales_f16: ptr, %x: ptr, %bias: ptr, %rows: i64, %cols: i64, %mode: i64) -> void
+  workgroup [128, 1, 1]
+{
+entry:
+  %wg: i64 = group_id 0:i64
+  %sg32: i32 = sg_id
+  %sg: i64 = zext.i64 %sg32
+  %widx0: i64 = shl.i64 %wg, 2:i64
+  %widx: i64 = add.i64 %widx0, %sg
+  %row0: i64 = shl.i64 %widx, 1:i64
+  %oob: bool = ge.i64 %row0, %rows
+  br %oob, done, active
+active:
+  %row1_raw: i64 = add.i64 %row0, 1:i64
+  %has_r1: bool = lt.i64 %row1_raw, %rows
+  %row1: i64 = select.i64 %has_r1, %row1_raw, %row0
+  %ln32: i32 = sg_lane
+  %lane: i64 = zext.i64 %ln32
+  %n_words: i64 = shr.i64 %cols, 3:i64
+  %rw_bytes: i64 = shr.i64 %cols, 1:i64
+  %rs_bytes: i64 = shr.i64 %cols, 5:i64
+  %rwo0: i64 = mul.i64 %row0, %rw_bytes
+  %rwo1: i64 = mul.i64 %row1, %rw_bytes
+  %rw0: ptr = ptradd.ptr %w_q4, %rwo0
+  %rw1: ptr = ptradd.ptr %w_q4, %rwo1
+  %rso0: i64 = mul.i64 %row0, %rs_bytes
+  %rso1: i64 = mul.i64 %row1, %rs_bytes
+  %rs0: ptr = ptradd.ptr %scales_f16, %rso0
+  %rs1: ptr = ptradd.ptr %scales_f16, %rso1
+  %sh_lo: i32x4 = vec4.i32x4 0:i32, 4:i32, 8:i32, 12:i32
+  %sh_hi: i32x4 = vec4.i32x4 16:i32, 20:i32, 24:i32, 28:i32
+  %m15: i32x4 = splat.i32x4 15:i32
+  %n8v: f32x4 = splat.f32x4 -8.0:f32
+  br loop_chk(%lane, 0.0:f32, 0.0:f32)
+loop_chk(%wic: i64, %ac0: f32, %ac1: f32):
+  %more: bool = lt.i64 %wic, %n_words
+  br %more, loop_body(%wic, %ac0, %ac1), reduce(%ac0, %ac1)
+loop_body(%wi: i64, %a0: f32, %a1: f32):
+  %woff: i64 = shl.i64 %wi, 2:i64
+  %tile: i64 = shr.i64 %wi, 3:i64
+  %soff: i64 = shl.i64 %tile, 1:i64
+  %xoff0: i64 = shl.i64 %wi, 5:i64
+  %px0: ptr = ptradd.ptr %x, %xoff0
+  %xv0: f32x4 = load.f32x4 %px0
+  %px1: ptr = ptradd.ptr %px0, 16:i64
+  %xv1: f32x4 = load.f32x4 %px1
+  %sx0: f32 = dot4.f32 %xv0, %n8v
+  %sx1: f32 = dot4.f32 %xv1, %n8v
+  %sx8: f32 = add.f32 %sx0, %sx1
+
+  %wp0: ptr = ptradd.ptr %rw0, %woff
+  %w0: i32 = load.i32 %wp0
+  %sp0: ptr = ptradd.ptr %rs0, %soff
+  %sc0: f32 = load16.f32 %sp0
+
+  %wp1: ptr = ptradd.ptr %rw1, %woff
+  %w1: i32 = load.i32 %wp1
+  %sp1: ptr = ptradd.ptr %rs1, %soff
+  %sc1: f32 = load16.f32 %sp1
+
+  %wv0: i32x4 = splat.i32x4 %w0
+  %lo0: i32x4 = shr.i32x4 %wv0, %sh_lo
+  %hi0: i32x4 = shr.i32x4 %wv0, %sh_hi
+  %n0_0: i32x4 = and.i32x4 %lo0, %m15
+  %n1_0: i32x4 = and.i32x4 %hi0, %m15
+  %f0_0: f32x4 = sitofp.f32x4 %n0_0
+  %f1_0: f32x4 = sitofp.f32x4 %n1_0
+  %d0_0: f32 = dot4.f32 %f0_0, %xv0
+  %d1_0: f32 = dot4.f32 %f1_0, %xv1
+  %d8_0: f32 = add.f32 %d0_0, %d1_0
+  %d8c_0: f32 = add.f32 %d8_0, %sx8
+  %na0: f32 = fma.f32 %d8c_0, %sc0, %a0
+
+  %wv1: i32x4 = splat.i32x4 %w1
+  %lo1: i32x4 = shr.i32x4 %wv1, %sh_lo
+  %hi1: i32x4 = shr.i32x4 %wv1, %sh_hi
+  %n0_1: i32x4 = and.i32x4 %lo1, %m15
+  %n1_1: i32x4 = and.i32x4 %hi1, %m15
+  %f0_1: f32x4 = sitofp.f32x4 %n0_1
+  %f1_1: f32x4 = sitofp.f32x4 %n1_1
+  %d0_1: f32 = dot4.f32 %f0_1, %xv0
+  %d1_1: f32 = dot4.f32 %f1_1, %xv1
+  %d8_1: f32 = add.f32 %d0_1, %d1_1
+  %d8c_1: f32 = add.f32 %d8_1, %sx8
+  %na1: f32 = fma.f32 %d8c_1, %sc1, %a1
+
+  %wi2: i64 = add.i64 %wi, 32:i64
+  br loop_chk(%wi2, %na0, %na1)
+reduce(%p0: f32, %p1: f32):
+  %s0: f32 = sg_add.f32 %p0
+  %s1: f32 = sg_add.f32 %p1
+  %is0: bool = eq.i64 %lane, 0:i64
+  br %is0, write_ep(%s0, %s1), done
+write_ep(%v0: f32, %v1: f32):
+  %ooff0: i64 = shl.i64 %row0, 2:i64
+  %op0: ptr = ptradd.ptr %out, %ooff0
+  %is_add: bool = eq.i64 %mode, 1:i64
+  br %is_add, do_add0(%v0, %v1), chk_bias0(%v0, %v1)
+do_add0(%av0: f32, %av1: f32):
+  %old0: f32 = load.f32 %op0
+  %nv0: f32 = add.f32 %old0, %av0
+  store.f32 %op0, %nv0
+  br %has_r1, do_add1(%av1), done
+do_add1(%av1b: f32):
+  %op1_a: ptr = ptradd.ptr %op0, 4:i64
+  %old1: f32 = load.f32 %op1_a
+  %nv1: f32 = add.f32 %old1, %av1b
+  store.f32 %op1_a, %nv1
+  br done
+chk_bias0(%bv0: f32, %bv1: f32):
+  %has_b: bool = ne.ptr %bias, 0:ptr
+  br %has_b, with_bias(%bv0, %bv1), no_bias(%bv0, %bv1)
+with_bias(%wb0: f32, %wb1: f32):
+  %bp0: ptr = ptradd.ptr %bias, %ooff0
+  %b0: f32 = load.f32 %bp0
+  %rb0: f32 = add.f32 %wb0, %b0
+  store.f32 %op0, %rb0
+  br %has_r1, with_bias1(%wb1), done
+with_bias1(%wb1b: f32):
+  %bp1: ptr = ptradd.ptr %bias, %ooff0
+  %bp1b: ptr = ptradd.ptr %bp1, 4:i64
+  %b1: f32 = load.f32 %bp1b
+  %rb1: f32 = add.f32 %wb1b, %b1
+  %op1_b: ptr = ptradd.ptr %op0, 4:i64
+  store.f32 %op1_b, %rb1
+  br done
+no_bias(%nb0: f32, %nb1: f32):
+  store.f32 %op0, %nb0
+  br %has_r1, no_bias1(%nb1), done
+no_bias1(%nb1b: f32):
+  %op1_n: ptr = ptradd.ptr %op0, 4:i64
+  store.f32 %op1_n, %nb1b
+  br done
+done:
+  ret
+}
+
+kernel fn k_rope_kv(%q: ptr, %k: ptr, %v: ptr, %kc_layer: ptr, %vc_layer: ptr, %pos: i64, %n_qh: i64, %n_kvh: i64, %hd: i64, %theta_bits: i64) -> void
+  workgroup [128, 1, 1]
+{
+entry:
+  %gid: i64 = global_id 0:i64
+  %half: i64 = shr.i64 %hd, 1:i64
+  %tot: i64 = mul.i64 %n_qh, %half
+  %oob: bool = ge.i64 %gid, %tot
+  br %oob, done, work
+work:
+  %h: i64 = div.i64 %gid, %half
+  %j: i64 = rem.i64 %gid, %half
+  %jf: f32 = sitofp.f32 %j
+  %hdf: f32 = sitofp.f32 %hd
+  %neg2j: f32 = mul.f32 -2.0:f32, %jf
+  %expo: f32 = div.f32 %neg2j, %hdf
+  %theta: f32 = bitcast.f32 %theta_bits
+  %freq: f32 = pow.f32 %theta, %expo
+  %posf: f32 = sitofp.f32 %pos
+  %ang: f32 = mul.f32 %posf, %freq
+  %cv: f32 = cos.f32 %ang
+  %sv: f32 = sin.f32 %ang
+
+  %h_hd: i64 = mul.i64 %h, %hd
+  %idx0: i64 = add.i64 %h_hd, %j
+  %idx1: i64 = add.i64 %idx0, %half
+  %off0: i64 = shl.i64 %idx0, 2:i64
+  %off1: i64 = shl.i64 %idx1, 2:i64
+
+  %qp0: ptr = ptradd.ptr %q, %off0
+  %qp1: ptr = ptradd.ptr %q, %off1
+  %q0: f32 = load.f32 %qp0
+  %q1: f32 = load.f32 %qp1
+  %q0c: f32 = mul.f32 %q0, %cv
+  %q1s: f32 = mul.f32 %q1, %sv
+  %nq0: f32 = sub.f32 %q0c, %q1s
+  %q0s: f32 = mul.f32 %q0, %sv
+  %nq1: f32 = fma.f32 %q1, %cv, %q0s
+  store.f32 %qp0, %nq0
+  store.f32 %qp1, %nq1
+
+  %is_kv: bool = lt.i64 %h, %n_kvh
+  br %is_kv, do_kv, done
+do_kv:
+  %kp0: ptr = ptradd.ptr %k, %off0
+  %kp1: ptr = ptradd.ptr %k, %off1
+  %k0: f32 = load.f32 %kp0
+  %k1: f32 = load.f32 %kp1
+  %k0c: f32 = mul.f32 %k0, %cv
+  %k1s: f32 = mul.f32 %k1, %sv
+  %nk0: f32 = sub.f32 %k0c, %k1s
+  %k0s: f32 = mul.f32 %k0, %sv
+  %nk1: f32 = fma.f32 %k1, %cv, %k0s
+
+  %vp0: ptr = ptradd.ptr %v, %off0
+  %vp1: ptr = ptradd.ptr %v, %off1
+  %v0: f32 = load.f32 %vp0
+  %v1: f32 = load.f32 %vp1
+
+  %kv_dim: i64 = mul.i64 %n_kvh, %hd
+  %pos_base: i64 = mul.i64 %pos, %kv_dim
+  %cidx0: i64 = add.i64 %pos_base, %idx0
+  %cidx1: i64 = add.i64 %pos_base, %idx1
+  %coff0: i64 = shl.i64 %cidx0, 1:i64
+  %coff1: i64 = shl.i64 %cidx1, 1:i64
+  %kcp0: ptr = ptradd.ptr %kc_layer, %coff0
+  %kcp1: ptr = ptradd.ptr %kc_layer, %coff1
+  %vcp0: ptr = ptradd.ptr %vc_layer, %coff0
+  %vcp1: ptr = ptradd.ptr %vc_layer, %coff1
+  store16.f32 %kcp0, %nk0
+  store16.f32 %kcp1, %nk1
+  store16.f32 %vcp0, %v0
+  store16.f32 %vcp1, %v1
+  br done
+done:
+  ret
+}
+
+kernel fn k_gqa_attn(%out: ptr, %q: ptr, %kc_layer: ptr, %vc_layer: ptr, %seq_len: i64, %n_qh: i64, %n_kvh: i64, %hd: i64) -> void
+  workgroup [32, 1, 1]
+{
+entry:
+  %h: i64 = group_id 0:i64
+  %ln32: i32 = sg_lane
+  %lane: i64 = zext.i64 %ln32
+  %d0: i64 = shl.i64 %lane, 2:i64
+  %in_d: bool = lt.i64 %d0, %hd
+
+  %group_sz: i64 = div.i64 %n_qh, %n_kvh
+  %kvh: i64 = div.i64 %h, %group_sz
+  %kv_dim: i64 = mul.i64 %n_kvh, %hd
+  %kv_stride_b: i64 = shl.i64 %kv_dim, 1:i64
+
+  %q_head_off: i64 = mul.i64 %h, %hd
+  %q_elem_off: i64 = add.i64 %q_head_off, %d0
+  %q_byte_off: i64 = shl.i64 %q_elem_off, 2:i64
+  %qp: ptr = ptradd.ptr %q, %q_byte_off
+
+  %kvh_off: i64 = mul.i64 %kvh, %hd
+  %kv_elem_off: i64 = add.i64 %kvh_off, %d0
+  %kv_byte_off: i64 = shl.i64 %kv_elem_off, 1:i64
+  %kc_h0: ptr = ptradd.ptr %kc_layer, %kv_byte_off
+  %vc_h0: ptr = ptradd.ptr %vc_layer, %kv_byte_off
+
+  %hdf: f32 = sitofp.f32 %hd
+  %inv_shd: f32 = rsqrt.f32 %hdf
+  %z4: f32x4 = splat.f32x4 0.0:f32
+  br %in_d, load_q, zero_q
+load_q:
+  %ql: f32x4 = load.f32x4 %qp
+  br have_q(%ql)
+zero_q:
+  br have_q(%z4)
+have_q(%qv: f32x4):
+  br t_chk(0:i64, -1000000000000000000000000000000.0:f32, 0.0:f32, %z4)
+t_chk(%tc: i64, %mc: f32, %lc: f32, %accc: f32x4):
+  %tmore: bool = lt.i64 %tc, %seq_len
+  br %tmore, t_body(%tc, %mc, %lc, %accc), t_done(%lc, %accc)
+t_body(%t: i64, %m: f32, %l: f32, %acc: f32x4):
+  %toff: i64 = mul.i64 %t, %kv_stride_b
+  br %in_d, load_k(%toff), skip_k
+load_k(%to_k: i64):
+  %kp: ptr = ptradd.ptr %kc_h0, %to_k
+  %kv: f32x4 = load16.f32x4 %kp
+  %dp_k: f32 = dot4.f32 %qv, %kv
+  br have_dot(%dp_k)
+skip_k:
+  br have_dot(0.0:f32)
+have_dot(%dp: f32):
+  %raw_s: f32 = sg_add.f32 %dp
+  %sc: f32 = mul.f32 %raw_s, %inv_shd
+  %m_new: f32 = max.f32 %m, %sc
+  %dm: f32 = sub.f32 %m, %m_new
+  %alpha: f32 = exp.f32 %dm
+  %ds: f32 = sub.f32 %sc, %m_new
+  %p: f32 = exp.f32 %ds
+  %l_new: f32 = fma.f32 %l, %alpha, %p
+  br %in_d, load_v(%toff, %alpha, %p, %acc), skip_v(%acc)
+load_v(%to_v: i64, %al_v: f32, %p_v: f32, %acc_v: f32x4):
+  %vp: ptr = ptradd.ptr %vc_h0, %to_v
+  %vv: f32x4 = load16.f32x4 %vp
+  %av4: f32x4 = splat.f32x4 %al_v
+  %pv4: f32x4 = splat.f32x4 %p_v
+  %sc_acc: f32x4 = mul.f32x4 %acc_v, %av4
+  %pv_v: f32x4 = mul.f32x4 %vv, %pv4
+  %acc_u: f32x4 = add.f32x4 %sc_acc, %pv_v
+  br have_acc(%acc_u)
+skip_v(%acc_s: f32x4):
+  br have_acc(%acc_s)
+have_acc(%acc2: f32x4):
+  %t2: i64 = add.i64 %t, 1:i64
+  br t_chk(%t2, %m_new, %l_new, %acc2)
+t_done(%l_fin: f32, %acc_fin: f32x4):
+  br %in_d, store_o(%l_fin, %acc_fin), done
+store_o(%lf: f32, %af: f32x4):
+  %inv_l: f32 = div.f32 1.0:f32, %lf
+  %ilv: f32x4 = splat.f32x4 %inv_l
+  %ov: f32x4 = mul.f32x4 %af, %ilv
+  %op: ptr = ptradd.ptr %out, %q_byte_off
+  store.f32x4 %op, %ov
+  br done
+done:
+  ret
+}
+
+kernel fn k_swiglu(%gate: ptr, %up: ptr, %n: i64) -> void
+  workgroup [256, 1, 1]
+{
+entry:
+  %i: i64 = global_id 0:i64
+  %oob: bool = ge.i64 %i, %n
+  br %oob, done, work
+work:
+  %off: i64 = shl.i64 %i, 2:i64
+  %gp: ptr = ptradd.ptr %gate, %off
+  %up_p: ptr = ptradd.ptr %up, %off
+  %g: f32 = load.f32 %gp
+  %u: f32 = load.f32 %up_p
+  %ng: f32 = sub.f32 0.0:f32, %g
+  %eg: f32 = exp.f32 %ng
+  %den: f32 = add.f32 1.0:f32, %eg
+  %silu: f32 = div.f32 %g, %den
+  %res: f32 = mul.f32 %silu, %u
+  store.f32 %gp, %res
+  br done
+done:
+  ret
+}
+
+kernel fn k_argmax(%out_tok: ptr, %logits: ptr, %vocab: i64) -> void
+  workgroup [256, 1, 1]
+  shared [2048]
+{
+entry:
+  %lid: i64 = local_id 0:i64
+  br scan_chk(%lid, -1000000000000000000000000000000.0:f32, 0:i32)
+scan_chk(%i: i64, %bv: f32, %bi: i32):
+  %more: bool = lt.i64 %i, %vocab
+  br %more, scan_body(%i, %bv, %bi), scan_done(%bv, %bi)
+scan_body(%ib: i64, %bvb: f32, %bib: i32):
+  %off: i64 = shl.i64 %ib, 2:i64
+  %lp: ptr = ptradd.ptr %logits, %off
+  %v: f32 = load.f32 %lp
+  %gt: bool = gt.f32 %v, %bvb
+  %i32v: i32 = trunc.i32 %ib
+  %nbv: f32 = select.f32 %gt, %v, %bvb
+  %nbi: i32 = select.i32 %gt, %i32v, %bib
+  %inext: i64 = add.i64 %ib, 256:i64
+  br scan_chk(%inext, %nbv, %nbi)
+scan_done(%fbv: f32, %fbi: i32):
+  %lid32: i32 = trunc.i32 %lid
+  %vo: i32 = shl.i32 %lid32, 2:i32
+  %io: i32 = add.i32 %vo, 1024:i32
+  lds_store.f32 %vo, %fbv
+  lds_store.i32 %io, %fbi
+  barrier
+  %is0: bool = eq.i64 %lid, 0:i64
+  br %is0, red_chk(0:i64, -1000000000000000000000000000000.0:f32, 0:i32), done
+red_chk(%k: i64, %wv: f32, %wi: i32):
+  %rm: bool = lt.i64 %k, 256:i64
+  br %rm, red_body(%k, %wv, %wi), red_done(%wi)
+red_body(%kb: i64, %wvb: f32, %wib: i32):
+  %k32: i32 = trunc.i32 %kb
+  %kvo: i32 = shl.i32 %k32, 2:i32
+  %kio: i32 = add.i32 %kvo, 1024:i32
+  %cv: f32 = lds_load.f32 %kvo
+  %ci: i32 = lds_load.i32 %kio
+  %gt_v: bool = gt.f32 %cv, %wvb
+  %eq_v: bool = eq.f32 %cv, %wvb
+  %lt_i: bool = lt.i32 %ci, %wib
+  %tie_win: bool = and.bool %eq_v, %lt_i
+  %take: bool = or.bool %gt_v, %tie_win
+  %nwv: f32 = select.f32 %take, %cv, %wvb
+  %nwi: i32 = select.i32 %take, %ci, %wib
+  %k2: i64 = add.i64 %kb, 1:i64
+  br red_chk(%k2, %nwv, %nwi)
+red_done(%win32: i32):
+  %win64: i64 = zext.i64 %win32
+  store.i64 %out_tok, %win64
+  br done
+done:
+  ret
+}
+
+
+fn align64(%n: i64) -> i64 {
+entry:
+  %a: i64 = add.i64 %n, 63:i64
+  %r: i64 = and.i64 %a, -64:i64
+  ret %r
+}
+
+fn mmap_anon(%n: i64) -> ptr {
+entry:
+  %lt4k: bool = lt.i64 %n, 4096:i64
+  %n1: i64 = select.i64 %lt4k, 4096:i64, %n
+  %sz0: i64 = add.i64 %n1, 4095:i64
+  %sz: i64 = and.i64 %sz0, -4096:i64
+  %raw: i64 = syscall 9:i64, 0:i64, %sz, 3:i64, 34:i64, -1:i64, 0:i64
+  %p: ptr = inttoptr.ptr %raw
+  ret %p
+}
+
+fn read_exact(%fd: i64, %buf: ptr, %n: i64) -> i64 {
+entry:
+  br loop(0:i64)
+loop(%got: i64):
+  %done_c: bool = ge.i64 %got, %n
+  br %done_c, ok(%got), do_read(%got)
+do_read(%g: i64):
+  %p: ptr = ptradd.ptr %buf, %g
+  %rem: i64 = sub.i64 %n, %g
+  %r: i64 = syscall 0:i64, %fd, %p, %rem
+  %bad: bool = le.i64 %r, 0:i64
+  br %bad, fail, adv(%g, %r)
+adv(%g2: i64, %r2: i64):
+  %g3: i64 = add.i64 %g2, %r2
+  br loop(%g3)
+ok(%res: i64):
+  ret %res
+fail:
+  ret -1:i64
+}
+
+fn write_exact(%fd: i64, %buf: ptr, %n: i64) -> i64 {
+entry:
+  br loop(0:i64)
+loop(%sent: i64):
+  %done_c: bool = ge.i64 %sent, %n
+  br %done_c, ok(%sent), do_write(%sent)
+do_write(%s: i64):
+  %p: ptr = ptradd.ptr %buf, %s
+  %rem: i64 = sub.i64 %n, %s
+  %w: i64 = syscall 1:i64, %fd, %p, %rem
+  %bad: bool = le.i64 %w, 0:i64
+  br %bad, fail, adv(%s, %w)
+adv(%s2: i64, %w2: i64):
+  %s3: i64 = add.i64 %s2, %w2
+  br loop(%s3)
+ok(%res: i64):
+  ret %res
+fail:
+  ret -1:i64
+}
+
+fn clock_mono_ns() -> i64 {
+entry:
+  %ts: ptr = alloca 16:i64
+  %rc: i64 = syscall 228:i64, 1:i64, %ts
+  %sec: i64 = load.i64 %ts
+  %np: ptr = ptradd.ptr %ts, 8:i64
+  %nsec: i64 = load.i64 %np
+  %s_ns: i64 = mul.i64 %sec, 1000000000:i64
+  %tot: i64 = add.i64 %s_ns, %nsec
+  ret %tot
+}
+
+fn hdr_i64(%base: ptr, %off: i64) -> i64 {
+entry:
+  %p: ptr = ptradd.ptr %base, %off
+  %v: i64 = load.i64 %p
+  ret %v
+}
+
+fn upload_to_vram(%g: ptr, %vram_dst: ptr, %host_src: ptr, %bytes: i64) -> i64 {
+entry:
+  %hheap: ptr = call gpu_heap(%g)
+  %haddr: ptr = call gpu_addr(%g, %hheap)
+  br up_chk(0:i64)
+up_chk(%off: i64):
+  %more: bool = lt.i64 %off, %bytes
+  br %more, up_step(%off), up_ok
+up_step(%o: i64):
+  %rem: i64 = sub.i64 %bytes, %o
+  %gt_st: bool = gt.i64 %rem, $STAGING_BYTES
+  %chunk: i64 = select.i64 %gt_st, $STAGING_BYTES, %rem
+  %src_p: ptr = ptradd.ptr %host_src, %o
+  call mem_copy(%hheap, %src_p, %chunk)
+  %dst_p: ptr = ptradd.ptr %vram_dst, %o
+  call gpu_begin(%g)
+  %c_rc: i64 = call gpu_add_copy(%g, %dst_p, %haddr, %chunk)
+  %s_rc: i64 = call gpu_submit(%g)
+  %bad: bool = ne.i64 %s_rc, 0:i64
+  br %bad, up_fail, up_adv(%o, %chunk)
+up_adv(%o2: i64, %ch2: i64):
+  %o3: i64 = add.i64 %o2, %ch2
+  br up_chk(%o3)
+up_ok:
+  ret 0:i64
+up_fail:
+  ret -1:i64
+}
+
+fn q_rmsnorm(%g: ptr, %out: ptr, %x: ptr, %w: ptr, %n: i64, %eps_bits: i64) -> i64 {
+entry:
+  %pc: ptr = call gpu_pc(%g)
+  store.ptr %pc, %out
+  %p1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %p1, %x
+  %p2: ptr = ptradd.ptr %pc, 16:i64
+  store.ptr %p2, %w
+  %p3: ptr = ptradd.ptr %pc, 24:i64
+  store.i64 %p3, %n
+  %p4: ptr = ptradd.ptr %pc, 32:i64
+  store.i64 %p4, %eps_bits
+  %kn: ptr = str "k_rmsnorm\0"
+  %rc: i64 = call gpu_add_dispatch(%g, %kn, 1:i64, 1:i64, 1:i64)
+  ret %rc
+}
+
+fn q_gemv(%g: ptr, %out: ptr, %wq: ptr, %sc: ptr, %x: ptr, %meta: ptr) -> i64 {
+entry:
+  %bias: ptr = load.ptr %meta
+  %rp: ptr = ptradd.ptr %meta, 8:i64
+  %rows: i64 = load.i64 %rp
+  %cp: ptr = ptradd.ptr %meta, 16:i64
+  %cols: i64 = load.i64 %cp
+  %mp: ptr = ptradd.ptr %meta, 24:i64
+  %mode: i64 = load.i64 %mp
+  %pc: ptr = call gpu_pc(%g)
+  store.ptr %pc, %out
+  %p1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %p1, %wq
+  %p2: ptr = ptradd.ptr %pc, 16:i64
+  store.ptr %p2, %sc
+  %p3: ptr = ptradd.ptr %pc, 24:i64
+  store.ptr %p3, %x
+  %p4: ptr = ptradd.ptr %pc, 32:i64
+  store.ptr %p4, %bias
+  %p5: ptr = ptradd.ptr %pc, 40:i64
+  store.i64 %p5, %rows
+  %p6: ptr = ptradd.ptr %pc, 48:i64
+  store.i64 %p6, %cols
+  %p7: ptr = ptradd.ptr %pc, 56:i64
+  store.i64 %p7, %mode
+  %rows7: i64 = add.i64 %rows, 7:i64
+  %gx: i64 = shr.i64 %rows7, 3:i64
+  %kn: ptr = str "k_rwt_q4_gemv\0"
+  %rc: i64 = call gpu_add_dispatch(%g, %kn, %gx, 1:i64, 1:i64)
+  ret %rc
+}
+
+fn gpu_queue_forward_token(%rt: ptr, %tok: i64, %pos: i64, %want_logits: i64) -> i64 {
+entry:
+  %gp: ptr = ptradd.ptr %rt, $RT_G
+  %g: ptr = load.ptr %gp
+  %mhp: ptr = ptradd.ptr %rt, $RT_MODEL_HOST
+  %mh: ptr = load.ptr %mhp
+  %vp: ptr = ptradd.ptr %rt, $RT_VRAM
+  %vram: ptr = load.ptr %vp
+  %xp: ptr = ptradd.ptr %rt, $RT_X
+  %x: ptr = load.ptr %xp
+  %xnp: ptr = ptradd.ptr %rt, $RT_XN
+  %xn: ptr = load.ptr %xnp
+  %qp: ptr = ptradd.ptr %rt, $RT_Q
+  %q: ptr = load.ptr %qp
+  %kp: ptr = ptradd.ptr %rt, $RT_K
+  %k: ptr = load.ptr %kp
+  %vvp: ptr = ptradd.ptr %rt, $RT_V
+  %v: ptr = load.ptr %vvp
+  %ap: ptr = ptradd.ptr %rt, $RT_ATTN
+  %attn: ptr = load.ptr %ap
+  %gtp: ptr = ptradd.ptr %rt, $RT_GATE
+  %gate: ptr = load.ptr %gtp
+  %upp: ptr = ptradd.ptr %rt, $RT_UP
+  %up: ptr = load.ptr %upp
+  %lgp: ptr = ptradd.ptr %rt, $RT_LOGITS
+  %logits: ptr = load.ptr %lgp
+  %top: ptr = ptradd.ptr %rt, $RT_TOK_OUT
+  %tok_out: ptr = load.ptr %top
+  %kcp: ptr = ptradd.ptr %rt, $RT_KCACHE
+  %kcache: ptr = load.ptr %kcp
+  %vcp: ptr = ptradd.ptr %rt, $RT_VCACHE
+  %vcache: ptr = load.ptr %vcp
+  %kvsp: ptr = ptradd.ptr %rt, $RT_KV_STRIDE
+  %kv_stride: i64 = load.i64 %kvsp
+
+  %vocab: i64 = call hdr_i64(%mh, $HDR_VOCAB)
+  %hidden: i64 = call hdr_i64(%mh, $HDR_HIDDEN)
+  %inter: i64 = call hdr_i64(%mh, $HDR_INTER)
+  %nlayers: i64 = call hdr_i64(%mh, $HDR_NLAYERS)
+  %nqh: i64 = call hdr_i64(%mh, $HDR_NQH)
+  %nkvh: i64 = call hdr_i64(%mh, $HDR_NKVH)
+  %hdim: i64 = call hdr_i64(%mh, $HDR_HDIM)
+  %has_bias: i64 = call hdr_i64(%mh, $HDR_HAS_BIAS)
+  %eps_bits: i64 = call hdr_i64(%mh, $HDR_EPS_BITS)
+  %theta_bits: i64 = call hdr_i64(%mh, $HDR_THETA_BITS)
+  %qdim: i64 = mul.i64 %nqh, %hdim
+  %kvdim: i64 = mul.i64 %nkvh, %hdim
+  %seq_len: i64 = add.i64 %pos, 1:i64
+
+  %off_ew: i64 = call hdr_i64(%mh, $HDR_OFF_EMB_W)
+  %off_es: i64 = call hdr_i64(%mh, $HDR_OFF_EMB_S)
+  %emb_w: ptr = ptradd.ptr %vram, %off_ew
+  %emb_s: ptr = ptradd.ptr %vram, %off_es
+  %pc: ptr = call gpu_pc(%g)
+  store.ptr %pc, %x
+  %ep1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %ep1, %emb_w
+  %ep2: ptr = ptradd.ptr %pc, 16:i64
+  store.ptr %ep2, %emb_s
+  %ep3: ptr = ptradd.ptr %pc, 24:i64
+  store.i64 %ep3, %tok
+  %ep4: ptr = ptradd.ptr %pc, 32:i64
+  store.i64 %ep4, %hidden
+  %h_words: i64 = shr.i64 %hidden, 3:i64
+  %h_w127: i64 = add.i64 %h_words, 127:i64
+  %emb_gx: i64 = shr.i64 %h_w127, 7:i64
+  %kn_emb: ptr = str "k_embed_q4\0"
+  %rc_emb: i64 = call gpu_add_dispatch(%g, %kn_emb, %emb_gx, 1:i64, 1:i64)
+
+  %off_layers: i64 = call hdr_i64(%mh, $HDR_OFF_LAYERS)
+  %lstride: i64 = call hdr_i64(%mh, $HDR_LAYER_STRIDE)
+  %r_in_norm: i64 = call hdr_i64(%mh, $REL_IN_NORM)
+  %r_qw: i64 = call hdr_i64(%mh, $REL_Q_W)
+  %r_qs: i64 = call hdr_i64(%mh, $REL_Q_S)
+  %r_qb: i64 = call hdr_i64(%mh, $REL_Q_B)
+  %r_kw: i64 = call hdr_i64(%mh, $REL_K_W)
+  %r_ks: i64 = call hdr_i64(%mh, $REL_K_S)
+  %r_kb: i64 = call hdr_i64(%mh, $REL_K_B)
+  %r_vw: i64 = call hdr_i64(%mh, $REL_V_W)
+  %r_vs: i64 = call hdr_i64(%mh, $REL_V_S)
+  %r_vb: i64 = call hdr_i64(%mh, $REL_V_B)
+  %r_ow: i64 = call hdr_i64(%mh, $REL_O_W)
+  %r_os: i64 = call hdr_i64(%mh, $REL_O_S)
+  %r_pnorm: i64 = call hdr_i64(%mh, $REL_POST_NORM)
+  %r_gw: i64 = call hdr_i64(%mh, $REL_GATE_W)
+  %r_gs: i64 = call hdr_i64(%mh, $REL_GATE_S)
+  %r_uw: i64 = call hdr_i64(%mh, $REL_UP_W)
+  %r_us: i64 = call hdr_i64(%mh, $REL_UP_S)
+  %r_dw: i64 = call hdr_i64(%mh, $REL_DOWN_W)
+  %r_ds: i64 = call hdr_i64(%mh, $REL_DOWN_S)
+
+  %meta: ptr = alloca 32:i64
+  %m_rows: ptr = ptradd.ptr %meta, 8:i64
+  %m_cols: ptr = ptradd.ptr %meta, 16:i64
+  %m_mode: ptr = ptradd.ptr %meta, 24:i64
+  %has_b_bool: bool = ne.i64 %has_bias, 0:i64
+  %half_hd: i64 = shr.i64 %hdim, 1:i64
+  %rope_tot: i64 = mul.i64 %nqh, %half_hd
+  %rope_t127: i64 = add.i64 %rope_tot, 127:i64
+  %rope_gx: i64 = shr.i64 %rope_t127, 7:i64
+  %swi_255: i64 = add.i64 %inter, 255:i64
+  %swi_gx: i64 = shr.i64 %swi_255, 8:i64
+
+  br layer_chk(0:i64)
+layer_chk(%li: i64):
+  %lmore: bool = lt.i64 %li, %nlayers
+  br %lmore, layer_body(%li), after_layers
+layer_body(%l: i64):
+  %lo0: i64 = mul.i64 %l, %lstride
+  %lbase_off: i64 = add.i64 %off_layers, %lo0
+  %lb: ptr = ptradd.ptr %vram, %lbase_off
+
+  %in_nw: ptr = ptradd.ptr %lb, %r_in_norm
+  %rc1: i64 = call q_rmsnorm(%g, %xn, %x, %in_nw, %hidden, %eps_bits)
+
+  %qw: ptr = ptradd.ptr %lb, %r_qw
+  %qs: ptr = ptradd.ptr %lb, %r_qs
+  %qb_raw: ptr = ptradd.ptr %lb, %r_qb
+  %qb: ptr = select.ptr %has_b_bool, %qb_raw, 0:ptr
+  store.ptr %meta, %qb
+  store.i64 %m_rows, %qdim
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc2: i64 = call q_gemv(%g, %q, %qw, %qs, %xn, %meta)
+
+  %kw: ptr = ptradd.ptr %lb, %r_kw
+  %ks: ptr = ptradd.ptr %lb, %r_ks
+  %kb_raw: ptr = ptradd.ptr %lb, %r_kb
+  %kb: ptr = select.ptr %has_b_bool, %kb_raw, 0:ptr
+  store.ptr %meta, %kb
+  store.i64 %m_rows, %kvdim
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc3: i64 = call q_gemv(%g, %k, %kw, %ks, %xn, %meta)
+
+  %vw: ptr = ptradd.ptr %lb, %r_vw
+  %vs: ptr = ptradd.ptr %lb, %r_vs
+  %vb_raw: ptr = ptradd.ptr %lb, %r_vb
+  %vb: ptr = select.ptr %has_b_bool, %vb_raw, 0:ptr
+  store.ptr %meta, %vb
+  store.i64 %m_rows, %kvdim
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc4: i64 = call q_gemv(%g, %v, %vw, %vs, %xn, %meta)
+
+  %kv_loff: i64 = mul.i64 %l, %kv_stride
+  %kc_l: ptr = ptradd.ptr %kcache, %kv_loff
+  %vc_l: ptr = ptradd.ptr %vcache, %kv_loff
+  store.ptr %pc, %q
+  %rp1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %rp1, %k
+  %rp2: ptr = ptradd.ptr %pc, 16:i64
+  store.ptr %rp2, %v
+  %rp3: ptr = ptradd.ptr %pc, 24:i64
+  store.ptr %rp3, %kc_l
+  %rp4: ptr = ptradd.ptr %pc, 32:i64
+  store.ptr %rp4, %vc_l
+  %rp5: ptr = ptradd.ptr %pc, 40:i64
+  store.i64 %rp5, %pos
+  %rp6: ptr = ptradd.ptr %pc, 48:i64
+  store.i64 %rp6, %nqh
+  %rp7: ptr = ptradd.ptr %pc, 56:i64
+  store.i64 %rp7, %nkvh
+  %rp8: ptr = ptradd.ptr %pc, 64:i64
+  store.i64 %rp8, %hdim
+  %rp9: ptr = ptradd.ptr %pc, 72:i64
+  store.i64 %rp9, %theta_bits
+  %kn_rk: ptr = str "k_rope_kv\0"
+  %rc5: i64 = call gpu_add_dispatch(%g, %kn_rk, %rope_gx, 1:i64, 1:i64)
+
+  store.ptr %pc, %attn
+  %ap1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %ap1, %q
+  %ap2: ptr = ptradd.ptr %pc, 16:i64
+  store.ptr %ap2, %kc_l
+  %ap3: ptr = ptradd.ptr %pc, 24:i64
+  store.ptr %ap3, %vc_l
+  %ap4: ptr = ptradd.ptr %pc, 32:i64
+  store.i64 %ap4, %seq_len
+  %ap5: ptr = ptradd.ptr %pc, 40:i64
+  store.i64 %ap5, %nqh
+  %ap6: ptr = ptradd.ptr %pc, 48:i64
+  store.i64 %ap6, %nkvh
+  %ap7: ptr = ptradd.ptr %pc, 56:i64
+  store.i64 %ap7, %hdim
+  %kn_att: ptr = str "k_gqa_attn\0"
+  %rc6: i64 = call gpu_add_dispatch(%g, %kn_att, %nqh, 1:i64, 1:i64)
+
+  %ow: ptr = ptradd.ptr %lb, %r_ow
+  %os: ptr = ptradd.ptr %lb, %r_os
+  store.ptr %meta, 0:ptr
+  store.i64 %m_rows, %hidden
+  store.i64 %m_cols, %qdim
+  store.i64 %m_mode, 1:i64
+  %rc7: i64 = call q_gemv(%g, %x, %ow, %os, %attn, %meta)
+
+  %pnw: ptr = ptradd.ptr %lb, %r_pnorm
+  %rc8: i64 = call q_rmsnorm(%g, %xn, %x, %pnw, %hidden, %eps_bits)
+
+  %gw: ptr = ptradd.ptr %lb, %r_gw
+  %gs: ptr = ptradd.ptr %lb, %r_gs
+  store.ptr %meta, 0:ptr
+  store.i64 %m_rows, %inter
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc9: i64 = call q_gemv(%g, %gate, %gw, %gs, %xn, %meta)
+
+  %uw: ptr = ptradd.ptr %lb, %r_uw
+  %us: ptr = ptradd.ptr %lb, %r_us
+  store.ptr %meta, 0:ptr
+  store.i64 %m_rows, %inter
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc10: i64 = call q_gemv(%g, %up, %uw, %us, %xn, %meta)
+
+  store.ptr %pc, %gate
+  %sp1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %sp1, %up
+  %sp2: ptr = ptradd.ptr %pc, 16:i64
+  store.i64 %sp2, %inter
+  %kn_swi: ptr = str "k_swiglu\0"
+  %rc11: i64 = call gpu_add_dispatch(%g, %kn_swi, %swi_gx, 1:i64, 1:i64)
+
+  %dw: ptr = ptradd.ptr %lb, %r_dw
+  %ds: ptr = ptradd.ptr %lb, %r_ds
+  store.ptr %meta, 0:ptr
+  store.i64 %m_rows, %hidden
+  store.i64 %m_cols, %inter
+  store.i64 %m_mode, 1:i64
+  %rc12: i64 = call q_gemv(%g, %x, %dw, %ds, %gate, %meta)
+
+  %lnext: i64 = add.i64 %l, 1:i64
+  br layer_chk(%lnext)
+
+after_layers:
+  %do_lg: bool = ne.i64 %want_logits, 0:i64
+  br %do_lg, final_head, ret_ok
+final_head:
+  %off_fn: i64 = call hdr_i64(%mh, $HDR_OFF_FNORM)
+  %fnw: ptr = ptradd.ptr %vram, %off_fn
+  %rc_fn: i64 = call q_rmsnorm(%g, %xn, %x, %fnw, %hidden, %eps_bits)
+  %off_lw: i64 = call hdr_i64(%mh, $HDR_OFF_LM_W)
+  %off_ls: i64 = call hdr_i64(%mh, $HDR_OFF_LM_S)
+  %lm_w: ptr = ptradd.ptr %vram, %off_lw
+  %lm_s: ptr = ptradd.ptr %vram, %off_ls
+  store.ptr %meta, 0:ptr
+  store.i64 %m_rows, %vocab
+  store.i64 %m_cols, %hidden
+  store.i64 %m_mode, 0:i64
+  %rc_lm: i64 = call q_gemv(%g, %logits, %lm_w, %lm_s, %xn, %meta)
+  store.ptr %pc, %tok_out
+  %am1: ptr = ptradd.ptr %pc, 8:i64
+  store.ptr %am1, %logits
+  %am2: ptr = ptradd.ptr %pc, 16:i64
+  store.i64 %am2, %vocab
+  %kn_am: ptr = str "k_argmax\0"
+  %rc_am: i64 = call gpu_add_dispatch(%g, %kn_am, 1:i64, 1:i64, 1:i64)
+  %hap: ptr = ptradd.ptr %rt, $RT_HOST_ADDR
+  %haddr: ptr = load.ptr %hap
+  %rc_cp: i64 = call gpu_add_copy(%g, %haddr, %tok_out, 8:i64)
+  br ret_ok
+ret_ok:
+  ret 0:i64
+}
+
+fn main(%argc: i64, %argv: ptr, %envp: ptr) -> i64 {
+entry:
+  %bad_argc: bool = lt.i64 %argc, 2:i64
+  br %bad_argc, err(1:i64), open_model
+open_model:
+  %arg1p: ptr = ptradd.ptr %argv, 8:i64
+  %path: ptr = load.ptr %arg1p
+  %fd: i64 = syscall 2:i64, %path, 0:i64, 0:i64
+  %bad_fd: bool = lt.i64 %fd, 0:i64
+  br %bad_fd, err(2:i64), stat_model
+stat_model:
+  %fsize: i64 = syscall 8:i64, %fd, 0:i64, 2:i64
+  %bad_sz: bool = lt.i64 %fsize, 512:i64
+  br %bad_sz, err(3:i64), map_model
+map_model:
+  %mraw: i64 = syscall 9:i64, 0:i64, %fsize, 1:i64, 2:i64, %fd, 0:i64
+  %bad_m: bool = lt.i64 %mraw, 0:i64
+  br %bad_m, err(4:i64), check_hdr(%mraw)
+check_hdr(%maddr: i64):
+  %mh: ptr = inttoptr.ptr %maddr
+  %ver: i64 = call hdr_i64(%mh, $HDR_VERSION)
+  %bad_ver: bool = ne.i64 %ver, 1:i64
+  br %bad_ver, err(5:i64), read_first_req(%mh)
+read_first_req(%m: ptr):
+  %req_hdr: ptr = alloca 32:i64
+  %rr0: i64 = call read_exact(0:i64, %req_hdr, 32:i64)
+  %bad_r0: bool = ne.i64 %rr0, 32:i64
+  br %bad_r0, err(6:i64), open_gpu(%m, %req_hdr)
+open_gpu(%m2: ptr, %rh_init: ptr):
+  %has_arg2: bool = ge.i64 %argc, 3:i64
+  br %has_arg2, use_arg2, use_def_vk
+use_arg2:
+  %arg2p: ptr = ptradd.ptr %argv, 16:i64
+  %vk_a2: ptr = load.ptr %arg2p
+  br got_vk(%vk_a2)
+use_def_vk:
+  %vk_def: ptr = str "/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a4708a2e617d74/build/rigvk\0"
+  br got_vk(%vk_def)
+got_vk(%helper: ptr):
+  %vocab: i64 = call hdr_i64(%m2, $HDR_VOCAB)
+  %hidden: i64 = call hdr_i64(%m2, $HDR_HIDDEN)
+  %inter: i64 = call hdr_i64(%m2, $HDR_INTER)
+  %nlayers: i64 = call hdr_i64(%m2, $HDR_NLAYERS)
+  %nqh: i64 = call hdr_i64(%m2, $HDR_NQH)
+  %nkvh: i64 = call hdr_i64(%m2, $HDR_NKVH)
+  %hdim: i64 = call hdr_i64(%m2, $HDR_HDIM)
+  %eos_id: i64 = call hdr_i64(%m2, $HDR_EOS)
+  %total_bytes: i64 = call hdr_i64(%m2, $HDR_TOTAL_BYTES)
+  %qdim: i64 = mul.i64 %nqh, %hdim
+  %kvdim: i64 = mul.i64 %nkvh, %hdim
+
+  %n_p0: i64 = load.i64 %rh_init
+  %rh1_p: ptr = ptradd.ptr %rh_init, 8:i64
+  %max_n0: i64 = load.i64 %rh1_p
+  %rh2_p: ptr = ptradd.ptr %rh_init, 16:i64
+  %max_s_req: i64 = load.i64 %rh2_p
+
+  %need_s0: i64 = add.i64 %n_p0, %max_n0
+  %need_s: i64 = add.i64 %need_s0, 64:i64
+  %is_real: bool = ge.i64 %hidden, 512:i64
+  %floor_s: i64 = select.i64 %is_real, 2048:i64, 128:i64
+  %gt_fl: bool = gt.i64 %need_s, %floor_s
+  %ms_a: i64 = select.i64 %gt_fl, %need_s, %floor_s
+  %has_msr: bool = gt.i64 %max_s_req, %ms_a
+  %max_seq: i64 = select.i64 %has_msr, %max_s_req, %ms_a
+
+  %v_w: i64 = call align64(%total_bytes)
+  %hb0: i64 = shl.i64 %hidden, 2:i64
+  %hb: i64 = call align64(%hb0)
+  %qb0: i64 = shl.i64 %qdim, 2:i64
+  %qb: i64 = call align64(%qb0)
+  %kvb0: i64 = shl.i64 %kvdim, 2:i64
+  %kvb: i64 = call align64(%kvb0)
+  %ib0: i64 = shl.i64 %inter, 2:i64
+  %ib: i64 = call align64(%ib0)
+  %vb0: i64 = shl.i64 %vocab, 2:i64
+  %vb: i64 = call align64(%vb0)
+  %kvl_e: i64 = mul.i64 %max_seq, %kvdim
+  %kvl_b0: i64 = shl.i64 %kvl_e, 1:i64
+  %kvl_b: i64 = call align64(%kvl_b0)
+  %kv_tot0: i64 = mul.i64 %nlayers, %kvl_b
+  %kv_tot: i64 = call align64(%kv_tot0)
+
+  %off_x: i64 = add.i64 %v_w, 0:i64
+  %off_xn: i64 = add.i64 %off_x, %hb
+  %off_q: i64 = add.i64 %off_xn, %hb
+  %off_k: i64 = add.i64 %off_q, %qb
+  %off_v: i64 = add.i64 %off_k, %kvb
+  %off_attn: i64 = add.i64 %off_v, %kvb
+  %off_gate: i64 = add.i64 %off_attn, %qb
+  %off_up: i64 = add.i64 %off_gate, %ib
+  %off_logits: i64 = add.i64 %off_up, %ib
+  %off_tok: i64 = add.i64 %off_logits, %vb
+  %off_kc: i64 = add.i64 %off_tok, 64:i64
+  %off_vc: i64 = add.i64 %off_kc, %kv_tot
+  %vram_end0: i64 = add.i64 %off_vc, %kv_tot
+  %vram_total: i64 = add.i64 %vram_end0, 4096:i64
+
+  %g: ptr = call gpu_open_ex(%helper, $STAGING_BYTES, %vram_total, 0:i64)
+  %null_g: bool = eq.ptr %g, 0:ptr
+  br %null_g, err(10:i64), check_caps
+check_caps:
+  %sg_sz: i64 = call gpu_subgroup_size(%g)
+  %s16: i64 = call gpu_storage16(%g)
+  %bad_sg: bool = ne.i64 %sg_sz, 32:i64
+  %bad_s16: bool = eq.i64 %s16, 0:i64
+  %bad_cap: bool = or.bool %bad_sg, %bad_s16
+  br %bad_cap, err_close(11:i64), init_spv
+init_spv:
+  %mod: ptr = spirv_module
+  %lrc: i64 = call gpu_load(%g, %mod)
+  %lbad: bool = ne.i64 %lrc, 0:i64
+  br %lbad, err_close(12:i64), prep_spv
+prep_spv:
+  %prc: i64 = call gpu_prepare_all(%g)
+  %pbad: bool = ne.i64 %prc, 0:i64
+  br %pbad, err_close(13:i64), upload_weights
+upload_weights:
+  %vram: ptr = call gpu_vram(%g)
+  %urc: i64 = call upload_to_vram(%g, %vram, %m2, %total_bytes)
+  %ubad: bool = ne.i64 %urc, 0:i64
+  br %ubad, err_close(14:i64), setup_rt
+setup_rt:
+  %hheap: ptr = call gpu_heap(%g)
+  %haddr: ptr = call gpu_addr(%g, %hheap)
+  %rt: ptr = alloca 160:i64
+  %vx: ptr = ptradd.ptr %vram, %off_x
+  %vxn: ptr = ptradd.ptr %vram, %off_xn
+  %vq: ptr = ptradd.ptr %vram, %off_q
+  %vk: ptr = ptradd.ptr %vram, %off_k
+  %vv: ptr = ptradd.ptr %vram, %off_v
+  %va: ptr = ptradd.ptr %vram, %off_attn
+  %vgt: ptr = ptradd.ptr %vram, %off_gate
+  %vup: ptr = ptradd.ptr %vram, %off_up
+  %vlg: ptr = ptradd.ptr %vram, %off_logits
+  %vtok: ptr = ptradd.ptr %vram, %off_tok
+  %vkc: ptr = ptradd.ptr %vram, %off_kc
+  %vvc: ptr = ptradd.ptr %vram, %off_vc
+
+  %r0: ptr = ptradd.ptr %rt, $RT_G
+  store.ptr %r0, %g
+  %r1: ptr = ptradd.ptr %rt, $RT_MODEL_HOST
+  store.ptr %r1, %m2
+  %r2: ptr = ptradd.ptr %rt, $RT_VRAM
+  store.ptr %r2, %vram
+  %r3: ptr = ptradd.ptr %rt, $RT_X
+  store.ptr %r3, %vx
+  %r4: ptr = ptradd.ptr %rt, $RT_XN
+  store.ptr %r4, %vxn
+  %r5: ptr = ptradd.ptr %rt, $RT_Q
+  store.ptr %r5, %vq
+  %r6: ptr = ptradd.ptr %rt, $RT_K
+  store.ptr %r6, %vk
+  %r7: ptr = ptradd.ptr %rt, $RT_V
+  store.ptr %r7, %vv
+  %r8: ptr = ptradd.ptr %rt, $RT_ATTN
+  store.ptr %r8, %va
+  %r9: ptr = ptradd.ptr %rt, $RT_GATE
+  store.ptr %r9, %vgt
+  %r10: ptr = ptradd.ptr %rt, $RT_UP
+  store.ptr %r10, %vup
+  %r11: ptr = ptradd.ptr %rt, $RT_LOGITS
+  store.ptr %r11, %vlg
+  %r12: ptr = ptradd.ptr %rt, $RT_TOK_OUT
+  store.ptr %r12, %vtok
+  %r13: ptr = ptradd.ptr %rt, $RT_KCACHE
+  store.ptr %r13, %vkc
+  %r14: ptr = ptradd.ptr %rt, $RT_VCACHE
+  store.ptr %r14, %vvc
+  %r15: ptr = ptradd.ptr %rt, $RT_KV_STRIDE
+  store.i64 %r15, %kvl_b
+  %r16: ptr = ptradd.ptr %rt, $RT_HOST_HEAP
+  store.ptr %r16, %hheap
+  %r17: ptr = ptradd.ptr %rt, $RT_HOST_ADDR
+  store.ptr %r17, %haddr
+  %r18: ptr = ptradd.ptr %rt, $RT_MAX_SEQ
+  store.i64 %r18, %max_seq
+
+  %buf_bytes: i64 = shl.i64 %max_seq, 3:i64
+  %prompt_buf: ptr = call mmap_anon(%buf_bytes)
+  %gen_buf: ptr = call mmap_anon(%buf_bytes)
+  %recs_per_tok0: i64 = mul.i64 %nlayers, 12:i64
+  %recs_per_tok: i64 = add.i64 %recs_per_tok0, 8:i64
+  br handle_req(%rh_init)
+
+next_req:
+  %rrn: i64 = call read_exact(0:i64, %rh_init, 32:i64)
+  %eof: bool = ne.i64 %rrn, 32:i64
+  br %eof, exit_ok, handle_req(%rh_init)
+
+handle_req(%rh: ptr):
+  %n_prompt: i64 = load.i64 %rh
+  %rh_mn: ptr = ptradd.ptr %rh, 8:i64
+  %max_new: i64 = load.i64 %rh_mn
+  %rh_dl: ptr = ptradd.ptr %rh, 24:i64
+  %dump_logits: i64 = load.i64 %rh_dl
+  %is_step: bool = eq.i64 %dump_logits, 2:i64
+  %start_pos: i64 = select.i64 %is_step, %max_new, 0:i64
+  %bad_np: bool = le.i64 %n_prompt, 0:i64
+  %bad_sp: bool = lt.i64 %start_pos, 0:i64
+  %bad_req: bool = or.bool %bad_np, %bad_sp
+  br %bad_req, exit_ok, check_bounds
+check_bounds:
+  %tot_need: i64 = add.i64 %n_prompt, %max_new
+  %too_long: bool = gt.i64 %tot_need, %max_seq
+  br %too_long, err_close(15:i64), read_prompt
+read_prompt:
+  %pbytes: i64 = shl.i64 %n_prompt, 3:i64
+  %rp_rc: i64 = call read_exact(0:i64, %prompt_buf, %pbytes)
+  %bad_rp: bool = ne.i64 %rp_rc, %pbytes
+  br %bad_rp, err_close(16:i64), run_prefill
+
+run_prefill:
+  %t_pre0: i64 = call clock_mono_ns()
+  call gpu_begin_large(%g)
+  br prefill_loop(0:i64, 0:i64)
+prefill_loop(%pi: i64, %cur_recs: i64):
+  %poff: i64 = shl.i64 %pi, 3:i64
+  %pp: ptr = ptradd.ptr %prompt_buf, %poff
+  %ptok: i64 = load.i64 %pp
+  %pi2: i64 = add.i64 %pi, 1:i64
+  %is_last: bool = eq.i64 %pi2, %n_prompt
+  %w_lg: i64 = zext.i64 %is_last
+  %next_recs: i64 = add.i64 %cur_recs, %recs_per_tok
+  %need_flush: bool = gt.i64 %next_recs, 2000:i64
+  br %need_flush, pre_flush(%pi, %ptok, %pi2, %w_lg), pre_queue(%pi, %ptok, %pi2, %w_lg, %cur_recs)
+pre_flush(%fpi: i64, %fptok: i64, %fpi2: i64, %fwlg: i64):
+  %fsrc: i64 = call gpu_submit(%g)
+  %fbad: bool = ne.i64 %fsrc, 0:i64
+  br %fbad, err_close(17:i64), pre_rebegin(%fpi, %fptok, %fpi2, %fwlg)
+pre_rebegin(%rpi: i64, %rptok: i64, %rpi2: i64, %rwlg: i64):
+  call gpu_begin_large(%g)
+  br pre_queue(%rpi, %rptok, %rpi2, %rwlg, 0:i64)
+pre_queue(%qpi: i64, %qptok: i64, %qpi2: i64, %qwlg: i64, %qrecs: i64):
+  %qpos: i64 = add.i64 %start_pos, %qpi
+  %qrc: i64 = call gpu_queue_forward_token(%rt, %qptok, %qpos, %qwlg)
+  %qrecs2: i64 = add.i64 %qrecs, %recs_per_tok
+  %pmore: bool = lt.i64 %qpi2, %n_prompt
+  br %pmore, prefill_loop(%qpi2, %qrecs2), prefill_maybe_copy
+prefill_maybe_copy:
+  br %is_step, prefill_copy_logits, prefill_submit
+prefill_copy_logits:
+  %sclc: i64 = call gpu_add_copy(%g, %haddr, %vlg, %vb0)
+  br prefill_submit
+prefill_submit:
+  %psrc: i64 = call gpu_submit(%g)
+  %pbad2: bool = ne.i64 %psrc, 0:i64
+  br %pbad2, err_close(18:i64), prefill_done
+prefill_done:
+  %t_pre1: i64 = call clock_mono_ns()
+  %prefill_ns: i64 = sub.i64 %t_pre1, %t_pre0
+  %t_dec0: i64 = call clock_mono_ns()
+  %not_step: bool = xor.bool %is_step, 1:bool
+  %want_dec: bool = gt.i64 %max_new, 0:i64
+  %has_gen: bool = and.bool %not_step, %want_dec
+  br %has_gen, decode_loop(0:i64, %n_prompt), decode_done(0:i64)
+
+decode_loop(%step: i64, %pos: i64):
+  %tok: i64 = load.i64 %hheap
+  %goff: i64 = shl.i64 %step, 3:i64
+  %gp: ptr = ptradd.ptr %gen_buf, %goff
+  store.i64 %gp, %tok
+  %cnt: i64 = add.i64 %step, 1:i64
+  %is_eos: bool = eq.i64 %tok, %eos_id
+  %at_lim: bool = ge.i64 %cnt, %max_new
+  %stop_now: bool = or.bool %is_eos, %at_lim
+  br %stop_now, decode_done(%cnt), decode_step(%cnt, %tok, %pos)
+decode_step(%cnt2: i64, %tok2: i64, %pos2: i64):
+  call gpu_begin_large(%g)
+  %drc: i64 = call gpu_queue_forward_token(%rt, %tok2, %pos2, 1:i64)
+  %dsrc: i64 = call gpu_submit(%g)
+  %dbad: bool = ne.i64 %dsrc, 0:i64
+  br %dbad, err_close(19:i64), decode_adv(%cnt2, %pos2)
+decode_adv(%cnt3: i64, %pos3: i64):
+  %pos4: i64 = add.i64 %pos3, 1:i64
+  br decode_loop(%cnt3, %pos4)
+
+decode_done(%n_gen: i64):
+  %t_dec1: i64 = call clock_mono_ns()
+  %decode_ns: i64 = sub.i64 %t_dec1, %t_dec0
+  %resp_hdr: ptr = alloca 24:i64
+  store.i64 %resp_hdr, %n_gen
+  %rh1: ptr = ptradd.ptr %resp_hdr, 8:i64
+  store.i64 %rh1, %prefill_ns
+  %rh2: ptr = ptradd.ptr %resp_hdr, 16:i64
+  store.i64 %rh2, %decode_ns
+  %wr0: i64 = call write_exact(1:i64, %resp_hdr, 24:i64)
+  %gb_out: i64 = shl.i64 %n_gen, 3:i64
+  %has_gout: bool = gt.i64 %gb_out, 0:i64
+  br %has_gout, write_gen, maybe_logits
+write_gen:
+  %wr1: i64 = call write_exact(1:i64, %gen_buf, %gb_out)
+  br maybe_logits
+maybe_logits:
+  br %is_step, wr_logits, maybe_dl_normal
+maybe_dl_normal:
+  %do_dl: bool = ne.i64 %dump_logits, 0:i64
+  br %do_dl, dl_logits, next_req
+dl_logits:
+  call gpu_begin(%g)
+  %dlc: i64 = call gpu_add_copy(%g, %haddr, %vlg, %vb0)
+  %dls: i64 = call gpu_submit(%g)
+  %dlbad: bool = ne.i64 %dls, 0:i64
+  br %dlbad, err_close(20:i64), wr_logits
+wr_logits:
+  %wr2: i64 = call write_exact(1:i64, %hheap, %vb0)
+  br next_req
+
+exit_ok:
+  call gpu_close(%g)
+  ret 0:i64
+err_close(%cc: i64):
+  call gpu_close(%g)
+  ret %cc
+err(%code: i64):
+  ret %code
+}

@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "eval_contaminated_do_not_train": true,
+  "purpose": "Forensic diagnostic archive of 6/8 compiling Rung-1 (rung1_cpu_q4_gemv_naive) failures from rai2_7b_v7k_true_s80 under opcode_type_ssa constrained decoding.",
+  "source_report": "results/rsi/rsi_ladder_live_v7k_s80.json",
+  "model": "checkpoints/rwtm/rai2_7b_v7k_true_s80.rwtm",
+  "rung_id": "rung1_cpu_q4_gemv_naive",
+  "total_candidates": 8,
+  "truncated_candidates": 2,
+  "compiling_candidates": 6,
+  "unique_compiling_bodies": 5,
+  "shared_bug_counts": {
+    "branches_to_zero_done_discarding_accumulators": 1,
+    "double_shift_8bits_per_step_no_word_reload": 2,
+    "flat_single_loop_no_block_nesting": 6,
+    "off_by_one_skips_i0": 1,
+    "oob_read_scales_f16_at_i2_equals_k_64": 3,
+    "reloads_word_without_lane_shift_reuses_nibble0": 4,
+    "scale_fma_acc_plus_acc_equals_scale_plus_1": 5,
+    "single_deferred_scale_ignores_64_elem_blocks": 6
+  },
+  "candidates": [
+    {
+      "candidate_index": 3,
+      "attempt": 1,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got -12.8936)",
+      "body_lines": 57,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "scale_fma_acc_plus_acc_equals_scale_plus_1",
+        "reloads_word_without_lane_shift_reuses_nibble0",
+        "off_by_one_skips_i0",
+        "single_deferred_scale_ignores_64_elem_blocks",
+        "flat_single_loop_no_block_nesting"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br scan(1:i64, %word0, %scale0, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32)\nscan(%i: i64, %prev_word: i64, %prev_scale: f32, %a0: f32, %a1: f32, %a2: f32, %a3: f32, %a4: f32, %a5: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %ln: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %prev_word, 4:i64\n  %nbits: i64 = and.i64 %prev_word, 15:i64\n  %q: i64 = sub.i64 %nbits, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d0: f32 = fma.f32 %qf, %v, %a0\n  %c4: i64 = and.i64 %ln, 4:i64\n  %lo_ok: bool = eq.i64 %c4, 0:i64\n  %lo_b: f32 = select.f32 %lo_ok, %d0, %a0\n  %c5: i64 = and.i64 %ln, 8:i64\n  %hi_ok: bool = eq.i64 %c5, 0:i64\n  %hi_b: f32 = select.f32 %hi_ok, %d0, %a0\n  %d1: f32 = fma.f32 %qf, %v, %a1\n  %d2: f32 = fma.f32 %qf, %v, %a2\n  %d3: f32 = fma.f32 %qf, %v, %a3\n  %d4: f32 = fma.f32 %qf, %v, %a4\n  %d5: f32 = fma.f32 %qf, %v, %a5\n  %w_i64: i64 = div.i64 %i, 8:i64\n  %w_off: i64 = mul.i64 %w_i64, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %w_off\n  %word: i64 = load32.i64 %wp\n  %b_i64: i64 = div.i64 %i, 64:i64\n  %so: i64 = mul.i64 %b_i64, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %sc: f32 = load16.f32 %sp\n  %i2: i64 = add.i64 %i, 1:i64\n  br scan(%i2, %word, %sc, %lo_b, %hi_b, %d1, %d2, %d3, %d4)\ndone:\n  %f0: f32 = fma.f32 %a0, %scale0, %a0\n  %f1: f32 = fma.f32 %a1, %scale0, %a1\n  %f2: f32 = fma.f32 %a2, %scale0, %a2\n  %f3: f32 = fma.f32 %a3, %scale0, %a3\n  %f4: f32 = fma.f32 %a4, %scale0, %a4\n  %f5: f32 = fma.f32 %a5, %scale0, %a5\n  ret %f0\n"
+    },
+    {
+      "candidate_index": 4,
+      "attempt": 1,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 0)",
+      "body_lines": 63,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "scale_fma_acc_plus_acc_equals_scale_plus_1",
+        "reloads_word_without_lane_shift_reuses_nibble0",
+        "branches_to_zero_done_discarding_accumulators",
+        "oob_read_scales_f16_at_i2_equals_k_64",
+        "single_deferred_scale_ignores_64_elem_blocks",
+        "flat_single_loop_no_block_nesting"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32, 0.0:f32)\nzero_done:\n  ret 0.0:f32\nloop(%i: i64, %word: i64, %scale: f32, %p0: f32, %p1: f32, %p2: f32, %p3: f32, %p4: f32, %p5: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d0: f32 = fma.f32 %qf, %v, %p0\n  %d1: f32 = fma.f32 %qf, %v, %p1\n  %d2: f32 = fma.f32 %qf, %v, %p2\n  %d3: f32 = fma.f32 %qf, %v, %p3\n  %d4: f32 = fma.f32 %qf, %v, %p4\n  %d5: f32 = fma.f32 %qf, %v, %p5\n  %w64: i64 = shr.i64 %word, 8:i64\n  %n6: i64 = and.i64 %w64, 15:i64\n  %q6: i64 = sub.i64 %n6, 8:i64\n  %qf6: f32 = sitofp.f32 %q6\n  %d6: f32 = fma.f32 %qf6, %v, %d0\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %word, 16:i64\n  %n7: i64 = and.i64 %w2, 15:i64\n  %q7: i64 = sub.i64 %n7, 8:i64\n  %qf7: f32 = sitofp.f32 %q7\n  %d7: f32 = fma.f32 %qf7, %v, %d1\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d0, %d1, %d2, %d3, %d4, %d5)\ndone:\n  %a0: f32 = fma.f32 %p0, %scale0, %p0\n  %a1: f32 = fma.f32 %p1, %scale0, %p1\n  %a2: f32 = fma.f32 %p2, %scale0, %p2\n  %a3: f32 = fma.f32 %p3, %scale0, %p3\n  %a4: f32 = fma.f32 %p4, %scale0, %p4\n  %a5: f32 = fma.f32 %p5, %scale0, %p5\n  br zero_done\n"
+    },
+    {
+      "candidate_index": 5,
+      "attempt": 2,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 4.77606)",
+      "body_lines": 34,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "double_shift_8bits_per_step_no_word_reload",
+        "single_deferred_scale_ignores_64_elem_blocks",
+        "flat_single_loop_no_block_nesting"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  br loop(%i2, %w2, %scale, %d)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, 0.0:f32\n  ret %af\n"
+    },
+    {
+      "candidate_index": 6,
+      "attempt": 2,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 10033)",
+      "body_lines": 46,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "scale_fma_acc_plus_acc_equals_scale_plus_1",
+        "reloads_word_without_lane_shift_reuses_nibble0",
+        "oob_read_scales_f16_at_i2_equals_k_64",
+        "single_deferred_scale_ignores_64_elem_blocks",
+        "flat_single_loop_no_block_nesting"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  %n2: i64 = and.i64 %w2, 15:i64\n  %q2: i64 = sub.i64 %n2, 8:i64\n  %qf2: f32 = sitofp.f32 %q2\n  %d2: f32 = fma.f32 %qf2, %v, %d\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d2)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\n"
+    },
+    {
+      "candidate_index": 7,
+      "attempt": 2,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 10033)",
+      "body_lines": 46,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "scale_fma_acc_plus_acc_equals_scale_plus_1",
+        "reloads_word_without_lane_shift_reuses_nibble0",
+        "oob_read_scales_f16_at_i2_equals_k_64",
+        "single_deferred_scale_ignores_64_elem_blocks",
+        "flat_single_loop_no_block_nesting"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  %n2: i64 = and.i64 %w2, 15:i64\n  %q2: i64 = sub.i64 %n2, 8:i64\n  %qf2: f32 = sitofp.f32 %q2\n  %d2: f32 = fma.f32 %qf2, %v, %d\n  %wi: i64 = div.i64 %i2, 8:i64\n  %wo: i64 = mul.i64 %wi, 4:i64\n  %wp: ptr = ptradd.ptr %w_q4, %wo\n  %wordn: i64 = load32.i64 %wp\n  %bi: i64 = div.i64 %i2, 64:i64\n  %so: i64 = mul.i64 %bi, 2:i64\n  %sp: ptr = ptradd.ptr %scales_f16, %so\n  %scn: f32 = load16.f32 %sp\n  br loop(%i2, %wordn, %scn, %d2)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\n"
+    },
+    {
+      "candidate_index": 8,
+      "attempt": 2,
+      "oracle_summary": "riginfer-rwt-q4-gemv-row: mismatch at {'case': 0, 'k': 64} (expected -1.07138, got 24.3193)",
+      "body_lines": 36,
+      "nibble_decode_correct": true,
+      "uses_simd": false,
+      "bug_tags": [
+        "double_shift_8bits_per_step_no_word_reload",
+        "flat_single_loop_no_block_nesting",
+        "scale_fma_acc_plus_acc_equals_scale_plus_1",
+        "single_deferred_scale_ignores_64_elem_blocks"
+      ],
+      "failed_body": "\nentry:\n  %empty: bool = le.i64 %k, 0:i64\n  br %empty, zero, init\nzero:\n  ret 0.0:f32\ninit:\n  %wi0: i64 = div.i64 0:i64, 8:i64\n  %wo0: i64 = mul.i64 %wi0, 4:i64\n  %wp0: ptr = ptradd.ptr %w_q4, %wo0\n  %word0: i64 = load32.i64 %wp0\n  %bi0: i64 = div.i64 0:i64, 64:i64\n  %so0: i64 = mul.i64 %bi0, 2:i64\n  %sp0: ptr = ptradd.ptr %scales_f16, %so0\n  %scale0: f32 = load16.f32 %sp0\n  br loop(0:i64, %word0, %scale0, 0.0:f32)\nloop(%i: i64, %word: i64, %scale: f32, %acc: f32):\n  %more: bool = lt.i64 %i, %k\n  br %more, step, done\nstep:\n  %l: i64 = rem.i64 %i, 8:i64\n  %sh: i64 = shr.i64 %word, 4:i64\n  %n: i64 = and.i64 %word, 15:i64\n  %q: i64 = sub.i64 %n, 8:i64\n  %qf: f32 = sitofp.f32 %q\n  %off: i64 = mul.i64 %i, 4:i64\n  %px: ptr = ptradd.ptr %x, %off\n  %v: f32 = load.f32 %px\n  %d: f32 = fma.f32 %qf, %v, %acc\n  %i2: i64 = add.i64 %i, 1:i64\n  %w2: i64 = shr.i64 %sh, 4:i64\n  br loop(%i2, %w2, %scale, %d)\ndone:\n  %af: f32 = fma.f32 %acc, %scale, %acc\n  ret %af\nzero_done:\n  ret 0.0:f32\n"
+    }
+  ]
+}

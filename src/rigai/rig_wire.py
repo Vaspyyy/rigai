@@ -114,10 +114,18 @@ def _infer_op_result_type(op: str) -> str:
         return "ptr"
     if op in ("sizeof", "global_id", "local_id", "group_id", "syscall", "cpu_dispatch", "spawn", "mxcsr_get"):
         return "i64"
+    if op in ("sg_lane", "sg_id", "sg_size"):
+        return "i32"
+    if op in ("sg_elect", "sg_any", "sg_all"):
+        return "bool"
     if "." in op:
         base, suf = op.split(".", 1)
         if base == "elem_ptr":
             return "ptr"
+        if base == "hsum":  # Wave-3 horizontal sum: vector in, lane scalar out
+            if suf not in _VEC_TYPES or suf == "u8x32":
+                raise RigSourceError(f"hsum has no '{suf}' form")
+            return suf[:3]
         if base in _CMP_OPS:
             return suf if suf in _VEC_TYPES else "bool"
         return suf
@@ -166,6 +174,8 @@ def _expected_literal_type_for_op(op: str, arg_idx: int) -> str | None:
         return suf if arg_idx == 1 else None
     if base in ("lds_load", "lds_store"):
         return "i32" if arg_idx == 0 else (suf if arg_idx == 1 else None)
+    if base == "sg_shuffle":
+        return "i32" if arg_idx == 1 else (suf if arg_idx == 0 else None)
     if base == "spec":
         return "i64" if arg_idx == 0 else suf
     if suf in ("i64", "i32", "f32", "f64", "bool"):
