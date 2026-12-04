@@ -934,3 +934,169 @@ def test_profile_guided_opt_builder_and_stage1_replay(tmp_path: Path) -> None:
     assert len(st_all.opt_families) == 6 and st_all.blocked_eval_similarity == 0
     with pytest.raises(ValueError, match="not an optimization pair"):
         build_profile_guided_opt_sft_records([rep[0]], tmp_path / "bad.jsonl")
+
+
+# ---------------------------------------------------------------------------
+# Builder 3: authentic Nano failure -> verified reference repair pairs
+# ---------------------------------------------------------------------------
+
+
+def _write_failures(path: Path, rows: list[dict]) -> Path:
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def _failure_row(rec: dict, body: str, **over) -> dict:
+    row = {
+        "prob_id": rec["prob_id"],
+        "task_id": rec["prob_id"],
+        "family": rec["family"],
+        "fn_name": rec["fn_name"],
+        "split": "train",
+        "failed_body": body,
+        "reason": "mismatch_2/4",
+        "source": "v72_crlvr_stateful_full_repair",
+    }
+    row.update(over)
+    return row
+
+
+def test_authentic_failure_to_ref_builder_pairs_and_rejects_noops(tmp_path: Path, monkeypatch) -> None:
+    from rigai import v73_trajectory_dataset as ds
+
+    monkeypatch.setattr(ds, "eval_structure_similarity", lambda body, hdr: (0.41, "riginfer_vec_dot_f32"))
+    rec = _fake_train_rec()
+    ref = rec["reference_body"]
+    nano = ref.replace("br %more, loop(%i2, %p2, %acc2), done(%acc2)", "br %more, loop(%i2, %p2, %acc), done(%acc)")
+    renamed_ref = ref.replace("%acc2", "%accZ")  # alpha-equivalent to the reference: a no-op pair
+    passing = ref.replace("%w: f32 = mul.f32 %v, %inv", "%w: f32 = mul.f32 %inv, %v")  # commuted: still correct
+    broken = nano.replace("ret %r", "ret %nope")
+    trace = "RigTrace buffer/kernel diagnostic:\n  diagnosis: actual==0.0 while expected!=0"
+
+    def fake_eval(r, body):
+        b = body.strip("\n")
+        if b in (ref, passing):
+            return OracleSummary(compile_ok=True, oracle_ok=True, cases_passed=4, cases_total=4,
+                                 passing_case_ids=("c0", "c1", "c2", "c3"), reason="ok"), PerfSummary()
+        if b == broken:
+            return OracleSummary(compile_ok=False, compile_error="undefined value %nope", reason="compile_fail"), PerfSummary()
+        if b == rec["stub_body"]:
+            return OracleSummary(compile_ok=True, cases_passed=1, cases_total=4, passing_case_ids=("c0",),
+                                 reason="mismatch_1/4"), PerfSummary()
+        return (
+            OracleSummary(compile_ok=True, cases_passed=1, cases_total=4, passing_case_ids=("c0",),
+                          first_failure=OracleCaseFailure("c1", "n=5", 2.5, 0.0, 2.5, 0.0),
+                          runtime_trace=trace, reason="mismatch_1/4"),
+            PerfSummary(),
+        )
+
+    fails = _write_failures(tmp_path / "f.jsonl", [
+        _failure_row(rec, nano),
+        _failure_row(rec, nano.replace("%acc2", "%acc_n")),  # alpha-duplicate of the first failure
+        _failure_row(rec, renamed_ref),
+        _failure_row(rec, passing),
+        _failure_row(rec, broken),
+        _failure_row(rec, nano, prob_id="unknown_task_0", task_id="unknown_task_0"),
+    ])
+    out = tmp_path / "auth.jsonl"
+    st = ds.build_authentic_failure_to_ref_sft(fails, [rec], out, evaluate_fn=fake_eval, val_families=frozenset())
+    assert (st.failures_read, st.failures_used, st.duplicate_failure, st.skipped_alpha_equivalent) == (6, 1, 1, 1)
+    assert (st.skipped_not_failing, st.skipped_compile_fail, st.missing_task) == (1, 1, 1)
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    assert st.records_written == len(rows) == 4 and st.rigpatch_records == 2 and st.full_repair_records == 2
+    fn_params = tuple((p[0], p[1]) for p in rec["params"])
+    for row in rows:
+        assert row["split"] == "train" and row["curriculum"] == "v7.3-authentic-failure-repair"
+        assert row["failure_source"] == "v72_crlvr_stateful_full_repair" and row["oracle_reason"] == "mismatch_1/4"
+        user, reply = row["messages"][1]["content"], row["messages"][2]["content"]
+        assert user.startswith(ds.build_task_user_prompt(rec, "", include_body=False))
+        assert "First failure [c1]" in user
+        assert ("RigTrace" in user) == (row["feedback_level"] == "L2_slice_trace")
+        shown = user.split("```rig\n", 1)[1].split("\n```", 1)[0]
+        if row["edit_style"] == "localized_patch":
+            shown = "\n".join(ln.split(": ", 1)[1] if ": " in ln else "" for ln in shown.splitlines())
+            pa = apply_localized_patch(shown, reply, fn_params=fn_params)
+            assert pa.ok and pa.patched_body == ref and not pa.alpha_equivalent  # lossless verified patch
+        else:
+            assert reply == f"```rig\n{ref}\n```"
+        assert shown.strip() == nano.strip()  # the REAL failing body is what the prompt shows
+        assert reply.strip() != f"```rig\n{nano.strip()}\n```"  # the reply never copies it
+
+    # A strict patch-ratio cap drops the rigpatch style but keeps the full repair.
+    st2 = ds.build_authentic_failure_to_ref_sft(fails, [rec], tmp_path / "a2.jsonl", evaluate_fn=fake_eval,
+                                                val_families=frozenset(), max_patch_lines_ratio=0.01)
+    assert st2.rigpatch_records == 0 and st2.patch_rejected == 1 and st2.full_repair_records == 2
+
+
+def test_authentic_failure_to_ref_builder_hard_refuses_eval_leakage(tmp_path: Path) -> None:
+    from rigai import v73_trajectory_dataset as ds
+    from rigai.kernel_curriculum_v71 import VAL_FAMILIES
+
+    val_fam = sorted(VAL_FAMILIES)[0]
+    assert val_fam in ds._all_val_families()
+    assert "opt_val_avx2_scale_relu" in ds._all_val_families()  # v7.2 val family is covered too
+    rec = _fake_train_rec()
+    calls: list[str] = []
+
+    def ev(r, b):
+        calls.append(b)
+        raise AssertionError("must refuse before any evaluation")
+
+    bad_rows = [
+        _failure_row(rec, _BUGGABLE_BODY, split="val"),
+        _failure_row(rec, _BUGGABLE_BODY, split=""),
+        _failure_row(rec, _BUGGABLE_BODY, fn_name="riginfer_rwt_q4_gemv_row"),
+        _failure_row(rec, _BUGGABLE_BODY, family=val_fam),
+        _failure_row(rec, _BUGGABLE_BODY, family="opt_avx2_dot_vec8"),
+        _failure_row(rec, _BUGGABLE_BODY, fn_name="opt_avx2_axpby_vec8_3"),
+        _failure_row(rec, _BUGGABLE_BODY, eval_contaminated_do_not_train=True),
+    ]
+    for i, row in enumerate(bad_rows):
+        out = tmp_path / f"o{i}.jsonl"
+        with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+            ds.build_authentic_failure_to_ref_sft(_write_failures(tmp_path / f"f{i}.jsonl", [_failure_row(rec, "entry:\n  ret 1.0:f32"), row]),
+                                                  [rec], out, evaluate_fn=ev)
+        assert not out.exists()
+    # A leaking reference TASK is refused just as hard as a leaking failure row.
+    good = _write_failures(tmp_path / "g.jsonl", [_failure_row(rec, "entry:\n  ret 1.0:f32")])
+    for bad_task in (_fake_train_rec(split="val"), _fake_train_rec(family="opt_avx2_axpby_vec8"), _fake_train_rec(family=val_fam)):
+        with pytest.raises(ValueError, match="EVAL LEAKAGE BLOCKED"):
+            ds.build_authentic_failure_to_ref_sft(good, [bad_task], tmp_path / "t.jsonl", evaluate_fn=ev)
+    assert not calls
+
+
+def test_authentic_failure_to_ref_builder_with_real_rigc(tmp_path: Path) -> None:
+    from rigai.kernel_curriculum_v71 import resolve_rigc_bin
+    from rigai.v73_trajectory_dataset import (
+        build_authentic_failure_to_ref_sft,
+        load_v7x_train_reference_tasks,
+        make_rigc_evaluator,
+    )
+
+    wave3 = Path("/home/ransom/.t3/worktrees/rigc/coevolution-wave3-overnight/build/rigc")
+    rigc = wave3 if wave3.is_file() else Path(resolve_rigc_bin(None))
+    if not rigc.is_file():
+        pytest.skip("rigc not available")
+    rec = load_v7x_train_reference_tasks(families=("opt_gpu_vec4_affine",), per_family=1, include_kernels=True)[0]
+    ref = rec["reference_body"].strip("\n")
+    off_line = next(ln for ln in ref.splitlines() if "shl.i64" in ln and "%off" in ln.split("=")[0])
+    base_v = off_line.split("shl.i64 ")[1].split(",")[0].strip()
+    # The authentic v7.2 Nano bug: element index used as the raw ptradd byte offset (real SIGSEGV).
+    nano = "\n".join(ln.replace("%off", base_v) for ln in ref.splitlines() if ln != off_line)
+    fails = _write_failures(tmp_path / "f.jsonl", [_failure_row(rec, nano, reason="run_fail_rc-11")])
+    ev = make_rigc_evaluator(rigc)
+    out = tmp_path / "real_auth.jsonl"
+    st = build_authentic_failure_to_ref_sft(fails, [rec], out, evaluate_fn=ev)
+    assert st.failures_used == 1 and st.records_written >= 2
+    assert st.by_oracle_reason and next(iter(st.by_oracle_reason)).startswith("run_fail")
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    styles = {r["edit_style"] for r in rows}
+    assert "full_repair" in styles and "localized_patch" in styles  # 1-line fix: patch ratio well under 0.65
+    for row in rows:
+        user = row["messages"][1]["content"]
+        assert "Runtime failure" in user and row["eval_similarity_max"] < 0.80
+        if rigc == wave3:
+            assert "[segfault fault_addr=" in user  # real Wave-3 rich runtime JSON reaches the prompt
+        if row["edit_style"] == "full_repair":
+            body = row["messages"][2]["content"].split("```rig\n", 1)[1].rsplit("\n```", 1)[0]
+            assert ev(rec, body)[0].oracle_ok

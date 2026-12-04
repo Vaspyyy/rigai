@@ -1075,3 +1075,235 @@ def build_profile_guided_opt_sft_records(
         replay_families=replay_counts,
         records_written=len(records),
     )
+
+
+# ---------------------------------------------------------------------------
+# Builder 3: authentic Nano failure -> verified reference repair pairs (train only)
+# ---------------------------------------------------------------------------
+
+# Families whose slow baselines are near-copies of Stage-1 eval references (see
+# `build_profile_guided_opt_sft_records`): never used as authentic-failure repair targets.
+AUTHENTIC_FAILURE_BLOCKED_FAMILIES: frozenset[str] = frozenset({"opt_avx2_dot_vec8", "opt_avx2_axpby_vec8"})
+
+
+def _all_val_families() -> frozenset[str]:
+    """Every validation family of the v7.1 kernel bank and the v7.2 optimization-pair bank."""
+    from rigai.kernel_curriculum_v71 import VAL_FAMILIES
+    from rigai.opt_pair_curriculum_v72 import generate_v72_opt_pairs
+
+    return frozenset(VAL_FAMILIES) | frozenset(s.family for s in generate_v72_opt_pairs() if s.split == "val")
+
+
+def assert_authentic_failure_leak_free(row: dict[str, Any], val_families: frozenset[str]) -> None:
+    """HARD block a failure row (or its task) that is not a plain train-split, eval-safe record."""
+    assert_train_task_leak_free(row)
+    fam = str(row.get("family", ""))
+    fn = str(row.get("fn_name", ""))
+    if fam in val_families:
+        raise ValueError(f"EVAL LEAKAGE BLOCKED: {row.get('prob_id')} belongs to val family {fam}")
+    if fam in AUTHENTIC_FAILURE_BLOCKED_FAMILIES or any(fn.startswith(b) for b in AUTHENTIC_FAILURE_BLOCKED_FAMILIES):
+        raise ValueError(f"EVAL LEAKAGE BLOCKED: {row.get('prob_id')} ({fam}) is a near-copy of a Stage-1 eval reference")
+
+
+@dataclass(frozen=True)
+class AuthenticFailurePairStats:
+    failures_read: int
+    failures_used: int
+    missing_task: int
+    duplicate_failure: int
+    skipped_ref_failed: int
+    skipped_not_failing: int  # the stored body now compiles AND passes (stale row)
+    skipped_compile_fail: int
+    skipped_alpha_equivalent: int
+    blocked_eval_similarity: int
+    records_written: int
+    rigpatch_records: int
+    full_repair_records: int
+    patch_rejected: int
+    duplicate_level_skipped: int
+    by_oracle_reason: dict[str, int]
+    by_feedback_level: dict[str, int]
+
+
+def build_authentic_failure_to_ref_sft(
+    failures_jsonl: Path,
+    tasks: Sequence[dict[str, Any]],
+    out_jsonl: Path,
+    *,
+    evaluate_fn: EvalFn,
+    feedback_levels: Sequence[str] = ("L1_concise", "L2_slice_trace"),
+    styles: Sequence[str] = ("rigpatch", "full"),
+    max_patch_lines_ratio: float = 0.65,
+    similarity_limit: float = EVAL_SIMILARITY_LIMIT,
+    min_speedup_x: float = BudgetCap().min_speedup_x,
+    max_workers: int = 2,
+    val_families: frozenset[str] | None = None,
+) -> AuthenticFailurePairStats:
+    """Pair every REAL Nano compiling-but-failing train body with its verified `reference_body`.
+
+    Each failure row (`prob_id`, `failed_body`, `split`, `family`, `fn_name`, `source`) is matched to
+    its train reference task. The failing body is re-run through `evaluate_fn` (real `rigc
+    --stack-guard` + native oracle + `capture_buffer_oracle_trace`), so the prompt carries the
+    authentic, current diagnostic (incl. Wave-3 `stack_smash` / `segfault` JSON). The reply is the
+    full verified reference (`full_repair`) and, when the minimal patch touches at most
+    `max_patch_lines_ratio` of the lines, a lossless verified ```rigpatch```.
+
+    HARD refuses (raises `ValueError`) any row or task with `split != "train"`, a val family,
+    a `riginfer_*` / sealed eval name, or the `opt_avx2_{dot,axpby}_vec8` families. Alpha-equivalent
+    no-op pairs (failure == reference up to renaming) are rejected.
+    """
+    for st in styles:
+        if st not in ("rigpatch", "full"):
+            raise ValueError(f"unknown style {st!r}")
+    vfams = val_families if val_families is not None else _all_val_families()
+    rows = [json.loads(ln) for ln in Path(failures_jsonl).read_text(encoding="utf-8").splitlines() if ln.strip()]
+    # Refuse the whole build before any evaluation if a single row or task is not train-safe.
+    for row in rows:
+        assert_authentic_failure_leak_free(row, vfams)
+    by_id: dict[str, dict[str, Any]] = {}
+    for rec in tasks:
+        assert_authentic_failure_leak_free(rec, vfams)
+        by_id[str(rec["prob_id"])] = rec
+
+    records: list[dict[str, Any]] = []
+    n_used = n_missing = n_dup = n_ref_fail = n_not_fail = n_cfail = n_alpha = n_sim = 0
+    n_patch = n_full = n_patch_rej = n_dup_level = 0
+    by_reason: dict[str, int] = {}
+    by_level: dict[str, int] = {}
+    ref_ok_cache: dict[str, OracleSummary] = {}
+    stub_cache: dict[str, OracleSummary] = {}
+    seen_alpha: set[tuple[str, str]] = set()
+
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        for row in rows:
+            rec = by_id.get(str(row.get("prob_id")))
+            if rec is None:
+                n_missing += 1
+                continue
+            if rec.get("fn_name") != row.get("fn_name") or rec.get("family") != row.get("family"):
+                raise ValueError(f"failure row {row.get('prob_id')} does not match its task's fn_name/family")
+            fn_params = tuple((p[0], p[1]) for p in rec["params"])
+            ref = (rec.get("reference_body") or "").strip("\n")
+            failed = str(row.get("failed_body") or "").strip("\n")
+            if not ref.startswith("entry:"):
+                n_ref_fail += 1
+                continue
+            f_alpha = _alpha_normalize_rig_body(failed, fn_params)
+            if f_alpha == _alpha_normalize_rig_body(ref, fn_params):
+                n_alpha += 1
+                continue
+            key = (str(rec["prob_id"]), f_alpha)
+            if key in seen_alpha:
+                n_dup += 1
+                continue
+            seen_alpha.add(key)
+            sim, _ = max_eval_similarity(rec, [ref, failed])
+            if sim >= similarity_limit:
+                n_sim += 1
+                continue
+
+            pid = str(rec["prob_id"])
+            stub = (rec.get("stub_body") or rec.get("baseline_body") or "entry:\n  ret").strip("\n")
+            f_fail = pool.submit(evaluate_fn, rec, failed)
+            if pid not in ref_ok_cache:
+                f_ref, f_stub = pool.submit(evaluate_fn, rec, ref), pool.submit(evaluate_fn, rec, stub)
+                ref_ok_cache[pid], stub_cache[pid] = f_ref.result()[0], f_stub.result()[0]
+            bug_o, _ = f_fail.result()
+            if not ref_ok_cache[pid].oracle_ok:
+                n_ref_fail += 1
+                continue
+            if not bug_o.compile_ok:
+                n_cfail += 1
+                continue
+            if bug_o.oracle_ok:
+                n_not_fail += 1
+                continue
+            n_used += 1
+            by_reason[bug_o.reason] = by_reason.get(bug_o.reason, 0) + 1
+            lin = CandidateLineage(
+                task_id=pid,
+                fn_name=rec["fn_name"],
+                fn_params=fn_params,
+                baseline_body=stub,
+                baseline_oracle=stub_cache[pid],
+                split="train",
+                family=str(rec.get("family", "unknown")),
+            )
+            node = lin.add_candidate("c0", failed, bug_o, edit_mode="full_rewrite")
+            for style in styles:
+                if style == "rigpatch":
+                    reply = _verified_patch_reply(failed, ref, fn_params, max_patch_lines_ratio)
+                    if reply is None:
+                        n_patch_rej += 1
+                        continue
+                else:
+                    reply = f"```rig\n{ref}\n```"
+                emitted: set[str] = set()
+                for level in feedback_levels:
+                    nv = _node_at_level(node, level)
+                    lvl, diag = build_progressive_feedback(
+                        nv,
+                        parent=lin.root,
+                        min_speedup_x=min_speedup_x,
+                        is_gpu=bool(rec.get("is_kernel")),
+                        localized_patch=(style == "rigpatch"),
+                        profile_guided=True,
+                    )
+                    diag_body = diag.split("\n\n", 1)[1] if "\n\n" in diag else diag
+                    if diag_body in emitted:
+                        n_dup_level += 1
+                        continue
+                    emitted.add(diag_body)
+                    if style == "rigpatch":
+                        n_patch += 1
+                    else:
+                        n_full += 1
+                    by_level[lvl] = by_level.get(lvl, 0) + 1
+                    records.append(
+                        {
+                            "curriculum": "v7.3-authentic-failure-repair",
+                            "task_id": pid,
+                            "family": rec.get("family", "unknown"),
+                            "fn_name": rec["fn_name"],
+                            "split": "train",
+                            "failure_source": row.get("source", ""),
+                            "source_curriculum": rec.get("curriculum", ""),
+                            "edit_style": "localized_patch" if style == "rigpatch" else "full_repair",
+                            "feedback_level": lvl,
+                            "oracle_reason": bug_o.reason,
+                            "repair_changes_code": True,
+                            "repair_oracle_ok": True,
+                            "eval_similarity_max": round(sim, 4),
+                            "messages": [
+                                {"role": "system", "content": SYSTEM_PROMPT_V3_COMPACT},
+                                {
+                                    "role": "user",
+                                    "content": build_task_user_prompt(rec, failed, include_body=False) + "\n\n" + diag,
+                                },
+                                {"role": "assistant", "content": reply},
+                            ],
+                        }
+                    )
+
+    out_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with out_jsonl.open("w", encoding="utf-8") as fh:
+        for r in records:
+            fh.write(json.dumps(r) + "\n")
+    return AuthenticFailurePairStats(
+        failures_read=len(rows),
+        failures_used=n_used,
+        missing_task=n_missing,
+        duplicate_failure=n_dup,
+        skipped_ref_failed=n_ref_fail,
+        skipped_not_failing=n_not_fail,
+        skipped_compile_fail=n_cfail,
+        skipped_alpha_equivalent=n_alpha,
+        blocked_eval_similarity=n_sim,
+        records_written=len(records),
+        rigpatch_records=n_patch,
+        full_repair_records=n_full,
+        patch_rejected=n_patch_rej,
+        duplicate_level_skipped=n_dup_level,
+        by_oracle_reason=by_reason,
+        by_feedback_level=by_level,
+    )

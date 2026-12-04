@@ -20,6 +20,7 @@ from __future__ import annotations
 import concurrent.futures
 import difflib
 import json
+import math
 import re
 import tempfile
 import threading
@@ -1224,6 +1225,562 @@ _STRIDE_SWAPS: dict[int, tuple[int, ...]] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Failure-signature-guided general rescue operators (pure IR structure + diagnostics)
+#
+# Every operator below reads ONLY the typed-SSA structure of the body (CFG, dominators, def/use
+# chains, opcodes, literal operands) and the generic oracle / compiler / stack-guard failure
+# signature. None of them look at function names, task ids or benchmark-specific constants.
+# ---------------------------------------------------------------------------
+
+_GUARD_JSON_RE = re.compile(r"\{[^{}]*\"err\"\s*:\s*\"(?:stack_smash|segfault)\"[^{}]*\}")
+_GUARD_BRACKET_RE = re.compile(r"\[(stack_smash|segfault)\b([^\]]*)\]")
+_SIMD_MEM_RE = re.compile(r"\b(?:load|store|loadu|storeu)\.(?:f32|i32)x(4|8)\b")
+_BR_BARE_RE = re.compile(r"^\s+br\s+([A-Za-z_][A-Za-z0-9_]*)\s*$")
+_SIMPLE_RATIOS: tuple[float, ...] = (2.0, 0.5, 4.0, 0.25, 8.0, 0.125, -1.0, -2.0, -0.5)
+_LOOP_CMP_TIGHTEN: dict[str, str] = {"le": "lt", "ge": "gt", "ule": "ult", "uge": "ugt"}
+_ACC_OPS = frozenset({"add", "sub", "mul", "fma", "max", "min", "umax", "umin", "or", "xor", "and"})
+
+
+def parse_runtime_guard_diagnostic(text: str | None) -> dict[str, Any] | None:
+    """Parse Wave-3 `rigc --stack-guard` runtime JSON (`stack_smash` / `segfault`) from feedback text.
+
+    Accepts the raw stderr JSON line (`{"err":"stack_smash","buf_size":N,"smash_offset":M,...}`) or the
+    evaluator's bracketed rendering (`[stack_smash fn=.. buf_size=N smash_offset=M ...]`).
+    """
+    if not text:
+        return None
+    for m in _GUARD_JSON_RE.finditer(text):
+        try:
+            d = json.loads(m.group(0))
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            return d
+    bm = _GUARD_BRACKET_RE.search(text)
+    if bm:
+        d2: dict[str, Any] = {"err": bm.group(1)}
+        for k, v in re.findall(r"([A-Za-z_]+)=(\S+)", bm.group(2)):
+            d2[k] = int(v) if re.fullmatch(r"-?\d+", v) else v
+        return d2
+    return None
+
+
+def _as_float(v: Any) -> float | None:
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            return float(v.strip())
+        except ValueError:
+            return None
+    return None
+
+
+@dataclass(frozen=True)
+class FailureSignature:
+    """Generic oracle/runtime failure signature that steers mutation priorities."""
+
+    crash: bool = False  # any memory crash (stack-guard smash, SIGABRT guard byte, SIGSEGV)
+    stack_smash: bool = False
+    segfault: bool = False
+    timeout: bool = False
+    zero_output: bool = False  # actual == 0 while expected != 0
+    expected_zero: bool = False  # expected == 0 while actual != 0 (missing clamp / ReLU / guard)
+    nan_output: bool = False
+    ratio: float | None = None  # actual / expected snapped to a simple power of two or -1
+    overrun_bytes: int | None = None  # stack_smash: smash_offset - buf_size
+    guard: dict[str, Any] | None = None
+
+
+def classify_failure_signature(
+    failure_kind: str | None,
+    expected: Any = None,
+    actual: Any = None,
+    summary: str | None = None,
+    diagnostic: dict[str, Any] | None = None,
+) -> FailureSignature:
+    text = summary or ""
+    low = text.lower()
+    guard = diagnostic if (isinstance(diagnostic, dict) and diagnostic.get("err") in ("stack_smash", "segfault")) else None
+    guard = guard or parse_runtime_guard_diagnostic(text)
+    g_err = guard.get("err") if guard else None
+    rc_m = re.search(r"(?:exit(?:ed)?(?: with code)?|code|exit=|rc=?)\s*=?\s*(-?\d+)", low)
+    rc = int(rc_m.group(1)) if rc_m else None
+    stack_smash = g_err == "stack_smash" or rc in (134, -6) or "sigabrt" in low or "stack_smash" in low
+    segfault = g_err == "segfault" or rc in (139, -11) or "sigsegv" in low or "segfault" in low
+    timeout = "timed out" in low or "timeout" in low or (failure_kind or "") == "timeout"
+    overrun: int | None = None
+    if guard and isinstance(guard.get("buf_size"), int) and isinstance(guard.get("smash_offset"), int):
+        overrun = int(guard["smash_offset"]) - int(guard["buf_size"])
+
+    e, a = _as_float(expected), _as_float(actual)
+    nan_out = a is not None and math.isnan(a)
+    finite = e is not None and a is not None and math.isfinite(e) and math.isfinite(a)
+    zero_out = finite and a == 0.0 and e != 0.0
+    exp_zero = finite and e == 0.0 and a != 0.0
+    ratio: float | None = None
+    if finite and e != 0.0 and a != 0.0:
+        r = a / e
+        for k in _SIMPLE_RATIOS:
+            if abs(r - k) <= 2e-3 * max(1.0, abs(k)):
+                ratio = k
+                break
+    return FailureSignature(
+        crash=stack_smash or segfault,
+        stack_smash=stack_smash,
+        segfault=segfault,
+        timeout=timeout,
+        zero_output=zero_out,
+        expected_zero=exp_zero,
+        nan_output=nan_out,
+        ratio=ratio,
+        overrun_bytes=overrun,
+        guard=guard,
+    )
+
+
+@dataclass(frozen=True)
+class _CfgInfo:
+    labels: tuple[str, ...]  # block labels in textual order (index 0 = entry)
+    start: dict[str, int]  # label -> header line index
+    end: dict[str, int]  # label -> last line index (inclusive)
+    succs: dict[str, tuple[str, ...]]
+    dom: dict[str, frozenset[str]]  # label -> set of labels dominating it (incl. itself)
+    in_loop: frozenset[str]  # labels that lie on a CFG cycle
+
+
+def _br_targets(line: str) -> list[str]:
+    brm = _BR_COND_RE.match(line)
+    if brm:
+        return [re.match(r"[A-Za-z_][A-Za-z0-9_]*", brm.group(g)).group(0) for g in ("t1", "t2")]  # type: ignore[union-attr]
+    ubm = _BR_UNCOND_RE.match(line)
+    if ubm:
+        return [ubm.group("target")]
+    bb = _BR_BARE_RE.match(line)
+    if bb:
+        return [bb.group(1)]
+    return []
+
+
+def _build_cfg(lines: list[str]) -> _CfgInfo | None:
+    labels: list[str] = []
+    start: dict[str, int] = {}
+    for i, ln in enumerate(lines):
+        bm = _BLOCK_HDR_RE.match(ln)
+        if bm:
+            lab = bm.group("label")
+            if lab in start:
+                return None
+            labels.append(lab)
+            start[lab] = i
+    if not labels or start[labels[0]] != 0:
+        return None
+    end: dict[str, int] = {}
+    for k, lab in enumerate(labels):
+        end[lab] = (start[labels[k + 1]] - 1) if k + 1 < len(labels) else len(lines) - 1
+    succs: dict[str, tuple[str, ...]] = {}
+    for lab in labels:
+        ts: list[str] = []
+        for i in range(start[lab] + 1, end[lab] + 1):
+            for t in _br_targets(lines[i]):
+                if t in start and t not in ts:
+                    ts.append(t)
+        succs[lab] = tuple(ts)
+    preds: dict[str, list[str]] = {lab: [] for lab in labels}
+    for lab, ts in succs.items():
+        for t in ts:
+            preds[t].append(lab)
+    # Reachable set from entry
+    reach: set[str] = set()
+    stack = [labels[0]]
+    while stack:
+        cur = stack.pop()
+        if cur in reach:
+            continue
+        reach.add(cur)
+        stack.extend(succs[cur])
+    all_set = frozenset(labels)
+    dom: dict[str, frozenset[str]] = {lab: all_set for lab in labels}
+    dom[labels[0]] = frozenset({labels[0]})
+    changed = True
+    while changed:
+        changed = False
+        for lab in labels[1:]:
+            ps = [p for p in preds[lab] if p in reach]
+            new = frozenset({lab}) | (frozenset.intersection(*(dom[p] for p in ps)) if ps else frozenset())
+            if new != dom[lab]:
+                dom[lab] = new
+                changed = True
+    in_loop: set[str] = set()
+    for lab in labels:
+        seen_l: set[str] = set()
+        st = list(succs[lab])
+        while st:
+            cur = st.pop()
+            if cur == lab:
+                in_loop.add(lab)
+                break
+            if cur in seen_l:
+                continue
+            seen_l.add(cur)
+            st.extend(succs[cur])
+    return _CfgInfo(tuple(labels), start, end, succs, dom, frozenset(in_loop))
+
+
+def _label_of_line(cfg: _CfgInfo, idx: int) -> str:
+    cur = cfg.labels[0]
+    for lab in cfg.labels:
+        if cfg.start[lab] <= idx:
+            cur = lab
+        else:
+            break
+    return cur
+
+
+def _line_uses(line: str) -> list[str]:
+    """SSA values READ by a body line (block-header parameter declarations are not uses)."""
+    if _BLOCK_HDR_RE.match(line):
+        return []
+    am = _ASSIGN_RE.match(line)
+    if am:
+        return _VAL_RE.findall(am.group("rhs"))
+    return _VAL_RE.findall(line)
+
+
+def _def_use_maps(lines: list[str]) -> tuple[dict[str, int], dict[str, list[int]]]:
+    defs: dict[str, int] = {}
+    uses: dict[str, list[int]] = {}
+    for i, ln in enumerate(lines):
+        bm = _BLOCK_HDR_RE.match(ln)
+        if bm:
+            if bm.group("params"):
+                for pn, _pt in _PARAM_DECL_RE.findall(bm.group("params")):
+                    defs.setdefault(pn, i)
+            continue
+        am = _ASSIGN_RE.match(ln)
+        if am:
+            defs.setdefault(am.group("lhs"), i)
+        for v in _line_uses(ln):
+            lst = uses.setdefault(v, [])
+            if i not in lst:
+                lst.append(i)
+    return defs, uses
+
+
+def _dominates_line(cfg: _CfgInfo, def_idx: int, use_idx: int) -> bool:
+    d_lab, u_lab = _label_of_line(cfg, def_idx), _label_of_line(cfg, use_idx)
+    if d_lab == u_lab:
+        return def_idx < use_idx
+    return d_lab in cfg.dom[u_lab]
+
+
+def _zero_for_type(ty: str) -> str | None:
+    if ty in ("f32", "f64"):
+        return f"0.0:{ty}"
+    if ty in ("i64", "i32"):
+        return f"0:{ty}"
+    return None
+
+
+def _signature_guided_mutations(
+    lines: list[str],
+    header_params: dict[str, str],
+    val_types: dict[str, str],
+    sig: FailureSignature,
+    emit: Any,
+) -> None:
+    """Emit high-priority, strictly general rescue mutations steered by the failure signature.
+
+    Runs BEFORE the generic tiers so a matching signature claims the (deduplicated) candidate with
+    its boosted priority. Inserted helper values use fresh `%__rsN` names.
+    """
+    cfg = _build_cfg(lines)
+    if cfg is None:
+        return
+    defs, uses = _def_use_maps(lines)
+    used_names: set[str] = set(val_types) | set(header_params)
+    for ln in lines:
+        used_names.update(_VAL_RE.findall(ln))
+
+    def _fresh() -> str:
+        return _fresh_name(used_names, "%__rs")
+
+    assigns: dict[int, tuple[str, str, str, str, list[str], str]] = {}
+    for i, ln in enumerate(lines):
+        am = _ASSIGN_RE.match(ln)
+        if not am:
+            continue
+        op_m = _OP_RHS_RE.match(am.group("rhs"))
+        if not op_m:
+            continue
+        op_full = op_m.group("op")
+        assigns[i] = (am.group("indent"), am.group("lhs"), am.group("ty"), op_full, _split_top_args(op_m.group("args") or ""), op_full.partition(".")[0])
+
+    def _set_assign(nl: list[str], i: int, op_full: str, args: list[str]) -> None:
+        ind, lhs, ty, _o, _a, _b = assigns[i]
+        nl[i] = f"{ind}{lhs}: {ty} = {op_full} {', '.join(args)}"
+
+    def _insert_before(nl: list[str], ins: dict[int, list[str]]) -> list[str]:
+        out: list[str] = []
+        for k, ln in enumerate(nl):
+            out.extend(ins.get(k, ()))
+            out.append(ln)
+        return out
+
+    # -------- 1. Dead accumulator: `%acc2 = op %acc, ...` never used while `%acc` flows on --------
+    for i, (_ind, lhs, ty, _op, args, base) in assigns.items():
+        if uses.get(lhs) or base not in _ACC_OPS:
+            continue
+        for y in dict.fromkeys(a for a in args if a.startswith("%")):
+            if y == lhs or val_types.get(y) != ty:
+                continue
+            targets = [
+                j for j in uses.get(y, ())
+                if j > i and not _ASSIGN_RE.match(lines[j]) and _dominates_line(cfg, i, j)
+                and (_br_targets(lines[j]) or _RET_RE.match(lines[j]))
+            ]
+            if not targets:
+                continue
+            nl = list(lines)
+            for j in targets:
+                nl[j] = _replace_word_val(nl[j], y, lhs)
+            prio = 1 if sig.zero_output else (3 if sig.ratio is not None else 5)
+            emit(f"dead_acc:{y}->{lhs}@L{i+1}", nl, tuple(sorted({i + 1, *(j + 1 for j in targets)})), prio)
+
+    # -------- 2. Dead value revival: a computed/loaded int never used replaces a constant scale --------
+    for i, (_ind, lhs, ty, _op, _args, base) in assigns.items():
+        if uses.get(lhs) or ty not in ("i64", "i32") or base in _CMP_OPS:
+            continue
+        n_emit = 0
+        for j, (_ind2, _lhs2, ty2, op2, args2, base2) in assigns.items():
+            if n_emit >= 4 or j <= i or ty2 != ty or not _dominates_line(cfg, i, j):
+                continue
+            if base2 in ("shl", "mul") and len(args2) == 2 and _INT_LIT_RE.fullmatch(args2[1]):
+                nl = list(lines)
+                _set_assign(nl, j, f"mul.{ty}", [args2[0], lhs])
+                emit(f"dead_value_revive:{base2}_const->mul_{lhs}@L{j+1}", nl, (i + 1, j + 1), 4 if not sig.crash else 6)
+                n_emit += 1
+
+    # -------- 3. OOB crash repairs: bound tightening, SIMD tail masking, byte-stride halving --------
+    simd_widths = sorted({int(m.group(1)) for ln in lines for m in _SIMD_MEM_RE.finditer(ln)})
+    # smash_offset == buf_size means the very first byte past the buffer: a classic tail overrun.
+    small_overrun = sig.overrun_bytes is not None and 0 <= sig.overrun_bytes <= 32
+    if sig.crash or sig.timeout:
+        for i, (_ind, _lhs, _ty, op_full, args, base) in assigns.items():
+            suf = op_full.partition(".")[2]
+            if base in _LOOP_CMP_TIGHTEN and suf in ("i64", "i32") and _label_of_line(cfg, i) in cfg.in_loop:
+                nl = list(lines)
+                _set_assign(nl, i, f"{_LOOP_CMP_TIGHTEN[base]}.{suf}", args)
+                emit(f"oob_tighten:{base}->{_LOOP_CMP_TIGHTEN[base]}@L{i+1}", nl, (i + 1,), 1 if (sig.crash and not simd_widths) else 3)
+    if sig.crash and simd_widths:
+        for i, (ind, _lhs, _ty, op_full, args, base) in assigns.items():
+            suf = op_full.partition(".")[2]
+            if base not in ("lt", "le", "ult", "ule") or suf != "i64" or len(args) != 2:
+                continue
+            idx_v, bound = args
+            if not bound.startswith("%") or not idx_v.startswith("%"):
+                continue
+            for w in simd_widths:
+                prio = 1 if small_overrun else 2
+                m_name = _fresh()
+                nl = list(lines)
+                _set_assign(nl, i, op_full, [idx_v, m_name])
+                nl = _insert_before(nl, {i: [f"{ind}{m_name}: i64 = and.i64 {bound}, {-w}:i64"]})
+                emit(f"simd_bound_mask:{bound}&-{w}@L{i+1}", nl, (i + 1,), prio)
+                a_name = _fresh()
+                nl = list(lines)
+                strict = base in ("lt", "ult")
+                cmp_op = ("ule" if base.startswith("u") else "le") if strict else base
+                _set_assign(nl, i, f"{cmp_op}.i64", [a_name, bound])
+                nl = _insert_before(nl, {i: [f"{ind}{a_name}: i64 = add.i64 {idx_v}, {w}:i64"]})
+                emit(f"simd_bound_lookahead:{idx_v}+{w}<={bound}@L{i+1}", nl, (i + 1,), prio + 1)
+
+    ptradd_offsets: dict[str, list[int]] = {}
+    for i, (_ind, _lhs, ty, op_full, args, _base) in assigns.items():
+        if op_full == "ptradd.ptr" and len(args) == 2 and args[1].startswith("%"):
+            ptradd_offsets.setdefault(args[1], []).append(i)
+    if sig.crash or sig.ratio is not None:
+        too_big = sig.crash or (sig.ratio is not None and abs(sig.ratio) > 1.0)
+        halving: list[tuple[int, list[str], str]] = []
+        for off_v in ptradd_offsets:
+            d = defs.get(off_v)
+            if d is None or d not in assigns:
+                continue
+            _ind, _lhs, ty, op_full, args, base = assigns[d]
+            if len(args) != 2:
+                continue
+            lm = _INT_LIT_RE.fullmatch(args[1])
+            if not lm:
+                continue
+            k = int(lm.group(1))
+            if base == "shl" and 1 <= k <= 4:
+                new_k = k - 1 if too_big else k + 1
+                halving.append((d, [args[0], f"{new_k}:{lm.group(2)}"], f"shl{k}->{new_k}"))
+            elif base == "mul" and k in (2, 4, 8, 16):
+                new_k = k // 2 if too_big else k * 2
+                halving.append((d, [args[0], f"{new_k}:{lm.group(2)}"], f"mul{k}->{new_k}"))
+        for d, nargs, desc in halving:
+            nl = list(lines)
+            _set_assign(nl, d, assigns[d][3], nargs)
+            emit(f"byte_stride_{'halve' if too_big else 'double'}:{desc}@L{d+1}", nl, (d + 1,), 2 if sig.crash else 3)
+        if len(halving) >= 2:
+            nl = list(lines)
+            for d, nargs, _desc in halving:
+                _set_assign(nl, d, assigns[d][3], nargs)
+            emit("coupled:byte_stride_" + ("halve" if too_big else "double"), nl, tuple(d + 1 for d, _a, _s in halving), 3)
+
+    # -------- 3b. Element index used as a raw byte offset in `ptradd.ptr` (scale all its ptr uses) --------
+    # Raw-index ptradd is a structural smell on any failure; the signature only sets the priority.
+    if ptradd_offsets:
+        for off_v, sites in ptradd_offsets.items():
+            if val_types.get(off_v) != "i64":
+                continue
+            by_lab: dict[str, list[int]] = {}
+            for s in sites:
+                by_lab.setdefault(_label_of_line(cfg, s), []).append(s)
+            for sh in (2, 3, 1):
+                nl = list(lines)
+                ins: dict[int, list[str]] = {}
+                for _lab, ss in by_lab.items():
+                    first = min(ss)
+                    nm = _fresh()
+                    ins[first] = [f"{assigns[first][0]}{nm}: i64 = shl.i64 {off_v}, {sh}:i64"]
+                    for s in ss:
+                        _set_assign(nl, s, "ptradd.ptr", [assigns[s][4][0], nm])
+                nl = _insert_before(nl, ins)
+                prio = 3 if sig.crash else (6 if (sig.ratio is not None or sig.zero_output) else 24)
+                emit(f"ptradd_scale_index:{off_v}<<{sh}", nl, tuple(s + 1 for s in sites), prio + (0 if sh == 2 else 1))
+
+    # -------- 4. Zero output: entry-guard arm flip, loop-continue direction flip --------
+    def _is_exit_block(lab: str) -> bool:
+        body_ls = lines[cfg.start[lab] + 1 : cfg.end[lab] + 1]
+        return any(_RET_RE.match(x) for x in body_ls) and not any(_br_targets(x) for x in body_ls)
+
+    for lab in cfg.labels:
+        for i in range(cfg.start[lab] + 1, cfg.end[lab] + 1):
+            brm = _BR_COND_RE.match(lines[i])
+            if not brm or brm.group("t1") == brm.group("t2"):
+                continue
+            t_labs = _br_targets(lines[i])
+            swapped = list(lines)
+            swapped[i] = f"{brm.group('indent')}br {brm.group('cond')}, {brm.group('t2')}, {brm.group('t1')}"
+            if lab not in cfg.in_loop and any(t in cfg.start and _is_exit_block(t) for t in t_labs):
+                emit(f"br_swap:entry_guard@L{i+1}", swapped, (i + 1,), 2 if sig.zero_output else (5 if sig.crash else 15))
+            elif lab in cfg.in_loop and any(t in cfg.dom[lab] for t in t_labs if t in cfg.start):
+                emit(f"br_swap:loop_continue@L{i+1}", swapped, (i + 1,), 3 if (sig.zero_output or sig.timeout) else 15)
+
+    # -------- 5. Simple-ratio (x2, x0.5, x4, -1 ...) rescues --------
+    if sig.ratio is not None:
+        r = sig.ratio
+        mag_big = abs(r) > 1.0
+        for i, (_ind, _lhs, ty, op_full, args, base) in assigns.items():
+            if base in ("shl", "shr", "sar") and len(args) == 2:
+                lm = _INT_LIT_RE.fullmatch(args[1])
+                if lm and abs(r) != 1.0:
+                    k = int(lm.group(1))
+                    for dk in (-1, 1):
+                        nk = k + dk
+                        if nk < 0:
+                            continue
+                        good = (base == "shl") == (dk < 0) if mag_big else (base == "shl") == (dk > 0)
+                        nl = list(lines)
+                        _set_assign(nl, i, op_full, [args[0], f"{nk}:{lm.group(2)}"])
+                        emit(f"ratio_shift:{base}{k}->{nk}@L{i+1}", nl, (i + 1,), 3 if good else 7)
+            if base in ("mul", "fma", "div") and abs(r) != 1.0:
+                for ai, a in enumerate(args):
+                    fm = _FLT_LIT_RE.fullmatch(a)
+                    if not fm:
+                        continue
+                    v = float(fm.group(1))
+                    if v == 0.0:
+                        continue
+                    fac = (1.0 / abs(r)) if base != "div" else abs(r)
+                    na = list(args)
+                    na[ai] = f"{v * fac!r}:{fm.group(2)}"
+                    nl = list(lines)
+                    _set_assign(nl, i, op_full, na)
+                    emit(f"ratio_scale_lit:{fm.group(1)}*{fac:g}@L{i+1}", nl, (i + 1,), 4)
+            if base == "sub" and len(args) == 2 and args[0] != args[1] and r < 0:
+                nl = list(lines)
+                _set_assign(nl, i, op_full, [args[1], args[0]])
+                emit(f"ratio_sub_swap@L{i+1}", nl, (i + 1,), 2)
+            if base == "select" and len(args) == 3 and r < 0:
+                nl = list(lines)
+                _set_assign(nl, i, op_full, [args[0], args[2], args[1]])
+                emit(f"ratio_select_swap@L{i+1}", nl, (i + 1,), 4)
+            # Duplicate accumulation: an `add` that sums a value with a twin instead of the running
+            # accumulator -> substitute a same-type value from a strictly dominating block.
+            if base in ("add", "fma") and mag_big and r > 0 and all(a.startswith("%") for a in args):
+                arg_idx = (0, 1) if base == "add" else (2,)
+                lab_i = _label_of_line(cfg, i)
+                # Running accumulators live in block parameters of strictly dominating (loop) blocks.
+                dom_params = [
+                    v for v, dl in defs.items()
+                    if val_types.get(v) == ty and v not in args and _BLOCK_HDR_RE.match(lines[dl])
+                    and _label_of_line(cfg, dl) in cfg.dom[lab_i] and _label_of_line(cfg, dl) != lab_i
+                ]
+                dom_params.sort(key=lambda v: _label_of_line(cfg, defs[v]) not in cfg.in_loop)
+                for ai in arg_idx:
+                    if ai >= len(args) or not args[ai].startswith("%"):
+                        continue
+                    for alt in dom_params[:4]:
+                        na = list(args)
+                        na[ai] = alt
+                        nl = list(lines)
+                        _set_assign(nl, i, op_full, na)
+                        emit(f"dup_acc_subst:{args[ai]}->{alt}@L{i+1}", nl, (i + 1,), 5)
+
+    # -------- 6. NaN rescues: denominator epsilon guard, sqrt/rsqrt domain guard, swapped sub --------
+    if sig.nan_output:
+        for i, (ind, _lhs, ty, op_full, args, base) in assigns.items():
+            if ty not in ("f32", "f64"):
+                continue
+            if base == "div" and len(args) == 2 and args[1].startswith("%"):
+                nm = _fresh()
+                nl = list(lines)
+                _set_assign(nl, i, op_full, [args[0], nm])
+                nl = _insert_before(nl, {i: [f"{ind}{nm}: {ty} = max.{ty} {args[1]}, 1e-20:{ty}"]})
+                emit(f"nan_div_eps_guard@L{i+1}", nl, (i + 1,), 2)
+            if base in ("sqrt", "rsqrt") and len(args) == 1 and args[0].startswith("%"):
+                nm = _fresh()
+                floor = f"0.0:{ty}" if base == "sqrt" else f"1e-30:{ty}"
+                nl = list(lines)
+                _set_assign(nl, i, op_full, [nm])
+                nl = _insert_before(nl, {i: [f"{ind}{nm}: {ty} = max.{ty} {args[0]}, {floor}"]})
+                emit(f"nan_{base}_domain_guard@L{i+1}", nl, (i + 1,), 2)
+                d = defs.get(args[0])
+                if d in assigns and assigns[d][5] == "sub" and len(assigns[d][4]) == 2:
+                    nl = list(lines)
+                    _set_assign(nl, d, assigns[d][3], [assigns[d][4][1], assigns[d][4][0]])
+                    emit(f"nan_sub_swap_before_{base}@L{d+1}", nl, (d + 1,), 3)
+
+    # -------- 7. expected == 0 while actual != 0: missing zero clamp (ReLU / guard) --------
+    if sig.expected_zero:
+        for i, (ind, _lhs, ty, op_full, args, base) in assigns.items():
+            if base not in ("max", "min") or len(args) != 2:
+                continue
+            for ai in (1, 0):
+                if _FLT_LIT_RE.fullmatch(args[ai]) or _INT_LIT_RE.fullmatch(args[ai]):
+                    continue
+                z = _zero_for_type(ty)
+                ins: dict[int, list[str]] = {}
+                if z is None:
+                    vm = re.fullmatch(r"(f32|i32)x(4|8)", ty)
+                    if not vm:
+                        continue
+                    z = _fresh()
+                    ins = {i: [f"{ind}{z}: {ty} = splat.{ty} {_zero_for_type(vm.group(1))}"]}
+                na = list(args)
+                na[ai] = z
+                nl = list(lines)
+                _set_assign(nl, i, op_full, na)
+                nl = _insert_before(nl, ins)
+                emit(f"zero_clamp:{base}_arg{ai}->0@L{i+1}", nl, (i + 1,), 3 if ai == 1 else 4)
+
+
 @dataclass(frozen=True)
 class SemanticCandidate:
     op_desc: str
@@ -1240,8 +1797,16 @@ def generate_semantic_mutations(
     expected: Any = None,
     actual: Any = None,
     max_candidates: int = 160,
+    summary: str | None = None,
+    diagnostic: dict[str, Any] | None = None,
 ) -> list[SemanticCandidate]:
-    """Generate prioritized, deduplicated, type-preserving Rig SSA semantic mutations."""
+    """Generate prioritized, deduplicated, type-preserving Rig SSA semantic mutations.
+
+    `summary` (oracle / runtime feedback text) and `diagnostic` (rich Wave-3 `rigc --stack-guard`
+    JSON such as `{"err":"stack_smash","buf_size":N,"smash_offset":M}`) feed a generic
+    `FailureSignature` (crash / zero output / NaN / simple ratio) that boosts strictly general,
+    structure-only rescue operators ahead of the generic single-line tiers.
+    """
     lines = body.strip("\n").splitlines()
     if not lines:
         return []
@@ -1265,15 +1830,25 @@ def generate_semantic_mutations(
     )
 
     orig_norm = "\n" + "\n".join(lines) + "\n"
-    seen: set[str] = {orig_norm}
+    seen: dict[str, int] = {orig_norm: -1}  # body -> index in `cands` (-1 = the original body)
     cands: list[SemanticCandidate] = []
 
     def _emit(op_desc: str, new_lines: list[str], g_lines: tuple[int, ...], prio: int) -> None:
         norm = "\n" + "\n".join(new_lines) + "\n"
-        if norm in seen:
+        k = seen.get(norm)
+        if k is not None:
+            # Same body from another operator: keep the first description, the best priority.
+            if k >= 0 and prio < cands[k].priority:
+                cands[k] = SemanticCandidate(cands[k].op_desc, cands[k].body, cands[k].guilty_lines, prio)
             return
-        seen.add(norm)
+        seen[norm] = len(cands)
         cands.append(SemanticCandidate(op_desc=op_desc, body=norm, guilty_lines=g_lines, priority=prio))
+
+    # ------------------------------------------------------------------
+    # Tier S: failure-signature-guided general rescue operators (claim boosted priority first)
+    # ------------------------------------------------------------------
+    sig = classify_failure_signature(failure_kind, expected, actual, summary, diagnostic)
+    _signature_guided_mutations(lines, header_params, val_types, sig, _emit)
 
     # ------------------------------------------------------------------
     # Tier 0: Coupled whole-function mutations (1 candidate fixes multi-line consistent bugs!)
@@ -1838,6 +2413,7 @@ def _run_two_stage_semantic_search(
         expected=failing_oracle.expected,
         actual=failing_oracle.actual,
         max_candidates=cfg.max_candidates,
+        summary=failing_oracle.summary,
     )
     if not candidates or time.perf_counter() >= deadline:
         return RigSolverOutcome(rescued=False, elapsed_ms=(time.perf_counter() - t_start) * 1000.0)
@@ -2287,6 +2863,72 @@ def solve_semantic_failure(
         t_start,
         deadline,
     )
+
+
+@dataclass(frozen=True)
+class EvaluatorRescue:
+    rescued: bool
+    verified_body: str | None
+    op_desc: str | None
+    tested: int
+    generated: int
+    elapsed_ms: float
+
+
+def rescue_with_evaluator(
+    body: str,
+    fn_header: str,
+    evaluate: Any,
+    *,
+    failure_kind: str = "oracle_mismatch",
+    expected: Any = None,
+    actual: Any = None,
+    summary: str | None = None,
+    diagnostic: dict[str, Any] | None = None,
+    max_candidates: int = 160,
+    max_workers: int = 2,
+    budget_s: float = 5.0,
+) -> EvaluatorRescue:
+    """Priority-ordered semantic mutation search against an arbitrary full verifier.
+
+    `evaluate(candidate_body) -> bool` must run the COMPLETE multi-case oracle (it is the only
+    acceptance test). Candidates are evaluated in priority waves of `max_workers`; inside a wave the
+    best-priority passing candidate wins, so the result is deterministic for a given verifier.
+    """
+    t0 = time.perf_counter()
+    deadline = t0 + max(0.0, budget_s)
+    cands = generate_semantic_mutations(
+        body,
+        fn_header,
+        failure_kind=failure_kind,
+        expected=expected,
+        actual=actual,
+        max_candidates=max_candidates,
+        summary=summary,
+        diagnostic=diagnostic,
+    )
+    tested = 0
+    n_w = max(1, int(max_workers))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=n_w) as pool:
+        for w0 in range(0, len(cands), n_w):
+            if time.perf_counter() >= deadline:
+                break
+            wave = cands[w0 : w0 + n_w]
+            futs = [pool.submit(evaluate, c.body) for c in wave]
+            oks: list[bool] = []
+            for f in futs:
+                try:
+                    oks.append(bool(f.result()))
+                except Exception:  # noqa: BLE001 - a crashing verifier call is a rejected candidate
+                    oks.append(False)
+            tested += len(wave)
+            for c, ok in zip(wave, oks):
+                if ok:
+                    return EvaluatorRescue(
+                        True, c.body.strip("\n"), c.op_desc, tested, len(cands),
+                        (time.perf_counter() - t0) * 1000.0,
+                    )
+    return EvaluatorRescue(False, None, None, tested, len(cands), (time.perf_counter() - t0) * 1000.0)
 
 
 # ---------------------------------------------------------------------------
