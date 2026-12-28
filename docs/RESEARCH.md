@@ -20,6 +20,12 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Closed-loop synthesis, counterexamples and curriculum experiments](RIGLOOP.md) extend the stream grammar to four stages. Exhaustive behavioral search with a trusted teacher reached 214 of 216 on the new confirmation set. The learned solver remains vulnerable to wording changes, and targeting near misses did not beat random paired training. Preserve the random control. Next, test independently authored contracts and charge for teacher work, index construction and all failed attempts before promotion.
 
+## RigPlan
+
+[Typed plans, executable tests and adaptive inference](RIGPLAN.md) improved bounded search from 117 to 127 correct requests out of 216. With two examples the complete symbolic index reached 182, and neural tie-breaking reached 212. A third question alone reached 214. Explicit planning tied direct neural ranking. Keep these cases as regression tests.
+
+For the next evaluation, freeze the starting policy, the practiced copy and a compute-matched control before generating fresh challenges from a separate family generator. Report paired wins, losses, abstentions, compiler and teacher costs, and total time including practice. Compare against a model-free solver with the same access to examples. Reserve separate tests for unfamiliar wording, new algorithm families and longer compositions. A verifier used for selection cannot also serve as the independent final exam.
+
 ## Rig discovery
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.
