@@ -38,7 +38,7 @@ def _quoted(path):
 
 
 def units(bundle, rigc, pulse, root, *, name=NAME):
-    subject = "bank" if name == "rigai-bank" else "discovery"
+    subject = {"rigai-bank": "bank", "rigai-language": "language"}.get(name, "discovery")
     service = f"""{MARKER}
 [Unit]
 Description=RigAI local {subject} practice
@@ -77,8 +77,12 @@ def systemctl(*args):
     subprocess.run(["systemctl", "--user", *args], check=True)
 
 
-def manage(command, rigc, *, bank=False):
-    if bank:
+def manage(command, rigc, *, bank=False, language=False):
+    if language:
+        from rigai.rigtrain import lex_practice
+
+        name, entry, folder, root = "rigai-language", "rig_language.py", "language", lex_practice.home()
+    elif bank:
         from rigai.rigtrain import bank_practice
 
         name, entry, folder, root = "rigai-bank", "rig_bank.py", "bank", bank_practice.home()
@@ -126,14 +130,17 @@ def manage(command, rigc, *, bank=False):
         _atomic(path, body.encode())
     systemctl("daemon-reload")
     systemctl("enable", "--now", timer.name)
-    systemctl("start", "--no-block", service.name)
+    # A language initialized interactively has already run a cycle.
+    if not language or not (root / "state.gz").exists():
+        systemctl("start", "--no-block", service.name)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("install", "refresh", "remove"))
     parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
-    parser.add_argument("--bank", action="store_true", help="Manage only RigBank practice")
+    subject = parser.add_mutually_exclusive_group()
+    subject.add_argument("--bank", action="store_true", help="Manage only RigBank practice")
+    subject.add_argument("--language", action="store_true", help="Manage only macro language practice")
     args = parser.parse_args()
-    # The bank timer has its own bundle, state directory and service name.
-    manage(args.command, args.rigc, bank=args.bank)
+    manage(args.command, args.rigc, bank=args.bank, language=args.language)

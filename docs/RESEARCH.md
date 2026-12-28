@@ -42,6 +42,8 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Managing a full notebook](RIG_MEMORY.md) let the service grow from 28 to 46 verified rules with 28 available per full search. On 192 fresh tasks the original notebook solved 23, replacing the oldest rules solved 38, and selective recall solved 54 with no losses against the original. Keeping the newest rules with the same recall mechanism solved 53. Most of the evidence supports retrieval. The learned ranking alone lost six earlier answers. Measure retrieval cost and compare with searching the entire vocabulary before attributing the result to better lesson selection.
 
+[Learning reusable two-argument operations](RIG_LANGUAGE.md) let Rig define eight of twelve words in terms of earlier inventions. On 96 fresh compositions the original notebook solved zero, the four first-generation words solved 32 and the full dictionary solved 92. A new market gave zero correct on 32 tasks. After three practice rounds in that market, an isolated copy solved 30 of 32 fresh problems against zero for the frozen dictionary. Ordinary bank performance stayed at 14 of 32 in the original comparison. Test less structured practice sources and independent markets before extrapolating beyond these families.
+
 ## Rig discovery
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.

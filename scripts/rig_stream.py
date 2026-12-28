@@ -54,10 +54,18 @@ def main():
         action="store_true",
         help="Try inferred memory and combine promoted balance skills on a miss (128 trials, 64 questions)",
     )
+    search.add_argument(
+        "--language",
+        action="store_true",
+        help="Try a frozen bank followed by its independently promoted macro language",
+    )
     parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
-    practice = parser.add_mutually_exclusive_group()
-    practice.add_argument("--no-practice", action="store_true", help="Ignore autonomous search primitives")
-    practice.add_argument("--practice-state", type=Path, help="Use a particular autonomous state directory")
+    parser.add_argument(
+        "--no-practice",
+        action="store_true",
+        help="Disable practice, or just learned words in --language mode",
+    )
+    parser.add_argument("--practice-state", type=Path, help="Use a particular autonomous state directory")
     parser.add_argument("--learn", action="store_true", help="Admit this training task to --archive")
     parser.add_argument(
         "--budget",
@@ -68,7 +76,9 @@ def main():
         "--question-budget", type=int, help="Cap distinct --stateful teacher calls, including admission"
     )
     args = parser.parse_args()
-    if args.bank:
+    if args.no_practice and args.practice_state and not args.language:
+        parser.error("--no-practice with --practice-state requires --language")
+    if args.bank or args.language:
         from rigai.rigtrain import (
             bank_consolidation,
             bank_practice,
@@ -77,7 +87,7 @@ def main():
         )
 
         if args.learn or args.archive:
-            parser.error("--bank uses its own practice state. Use --stateful for controller archives")
+            parser.error("Bank and language discovery use their own practice states")
         args.stateful = True
         if args.budget is None:
             args.budget = bank_search.TRIALS
@@ -93,7 +103,7 @@ def main():
             parser.error("--discover obtains observations from the teacher")
         if args.learn and args.transfer:
             parser.error("Choose --stateful or regular discovery to train an archive")
-        if args.stateful and not args.bank and (args.no_practice or args.practice_state):
+        if args.stateful and not (args.bank or args.language) and (args.no_practice or args.practice_state):
             parser.error("--stateful uses its own --archive, independent of arithmetic practice")
         backend = Discoverer
         if args.stateful:
@@ -152,7 +162,20 @@ def main():
                         options["question_budget"] = args.question_budget
                     else:
                         options["primitives"] = bank
-                    if args.bank:
+                    if args.language:
+                        from rigai.rigtrain import lex_practice, lex_search
+
+                        notebook, words = lex_practice.policy(
+                            args.practice_state or lex_practice.home(), args.rigc
+                        )
+                        result = lex_search.solve(
+                            ask,
+                            args.rigc,
+                            notebook=notebook,
+                            definitions=() if args.no_practice else words,
+                            **options,
+                        )
+                    elif args.bank:
                         notebook = bank_recall.Notebook(())
                         if not args.no_practice:
                             notebook = bank_consolidation.policy(
@@ -174,7 +197,9 @@ def main():
                     "queries": len(observations) if args.transfer else result.questions,
                     "trace": result.attempts,
                     **(
-                        {"skills": len(notebook.desk), "archived": len(notebook.archive)}
+                        {"words": 0 if args.no_practice else len(words), "frozen_skills": len(notebook.known)}
+                        if args.language
+                        else {"skills": len(notebook.desk), "archived": len(notebook.archive)}
                         if args.bank
                         else {"controllers": len(engine.controllers)}
                         if args.stateful

@@ -7,6 +7,8 @@ A teller has room for 28 handwritten rules on the desk. A customer sometimes nee
 
 With a balance of 5 and a deposit of 7, those amounts are 10 and 32. The new balance is 10. In [exam problem 94](../results/rig_memory/audit.gz) the accounts also rotated every six transactions and the deposit came from subtracting two inputs. The original notebook could handle it. After rearrangement both rules were in the archive and the desk alone failed. Rig retrieved both rules and passed the independent checks.
 
+[RigLanguage](RIG_LANGUAGE.md) takes a snapshot of this notebook and learns new operations that can call earlier inventions. It has its own service and independent exams.
+
 ## Where 28 came from
 
 [Packed multiplication](../src/rigai/rigtrain/packed_search.py#L95) tries at most 48 different left operands. [The bank join](../src/rigai/rigtrain/bank_search.py#L53) reserves room for the previous balance, the incoming amount, zero and 17 one-operation expressions. That leaves 28 places for learned two-operation expressions. Equal values on the examples can reduce the actual count. Raising only the notebook limit could miss a product of two terms beyond the cutoff. Raising both limits would increase the work of searching. The limit is a software choice.
