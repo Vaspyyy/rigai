@@ -6,12 +6,13 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 import json
 import math
+import os
 import re
 import subprocess
 import tempfile
 import time
 
-from rigai.compiler import compile_rig, get_rigc_git_revision
+from rigai.compiler import compile_rig, default_rigc_bin, get_rigc_git_revision
 from rigai.constrained_decode import ConstrainedMode
 from rigai.harness import HarnessConfig, run_work_order
 from rigai.oracles import run_oracle
@@ -51,8 +52,12 @@ from rigai.workers import WorkerBackend
 Q4 = "riginfer_rwt_q4_gemv_row"
 RMS = "riginfer_rmsnorm_f32"
 PROMPT = (5, 17, 3, 42, 9, 11)
-DEFAULT_RIGC = Path(
+_WAVE2_RIGC = Path(
     "/home/ransom/.t3/worktrees/rigc/coevolution-wave2-paret-97a4708a2e617d74/build/rigc"
+)
+# Respect an explicit compiler selection. Preserve the historic default where available.
+DEFAULT_RIGC = (
+    default_rigc_bin() if os.environ.get("RIGC_BIN") or not _WAVE2_RIGC.is_file() else _WAVE2_RIGC
 )
 
 # Decode each indexed nibble independently, walking from the low end of its
