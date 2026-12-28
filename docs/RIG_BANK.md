@@ -4,7 +4,7 @@ Alice deposits €5, then €7. Her balance is €19. The bank doubles deposits 
 
 RigBank lets Rig invent products like these, isolate an easier lesson when it fails and use the lesson in a new product. The examples are synthetic integer programs. No customer data or financial decisions are involved.
 
-[Learning how to teach](RIG_CURRICULUM.md) adds a separate competition between teaching methods. The figures below describe the original frozen experiments. The current service tests teachers before selecting a textbook and the discovery command makes extra checks for ambiguous memory windows.
+[Learning how to teach](RIG_CURRICULUM.md) adds a separate competition between teaching methods. [Managing a full notebook](RIG_MEMORY.md) lets the teller put rarely needed rules on file and bring them back for a particular customer. The figures below describe the original frozen experiments. The current service tests teachers before selecting a textbook and the discovery command makes extra checks for ambiguous memory windows.
 
 ## What changed after practice
 
@@ -94,4 +94,4 @@ python3 scripts/rig_practice_service.py remove --bank
 
 These are separate management actions. Installation runs one round immediately and schedules a low-priority check every 30 minutes. The systemd user service executes a fixed Python bundle with no visible GPU, a five-minute timeout and a 768 MiB memory limit. A busy host, pause or competing cycle defers practice. An interrupted cycle leaves the prior notebook intact. Rollback restores the preceding promotion and pauses further practice. Removing the timer preserves the notebook.
 
-Practice stops proposing once it fills 28 slots or reaches six consecutive rounds without a promotion. The timer still checks the state. Resume clears an operator pause. Starting a new curriculum after saturation requires a separate state directory or a revised experiment. Neither the existing discovery timer nor the sealed RigTomorrow exam reads this notebook.
+At 28 skills the service switches to [the archive curriculum](RIG_MEMORY.md). It defers after six consecutive rounds without a promotion or exhaustion of the available lessons. The timer still checks the state. Resume clears an operator pause. Neither the existing discovery timer nor the sealed RigTomorrow exam reads this notebook.

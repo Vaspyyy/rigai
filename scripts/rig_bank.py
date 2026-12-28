@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from rigai.compiler import default_rigc_bin
-from rigai.rigtrain import autonomy, tomorrow
+from rigai.rigtrain import autonomy, bank_consolidation, tomorrow
 from rigai.rigtrain import bank_practice as bank
 from rigai.rigtrain import bank_school as school
 
@@ -33,14 +33,21 @@ def main():
     root, rigc = args.state, args.rigc
     try:
         if args.command in ("audit", "replay"):
-            from rigai.rigtrain import bank_audit
+            from rigai.rigtrain import bank_audit, bank_memory_audit
 
             if not args.output:
                 parser.error("Provide --output for audit or replay")
             if args.command == "audit":
-                result = bank_audit.audit(root, rigc, args.output)
+                if "memory" in bank_consolidation._load(root, rigc):
+                    prior = Path(__file__).resolve().parents[1] / "results/rig_curriculum/confirmation"
+                    exclude = bank_memory_audit.exclusions(prior) if prior.is_dir() else ()
+                    result = bank_memory_audit.audit(root, rigc, args.output, exclude)
+                else:
+                    result = bank_audit.audit(root, rigc, args.output)
             else:
-                result = bank_audit.replay(rigc, args.output)
+                version = tomorrow.read(args.output / "freeze.gz")["version"]
+                audit = bank_memory_audit if "memory" in version else bank_audit
+                result = audit.replay(rigc, args.output)
         else:
             if args.output:
                 parser.error("--output requires audit or replay")
@@ -51,14 +58,14 @@ def main():
             if args.command == "rollback":
                 bank.rollback(root, rigc)
             if args.command == "run":
-                school.cycle(root, rigc)
+                bank_consolidation.cycle(root, rigc)
             if args.command == "reset-teacher":
                 school.reset(root, rigc)
-            result = school.status(root, rigc)
+            result = bank_consolidation.status(root, rigc)
             if args.command == "replay-teacher":
                 autonomy.idle()
                 filename = f"{result['cycles']:08d}.gz"
-                result = school.replay(
+                result = bank_consolidation.replay(
                     tomorrow.read(root / "school" / filename), tomorrow.read(root / "rounds" / filename), rigc
                 )
     except autonomy.Deferred as exc:

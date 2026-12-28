@@ -69,7 +69,12 @@ def main():
     )
     args = parser.parse_args()
     if args.bank:
-        from rigai.rigtrain import bank_guard, bank_practice, bank_search
+        from rigai.rigtrain import (
+            bank_consolidation,
+            bank_practice,
+            bank_recall,
+            bank_search,
+        )
 
         if args.learn or args.archive:
             parser.error("--bank uses its own practice state. Use --stateful for controller archives")
@@ -148,12 +153,12 @@ def main():
                     else:
                         options["primitives"] = bank
                     if args.bank:
-                        skills = ()
+                        notebook = bank_recall.Notebook(())
                         if not args.no_practice:
-                            skills = bank_practice.policy(
+                            notebook = bank_consolidation.policy(
                                 args.practice_state or bank_practice.home(), args.rigc
                             )
-                        result = bank_guard.solve(ask, args.rigc, skills=skills, **options)
+                        result = bank_recall.solve(ask, args.rigc, notebook=notebook, **options)
                     elif args.learn:
                         result = engine.learn(ask, split="train", **options)
                         if result.plan is not None:
@@ -169,7 +174,7 @@ def main():
                     "queries": len(observations) if args.transfer else result.questions,
                     "trace": result.attempts,
                     **(
-                        {"skills": len(skills)}
+                        {"skills": len(notebook.desk), "archived": len(notebook.archive)}
                         if args.bank
                         else {"controllers": len(engine.controllers)}
                         if args.stateful

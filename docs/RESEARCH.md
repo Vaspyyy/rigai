@@ -38,7 +38,9 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Inventing new bank products](RIG_BANK.md) gave Rig practice in combining small balance calculations. Grading the accepted notebooks against the same 160 problems after the first scheduled round gave 21, 43, 62 and 80 solves. The last notebook kept all earlier answers. An equally large notebook sampled directly from the inventor's formulas scored 89. The advantage over random formulas was concentrated in related problems. Test lesson selection on more distant arithmetic before increasing the notebook limit.
 
-[Learning how to choose lessons](RIG_CURRICULUM.md) gave the student 123 versus 118 correct programs in one 384-problem experiment and 101 versus 93 in another. Paired intervals include zero. Equal credit and counting frequent lesson ingredients were competitive. Test simpler teaching policies and skill replacement at fixed capacity before increasing notebook size.
+[Learning how to choose lessons](RIG_CURRICULUM.md) gave the student 123 versus 118 correct programs in one 384-problem experiment and 101 versus 93 in another. Paired intervals include zero. Equal credit and counting frequent lesson ingredients were competitive.
+
+[Managing a full notebook](RIG_MEMORY.md) let the service grow from 28 to 46 verified rules with 28 available per full search. On 192 fresh tasks the original notebook solved 23, replacing the oldest rules solved 38, and selective recall solved 54 with no losses against the original. Keeping the newest rules with the same recall mechanism solved 53. Most of the evidence supports retrieval. The learned ranking alone lost six earlier answers. Measure retrieval cost and compare with searching the entire vocabulary before attributing the result to better lesson selection.
 
 ## Rig discovery
 

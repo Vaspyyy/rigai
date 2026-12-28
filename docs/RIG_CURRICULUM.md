@@ -61,6 +61,6 @@ python3 scripts/bench_rig_curriculum.py run --state "$work/school" --output "$wo
 python3 scripts/confirm_rig_curriculum.py "$work/exam"
 ```
 
-The existing half-hourly user service runs a single bounded CPU cycle when the machine is quiet. The state file commits teacher and student decisions together. `pause` and `resume` govern both. `rollback` restores the preceding student and pauses. `reset-teacher` clears the teaching history and pauses while preserving the student's notebook. The 28-slot capacity and six consecutive student rejections still stop practice. There is no automatic replacement of existing skills at capacity.
+The existing half-hourly user service runs a single bounded CPU cycle when the machine is quiet. The state file commits teacher and student decisions together. `pause` and `resume` govern both. `rollback` restores the preceding student and pauses. `reset-teacher` clears the teaching history and pauses while preserving the student's notebook. The original study stopped at 28 skills. The service now switches to [a working set and archive](RIG_MEMORY.md) at that point. Six consecutive student rejections still stop practice.
 
 The first live service run after the upgrade rejected its own challenger. Its class scores were 10 to 10, 5 to 9 and 11 to 9, with the challenger listed second. The incumbent taught six more skills, growing the notebook from 18 to 24 and gaining seven new transfer answers while retaining all 32 earlier wins. The research teacher was never copied into the live state.
