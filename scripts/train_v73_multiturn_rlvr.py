@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import random
@@ -304,6 +305,10 @@ def _rollout_multiturn_groups(
             stats["generate_s"] += time.perf_counter() - gen_start
             stats["completion_tokens"] += sum(map(len, c_list))
             stats["prompt_tokens"] += sum(p.size(1) for p in p_list)
+            # Counts alone miss same-length substitutions and near-tie flips.
+            previous = stats.get("trajectory_sha256", "")
+            payload = json.dumps([previous, prompts, c_list], separators=(",", ":"))
+            stats["trajectory_sha256"] = hashlib.sha256(payload.encode()).hexdigest()
 
         # Apply patches/extract bodies and verify in parallel CPU pool
         eval_items: list[tuple[str, str, str, str, int, int, str | None]] = []
@@ -570,6 +575,8 @@ def main() -> int:
     ap.add_argument("--hf-rollouts", action="store_true", help="Keep HF generation with RigTrain backward")
     ap.add_argument("--draft-tokens", type=int, default=1, help="Target-verified prompt lookup block size (1 disables)")
     ap.add_argument("--eval-draft-tokens", type=int, help="Separate greedy block size, up to 64")
+    ap.add_argument("--compiler-drafts", action="store_true", help="Fill singleton Rig masks in draft blocks")
+    ap.add_argument("--parallel-drafts", action="store_true", help="Sample all tentative prefixes together (changes RNG order)")
     ap.add_argument("--rig-drafts", type=Path, help="SFT training JSONL for SSA-renamed block proposals")
     ap.add_argument("--backward-tokens", type=int, default=4096, help="Padded tokens per RigTrain microbatch")
     ap.add_argument("--no-grad-ckpt", action="store_true", help="Avoid layer recomputation if VRAM permits")
@@ -583,8 +590,10 @@ def main() -> int:
         ap.error("Draft block sizes must be between 1 and 64")
     if max(blocks) > 1 and (not args.rigtrain or args.hf_rollouts):
         ap.error("Drafting requires --rigtrain graph rollouts")
-    if args.rig_drafts and max(blocks) == 1:
-        ap.error("--rig-drafts needs a draft block larger than one")
+    if (args.rig_drafts or args.compiler_drafts) and max(blocks) == 1:
+        ap.error("Proposal sources need a draft block larger than one")
+    if args.parallel_drafts and args.draft_tokens == 1:
+        ap.error("Parallel sampling requires --draft-tokens above one")
     if args.rigtrain and args.quant_4bit:
         ap.error("RigTrain requires dense Qwen2 LoRA")
     if args.fp16_base and (args.quant_4bit or torch.cuda.get_device_capability()[0] >= 8):
@@ -696,7 +705,8 @@ def main() -> int:
 
             templates = RigTemplates.load(args.rig_drafts, tok) if args.rig_drafts else None
             engine = RolloutEngine(model, vocab_idx, block=args.draft_tokens,
-                                   eval_block=args.eval_draft_tokens, templates=templates)
+                                   eval_block=args.eval_draft_tokens, templates=templates,
+                                   compiler_drafts=args.compiler_drafts, parallel_drafts=args.parallel_drafts)
         bank = engine.bank if engine else MaskBank(model.config.vocab_size, model.device)
     budget = BudgetCap(max_iterations=args.max_turns)
     args.out_dir.mkdir(parents=True, exist_ok=True)

@@ -16,9 +16,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def read_run(root: Path, arm: str) -> dict:
+def read_run(root: Path, arm: str, rl_dir: Path | None = None) -> dict:
     sft = json.loads((root / f"sft-{arm}" / "train_summary.json").read_text())
-    rl = json.loads((root / f"rl-{arm}" / "v73_rlvr_metrics.json").read_text())
+    rl = json.loads(((rl_dir or root / f"rl-{arm}") / "v73_rlvr_metrics.json").read_text())
     if not sft["base_weight_fingerprint"] or sft["base_weight_fingerprint"] != rl["fingerprint"]:
         raise ValueError(f"{arm} SFT and policy fingerprints differ")
     steps, evals = rl["steps"], rl["evals"]
@@ -49,6 +49,7 @@ def read_run(root: Path, arm: str) -> dict:
         "prompt_tokens": sum(r["prompt_tokens"] for r in rows),
         "completion_tokens": sum(r["completion_tokens"] for r in rows),
         "updates": sum(r["active_groups"] > 0 for r in steps),
+        "trajectories": [r.get("trajectory_sha256") for r in rows],
         "work": [
             [
                 r["step"],
@@ -77,9 +78,9 @@ def read_run(root: Path, arm: str) -> dict:
     }
 
 
-def compare(root: Path, wall: dict | None = None) -> dict:
-    ref, fast = (read_run(root, a) for a in ("ref", "fast"))
-    checks = ("fingerprint", "gpu", "sft_steps", "sft_examples", "sft_tokens", "work")
+def compare(root: Path, wall: dict | None = None, rl_dir: Path | None = None) -> dict:
+    ref, fast = read_run(root, "ref"), read_run(root, "fast", rl_dir)
+    checks = ("fingerprint", "gpu", "sft_steps", "sft_examples", "sft_tokens", "work", "trajectories")
     unmatched = [k for k in checks if ref[k] != fast[k]]
     if not ref["updates"] or not fast["updates"]:
         unmatched.append("no optimizer signal")
@@ -87,6 +88,9 @@ def compare(root: Path, wall: dict | None = None) -> dict:
         "ref": ref,
         "fast": fast,
         "work_mismatches": unmatched,
+        "matched_trajectories": bool(
+            all(ref["trajectories"]) and ref["trajectories"] == fast["trajectories"]
+        ),
         "phase_ratio": ref["phase_s"] / fast["phase_s"],
     }
     if wall is not None:
@@ -116,6 +120,9 @@ def main():
     parser.add_argument("--draft-tokens", type=int, default=1)
     parser.add_argument("--eval-draft-tokens", type=int)
     parser.add_argument("--rig-drafts", type=Path)
+    parser.add_argument("--compiler-drafts", action="store_true")
+    parser.add_argument("--parallel-drafts", action="store_true")
+    parser.add_argument("--no-grad-ckpt", action="store_true", help="Disable checkpointing for RigTrain RL")
     parser.add_argument("--backward-tokens", type=int, default=2400)
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--seed", type=int, default=20261205)
@@ -133,8 +140,10 @@ def main():
     blocks = (args.draft_tokens, 1 if args.eval_draft_tokens is None else args.eval_draft_tokens)
     if min(blocks) < 1 or max(blocks) > 64 or args.backward_tokens < 1:
         parser.error("Use block sizes 1 to 64 and a positive backward token budget")
-    if args.rig_drafts and max(blocks) == 1:
-        parser.error("Use --draft-tokens or --eval-draft-tokens above one with --rig-drafts")
+    if (args.rig_drafts or args.compiler_drafts) and max(blocks) == 1:
+        parser.error("Proposal sources require a block above one")
+    if args.parallel_drafts and args.draft_tokens == 1:
+        parser.error("Parallel sampling requires --draft-tokens above one")
     if min(args.repeats, args.sft_steps, args.rl_steps, args.eval_n, args.max_new_tokens) < 1:
         parser.error("Use positive repeat counts and budgets")
     if not shutil.which("spirv-val"):
@@ -240,6 +249,12 @@ def main():
                         ]
                         if args.eval_draft_tokens is not None:
                             flags += ["--eval-draft-tokens", str(args.eval_draft_tokens)]
+                        if args.parallel_drafts:
+                            flags.append("--parallel-drafts")
+                        if args.no_grad_ckpt:
+                            flags.append("--no-grad-ckpt")
+                        if args.compiler_drafts:
+                            flags.append("--compiler-drafts")
                         if args.rig_drafts:
                             flags += ["--rig-drafts", str(args.rig_drafts)]
                 wall[arm][phase] = run(

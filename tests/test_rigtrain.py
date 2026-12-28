@@ -292,8 +292,51 @@ def test_comparison_catches_missing_work_and_zero_updates(tmp_path, monkeypatch)
     assert measured["ref"]["completion_tokens"] == measured["fast"]["completion_tokens"] == 8348
     path = tmp_path / "rl-fast/v73_rlvr_metrics.json"
     metrics = json.loads(path.read_text())
+    assert not measured["matched_trajectories"]  # counts alone in archived logs
+    metrics["steps"][0]["trajectory_sha256"] = "a" * 64
+    path.write_text(json.dumps(metrics))
+    assert compare(tmp_path)["work_mismatches"] == ["trajectories"]
+    del metrics["steps"][0]["trajectory_sha256"]
     for step in metrics["steps"]:
         step["active_groups"] = 0
     metrics["steps"][0]["completion_tokens"] -= 1
     path.write_text(json.dumps(metrics))
     assert compare(tmp_path)["work_mismatches"] == ["work", "no optimizer signal"]
+
+
+def test_forced_draft_is_transactional(torch):
+    from rigai.rigtrain.grammar import IndexedVocabulary, Processor
+
+    vocab = IndexedVocabulary(VocabConstraintIndex({2: "x", 3: "y"}, 1))
+    proc = Processor(
+        vocab, ["fn f() -> void"], prompt_len=0, row_modes=["none"], row_max_new_tokens=[1], record_masks=True
+    )
+    tokens, masks = proc.propose([2, 3, 2])
+    assert tokens == [2, 1, 1]
+    assert masks == [None, frozenset({1}), frozenset({1}), frozenset({1})]
+    assert proc.texts == [""] and proc.step_masks == [[]]
+    assert not proc.all_done and proc.budget_truncated == [False]
+
+
+def test_parallel_sampling_keeps_only_the_accepted_prefix(torch, monkeypatch):
+    from rigai.rigtrain.decode import RolloutEngine
+
+    torch.manual_seed(843)
+    m = tiny().eval()
+    v = VocabConstraintIndex({i: "x" for i in range(2, 64)}, 1)
+    m.generation_config.repetition_penalty = 1.1
+    # Argmax gives a deterministic coupling, even when rejections discard draws.
+    monkeypatch.setattr(torch, "multinomial", lambda probs, n: probs.argmax(-1, keepdim=True))
+    args = ([[4, 5, 6, 4, 5, 6], [9, 10]], ["fn f() -> void"] * 2, ["none", "opcode_type_ssa"], [12, 7])
+    options = {
+        "pad_id": 0,
+        "eos_id": 1,
+        "do_sample": True,
+        "record_masks": True,
+        "top_p": 0.93,
+        "temperature": 0.9,
+    }
+    ref = RolloutEngine(m, v, block=4)
+    fast = RolloutEngine(m, v, block=4, parallel_drafts=True, compiler_drafts=True)
+    assert fast.generate(*args, **options) == ref.generate(*args, **options)
+    assert fast.draft_stats["sample"]["checked"] > 0

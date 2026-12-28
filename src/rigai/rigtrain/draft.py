@@ -49,10 +49,11 @@ class Lookup:
         return guess + [fallback] * (count - len(guess))
 
 
-def _greedy(engine, scores, states, guesses, histories, processors):
+def _parallel(engine, scores, states, guesses, histories, processors, masks, sample):
     """Check all tentative positions in one GPU operation per processor and one host read."""
     n, block, vocab = scores.shape
-    masks = [m for state, guess in zip(states, guesses) for m in state.preview(guess)]
+    if masks is None:
+        masks = [m for state, guess in zip(states, guesses) for m in state.preview(guess)]
     slots = engine.bank.lookup(masks)
     selected = scores.reshape(n * block, vocab)
     selected.masked_fill_(~engine.bank.rows.index_select(0, slots), -torch.inf)
@@ -64,7 +65,10 @@ def _greedy(engine, scores, states, guesses, histories, processors):
         past = torch.where(cols[:-1] < cols[:, None], draft, histories[:, None, :1])
         ids = torch.cat((histories[:, None, :].expand(-1, block, -1), past), dim=-1)
         selected = processors(ids.flatten(0, 1), selected)
-    return selected.argmax(-1).view(n, block).tolist(), masks
+    # Every row samples independently. Rejected suffixes consume random numbers
+    # but never contribute to a trajectory or its policy gradient.
+    ids = torch.multinomial(selected.softmax(-1), 1) if sample else selected.argmax(-1)
+    return ids.view(n, block).tolist(), masks
 
 
 def verify_blocks(
@@ -109,11 +113,16 @@ def verify_blocks(
     finished = set()
     guesses = [[] for _ in prompts]
     scores = scores[:, None, :]
+    proposed_masks = None
     while True:
         live = [i for i in range(n) if i not in finished]
-        parallel = not sample and n * scores.size(1) <= min(256, engine.bank.slots)
+        parallel = (not sample or engine.parallel_drafts) and n * scores.size(1) <= min(
+            256, engine.bank.slots
+        )
         if parallel:
-            predictions, preview = _greedy(engine, scores, states, guesses, seq, processors)
+            predictions, preview = _parallel(
+                engine, scores, states, guesses, seq, processors, proposed_masks, sample
+            )
             committed = []
         for j in range(scores.size(1)):
             if not live:
@@ -161,6 +170,15 @@ def verify_blocks(
             else [eos_id] * (k - 1)
             for i, lookup in enumerate(lookups)
         ]
+        if engine.compiler_drafts:
+            proposed_masks = []
+            for i, guess in enumerate(guesses):
+                tokens, masks = states[i].propose(guess)
+                if i not in finished:
+                    changes = sum(t != g for t, g in zip(tokens, guess))
+                    stats["compiler_changes"] = stats.get("compiler_changes", 0) + changes
+                guesses[i] = tokens
+                proposed_masks.extend(masks)
         stats["blocks"] += 1
         stats["row_blocks"] += n - len(finished)
         tokens = [[ids[-1], *guess] for ids, guess in zip(out, guesses)]

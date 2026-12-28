@@ -99,17 +99,27 @@ class Processor(RigConstrainedLogitsProcessor):
 
     def preview(self, proposal):
         """Mask for each tentative prefix without committing a single token."""
+        return self.propose(proposal, force=False)[1]
+
+    def propose(self, proposal, *, force=True):
+        """Substitute compiler-forced tokens before the target verifies the block."""
         branch = copy(self)
         branch._texts = self._texts.copy()
         branch._done = self._done.copy()
+        branch.budget_truncated = self.budget_truncated.copy()
         branch.record_masks = False
         # The decoder context cache can rewind on a prefix mismatch. Only the
         # processor owns the committed text, stop flags and policy mask history.
         masks = [branch.next_masks()[0]]
+        tokens = []
         for tid in proposal:
+            legal = masks[-1]
+            if force and legal and len(legal) == 1:
+                tid = next(iter(legal))
+            tokens.append(tid)
             branch.advance([tid])
             masks.append(branch.next_masks()[0])
-        return masks
+        return tokens, masks
 
 
 class MaskBank:

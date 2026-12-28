@@ -139,7 +139,20 @@ class DecodeBuffer:
 class RolloutEngine:
     """For standard Qwen2 + LoRA with a fixed resident policy and SDPA."""
 
-    def __init__(self, model, vocab, *, graphs=True, block=1, eval_block=None, templates=None):
+    def __init__(
+        self,
+        model,
+        vocab,
+        *,
+        graphs=True,
+        block=1,
+        eval_block=None,
+        templates=None,
+        compiler_drafts=False,
+        parallel_drafts=False,
+    ):
+        self.compiler_drafts = compiler_drafts
+        self.parallel_drafts = parallel_drafts
         self.eval_block = block if eval_block is None else eval_block
         if not (1 <= block <= 64 and 1 <= self.eval_block <= 64):
             raise ValueError("Draft blocks must contain 1 to 64 tokens")
