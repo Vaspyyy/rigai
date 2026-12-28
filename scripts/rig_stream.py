@@ -59,7 +59,12 @@ def main():
         type=int,
         help="Regular discovery expansions (12,000) or --stateful transition trials (80,000)",
     )
+    parser.add_argument(
+        "--question-budget", type=int, help="Cap distinct --stateful teacher calls, including admission"
+    )
     args = parser.parse_args()
+    if args.question_budget is not None and not args.stateful:
+        parser.error("--question-budget requires --stateful")
     if args.discover is not None:
         from rigai.rigtrain import autonomy
         from rigai.rigtrain.discovery_library import Discoverer
@@ -123,7 +128,9 @@ def main():
                             )
                 if result is None or result.plan is None:
                     options = {"budget": args.budget}
-                    if not args.stateful:
+                    if args.stateful:
+                        options["question_budget"] = args.question_budget
+                    else:
                         options["primitives"] = bank
                     if args.learn:
                         result = engine.learn(ask, split="train", **options)

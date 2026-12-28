@@ -16,6 +16,7 @@ import rig_state_cases as cases
 from rigai.compiler import default_rigc_bin
 from rigai.rigtrain import (
     autonomy,
+    state_evidence,
     state_ir,
     state_library,
     state_search,
@@ -28,6 +29,7 @@ from rigai.rigtrain.discovery_library import _tree
 from rigai.rigtrain.verified_library import digest
 
 LIMITED = 128
+QUESTIONS = 64
 
 
 def version():
@@ -35,7 +37,10 @@ def version():
         [
             tomorrow.version(),
             Path(__file__).read_text(),
-            *(inspect.getsource(m) for m in (cases, state_ir, state_library, state_search, transfer_bank)),
+            *(
+                inspect.getsource(m)
+                for m in (cases, state_ir, state_library, state_search, state_evidence, transfer_bank)
+            ),
         ]
     )
 
@@ -44,28 +49,34 @@ def trial(task, arm, rigc, banks, library, control):
     queries = []
 
     def oracle(rows):
+        if len(queries) >= QUESTIONS:
+            raise ValueError("Exceeded public question budget")
         queries.append(rows)
         return task.answer(rows)
 
+    policies = {
+        "state": ((), "parts"),
+        "practiced": (library.controllers, "parts"),
+        "whole": (library.controllers, "whole"),
+        "simple": (library.controllers, "simple"),
+        "control": (control.controllers, "adaptive"),
+        "gated": (library.controllers, "gated"),
+        "explore": ((), "adaptive"),
+        "adaptive": (library.controllers, "adaptive"),
+    }
     start = perf_counter_ns()
     if arm == "transfer":
         result = transfer_bank.portfolio(oracle, rigc, banks)
-    elif arm == "state":
-        result = state_search.solve(oracle, rigc)
-    elif arm == "practiced":
-        result = library.solve(oracle)
-    elif arm == "limited":
-        result = state_search.solve(oracle, rigc, budget=LIMITED)
-    elif arm == "limited_practiced":
-        result = library.solve(oracle, budget=LIMITED)
-    elif arm == "limited_control":
-        result = control.solve(oracle, budget=LIMITED)
-    elif arm in ("limited_whole", "limited_simple"):
-        result = state_search.solve(
-            oracle, rigc, known=library.controllers, budget=LIMITED, strategy=arm.removeprefix("limited_")
-        )
     else:
-        raise ValueError(arm)
+        known, strategy = policies["state" if arm == "limited" else arm.removeprefix("limited_")]
+        result = state_search.solve(
+            oracle,
+            rigc,
+            known=known,
+            strategy=strategy,
+            budget=LIMITED if arm.startswith("limited") else 80000,
+            question_budget=QUESTIONS,
+        )
     ns = perf_counter_ns() - start
     if len(set(queries)) != len(queries) or len(queries) != result.questions:
         raise ValueError("Invalid public query accounting")
@@ -78,12 +89,16 @@ def trial(task, arm, rigc, banks, library, control):
         "reused": bool(result.plan and result.attempts[-1].get("reuse_hit")),
         "priority": bool(result.plan and result.attempts[-1].get("priority_hit")),
         "refinements": sum("counterexample_length" in t for t in result.attempts),
+        "route": (result.attempts[-1].get("route") if result.plan else None),
+        "abandoned": sum(t.get("abandoned", 0) for t in result.attempts),
+        "index_trials": sum(t.get("index_terms", 0) + t.get("root_queries", 0) for t in result.attempts),
+        "public_rows": sum(map(len, queries)),
     }
 
 
 def arms_for(suite):
     if suite in ("regression", "fresh"):
-        return ["transfer", "state"]
+        return ["transfer", "state", "adaptive"]
     return [
         "transfer",
         "state",
@@ -93,6 +108,10 @@ def arms_for(suite):
         "limited_simple",
         "limited_control",
         "limited_practiced",
+        "limited_gated",
+        "limited_explore",
+        "limited_adaptive",
+        "adaptive",
     ]
 
 
@@ -224,6 +243,12 @@ def verify(record, task, probes, private, rigc):
     for name, sample in record["arms"].items():
         if private.intersection(sample["public"]) or len(set(sample["public"])) != len(sample["public"]):
             raise ValueError("Audit probes leaked into discovery")
+        limit = LIMITED if name.startswith("limited") else 80000
+        if (
+            len(sample["public"]) > QUESTIONS
+            or not 0 <= sample["index_trials"] <= sample["transitions"] <= limit
+        ):
+            raise ValueError("Search or question budget exceeded")
         if type(sample["ns"]) is not int or sample["ns"] <= 0:
             raise ValueError("Invalid timing")
         raw = sample["plan"]
@@ -249,6 +274,14 @@ def summary(records):
             reused=sum(r["reused"] for r in samples),
             priority=sum(r["priority"] for r in samples),
             refinements=sum(r["refinements"] for r in samples),
+            routes={
+                route: sum(r["status"] == "correct" and r["route"] == route for r in samples)
+                for route in ("whole", "rank", "priority", "explore", "uncertain")
+            },
+            abandoned=sum(r["abandoned"] > 0 for r in samples),
+            index_trials=sum(r["index_trials"] for r in samples),
+            max_queries=max(len(r["public"]) for r in samples),
+            public_rows=sum(r["public_rows"] for r in samples),
         )
     deltas = {}
     for a, b in (
@@ -260,8 +293,15 @@ def summary(records):
         ("limited_whole", "limited_practiced"),
         ("limited_simple", "limited_practiced"),
         ("limited", "limited_simple"),
+        ("limited", "limited_adaptive"),
+        ("limited_practiced", "limited_adaptive"),
+        ("limited_gated", "limited_adaptive"),
+        ("limited_explore", "limited_adaptive"),
+        ("limited_control", "limited_adaptive"),
+        ("practiced", "adaptive"),
+        ("state", "adaptive"),
     ):
-        if b not in scores:
+        if a not in scores or b not in scores:
             continue
 
         def gains(before, after):
@@ -315,6 +355,7 @@ def replay(folder, rigc):
         "controller_overlap": len(set(library.controllers) & set(control.controllers)),
         "probe_count": len(probes),
         "limited_budget": LIMITED,
+        "question_budget": QUESTIONS,
         "panel": panel,
     }
 

@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from rigai.compiler import default_rigc_bin
-from rigai.rigtrain import state_library, state_search, tomorrow
+from rigai.rigtrain import state_evidence, state_library, state_search, tomorrow
 from rigai.rigtrain.behavior import execute
 from rigai.rigtrain.pipeline import MAX, MIN, wrap
-from rigai.rigtrain.state_ir import LIMIT, Machine, Memory
+from rigai.rigtrain.state_ir import LIMIT, Machine, Memory, evaluate
 from rigai.rigtrain.verified_library import digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -281,6 +281,10 @@ def test_control_and_practice_scored_per_request():
                 "reused": False,
                 "priority": False,
                 "refinements": 0,
+                "abandoned": 0,
+                "index_trials": 0,
+                "route": None,
+                "public_rows": 2,
             }
             for name in bench.arms_for("new_contract")
         }
@@ -289,6 +293,148 @@ def test_control_and_practice_scored_per_request():
     scores = bench.summary([row("a", ["limited_practiced"]), row("b", ["limited_control"]), row("c", [])])
     assert scores["paired"]["limited_control_to_limited_practiced"] == {"gained": ["a"], "lost": ["b"]}
     assert scores["scores"]["limited_practiced"]["queries"] == 3
+
+
+def test_unchanged_second_deposits_can_be_resets():
+    groups = [
+        [(5, 0, 8, 8), (5, -1, 7, 7)],  # Outside the bounds, may have reset.
+        [(5, 0, 7, 7), (5, 2, 7, 7)],  # Inside, no plausible reset.
+        [(5, 0, 1, 1), (5, 1, 2, 3), (5, 3, 7, 9)],
+    ]
+    facts = state_evidence.witnesses(groups)
+    assert (8, 7, 7) not in facts
+    assert (7, 7, 7) in facts and (1, 2, 3) in facts
+    assert state_evidence.third_writes(groups, lambda s, x: s + x)
+    assert not state_evidence.third_writes(groups, lambda s, x: s * x)
+    assert not state_evidence.possible_rank(groups)
+    assert not state_evidence.witnesses(groups[:2])
+
+
+def test_backward_join_preserves_every_valid_expression():
+    rng = random.Random(822)
+    edges = (MIN, MAX, -13, -2, -1, 0, 1, 7, 18)
+    pairs = [(rng.choice(edges), rng.choice(edges)) for _ in range(32)]
+    updates = state_search._updates()
+    for expr in updates:
+        facts = tuple((s, x, evaluate(expr, {"s": s, "x": x})) for s, x in pairs)
+        charges = []
+        result = tuple(state_evidence.explore(updates, facts, charges.append))
+        assert expr in result
+        assert len(set(result)) == len(result)
+        assert set(charges) == {"index_terms", "root_queries"}
+
+
+def test_evidence_permits_real_reset_and_expiration():
+    rng = random.Random(491)
+    rows = tuple((rng.randrange(4), rng.randint(-15, 16)) for _ in range(160))
+    for update in state_search._updates():
+        memory = Memory("a", 0, ("b", "ge", 7), 2, update)
+        replies = Machine("b", memory).run(rows)
+        events = [(a, b, b, y) for (a, b), y in zip(rows, replies, strict=True)]
+        groups = state_search._groups([events], "a", 0)
+        assert state_evidence.third_writes(groups, memory.step)
+        assert all(memory.step(s, x) == y for s, x, y in state_evidence.witnesses(groups))
+
+
+def test_switch_to_unfamiliar_arithmetic_with_accounted_budget(rigc):
+    bank = state_library.Library(rigc)
+    assert bank.learn(balance, split="train").plan
+    oracle = cases.Contract("ledger", 13, 5, 0, None, 0, (), True)
+    result = bank.solve(oracle.answer, budget=128, question_budget=64)
+    assert result.plan and result.questions <= 64
+    last = result.attempts[-1]
+    assert last["route"] == "explore" and last["abandoned"] and last["skipped_controllers"]
+    assert last["root_queries"] and last["index_terms"] and last["contradictions"]
+    total = 0
+    for attempt in result.attempts:
+        charges = sum(
+            attempt.get(k, 0)
+            for k in ("reuse_trials", "screens", "rank_trials", "extra_cuts", "index_terms", "root_queries")
+        )
+        assert charges == attempt["transitions"]
+        total += charges
+    assert total <= 128
+    small = bank.solve(oracle.answer, budget=total - 1)
+    assert not small.plan and sum(r["transitions"] for r in small.attempts) == total - 1
+    assert all(result.plan.run(p) == oracle.answer(p) for p in cases.private(711))
+
+
+def test_bank_changes_its_bonus_and_the_next_problem_reuses_it(rigc, tmp_path):
+    def bonus(rows):
+        totals = {}
+        for account, amount in rows:
+            value = totals[account] + 2 * amount if account in totals else amount
+            totals[account] = wrap(value)
+            yield totals[account]
+
+    def adjusted_bonus(rows):
+        return bonus((key, key * amount) for key, amount in rows)
+
+    library = state_library.Library(rigc)
+    assert library.learn(balance, split="train").plan
+    before = library.solve(adjusted_bonus, budget=128, question_budget=64)
+    assert before.plan and before.attempts[-1]["abandoned"]
+    new = library.learn(bonus, split="train")
+    assert new.plan and new.plan.run(((1, 5), (2, 7), (1, 7))) == (5, 7, 19)
+    path = tmp_path / "bank.json"
+    library.save(path)
+    restored = state_library.Library.load(path, rigc)
+    after = restored.solve(adjusted_bonus, budget=2, question_budget=64)
+    assert after.plan == before.plan and after.questions == before.questions
+    assert after.attempts[-1]["route"] == "whole" and before.attempts[-1]["transitions"] > 2
+    assert len(restored.controllers) == 2
+    # The bonus offer must not overwrite normal accounts.
+    assert restored.solve(balance, budget=1).plan.memory == library.controllers[0]
+
+
+def test_budget_protects_teacher_and_archive(rigc):
+    bank = state_library.Library(rigc)
+    calls = []
+
+    def logged(rows):
+        calls.append(rows)
+        return balance(rows)
+
+    for invalid in (False, 0, -1, 1.5):
+        with pytest.raises(ValueError):
+            bank.solve(logged, question_budget=invalid)
+    assert not calls
+    assert not bank.solve(logged, question_budget=3).plan
+    assert len(calls) == 3
+    calls.clear()
+    unrestricted = bank.solve(balance).questions
+    r = bank.learn(logged, split="train", question_budget=unrestricted)
+    assert not r.plan and r.reason == "admission question budget exhausted"
+    assert len(calls) == r.questions == unrestricted and not bank.controllers
+
+
+def test_held_out_updates_have_independent_signatures():
+    rng = random.Random(2221)
+    probes = [(rng.randint(MIN, MAX), rng.randint(MIN, MAX)) for _ in range(80)]
+
+    def signature(code):
+        return tuple(cases.merge(code, s, x) for s, x in probes)
+
+    generated = list(cases.unseen_updates(random.Random(99)))
+    assert generated == list(cases.unseen_updates(random.Random(99)))
+    signatures = set(map(signature, generated))
+    assert len(signatures) == 64 and signatures.isdisjoint(map(signature, range(9)))
+
+
+def test_replay_rejects_budget_overruns():
+    task = cases.Contract("ledger", 0, 0, 0, None, 0, ())
+    for calls, trials, work in [(65, 1, 0), (1, 129, 0), (1, 4, 5)]:
+        record = {
+            "arms": {
+                "limited_adaptive": {
+                    "public": list(range(calls)),
+                    "transitions": trials,
+                    "index_trials": work,
+                }
+            }
+        }
+        with pytest.raises(ValueError, match="budget"):
+            bench.verify(record, task, (), set(), None)
 
 
 def test_cli_native_output(tmp_path, rigc):
@@ -316,3 +462,8 @@ def totals(rows):
         assert run.stdout.startswith("fn stream(") and "seek(" in run.stdout
         assert json.loads(run.stderr)["result"] == "native match"
     assert len(state_library.Library.load(tmp_path / "bank.json", rigc).controllers) == 1
+    short = subprocess.run(
+        cmd + ["--stateful", "--question-budget", "2"], check=False, env=env, capture_output=True, text=True
+    )
+    assert short.returncode == 1 and not short.stdout
+    assert json.loads(short.stderr.splitlines()[0])["queries"] == 2

@@ -6,9 +6,11 @@ import random
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass
+from dataclasses import field as data_field
 from functools import lru_cache, reduce
 from itertools import islice
 
+from . import state_evidence
 from .behavior import CROSS_CHECK, WITNESS, execute
 from .induction import _observe
 from .packed_search import Lanes
@@ -189,7 +191,7 @@ def _ranks(groups):
 
 def _priorities(known, strategy):
     """Reuse a transition even when every other part of its controller changes."""
-    if strategy not in ("whole", "simple", "parts"):
+    if strategy not in ("whole", "simple", "parts", "gated", "adaptive"):
         raise ValueError("Invalid memory reuse strategy")
     if strategy == "whole" or not known:
         return ()
@@ -230,7 +232,67 @@ def _schedule(groups, priorities):
         yield reset, pieces, True, _updates()
 
 
-def _infer(value, examples, stats, budget, known, priorities):
+class _Exhausted(Exception):
+    pass
+
+
+def _guided(groups, facts, stats, budget, priorities, indexed):
+    """Try a transition across cuts only if it can explain every forced pair."""
+
+    def charge(kind):
+        if stats["transitions"] >= budget:
+            raise _Exhausted
+        stats["transitions"] += 1
+        stats[kind] = stats.get(kind, 0) + 1
+
+    # A sorted read on two events can return only one of the deposits.
+    if all(y in (s, x) for s, x, y in facts) and state_evidence.possible_rank(groups):
+        for reset, pieces in _cuts(groups):
+            if pieces:
+                charge("rank_trials")
+                stats["partitions"] += 1
+                if ranks := _ranks(pieces):
+                    stats["route"] = "rank"
+                    return reset, len(ranks), ("rank", ranks)
+
+    def try_update(expr):
+        def step(s, x):
+            return evaluate(expr, {"s": s, "x": x})
+
+        charge("screens")
+        if any(step(s, x) != y for s, x, y in facts) or not state_evidence.third_writes(groups, step):
+            stats["contradictions"] = stats.get("contradictions", 0) + 1
+            return None
+        # The first full check is included in this trial. Every additional
+        # reset hypothesis costs a separate trial, even for an old rule.
+        for i, (reset, pieces) in enumerate(_cuts(groups)):
+            if not pieces:
+                continue
+            if i:
+                charge("extra_cuts")
+            stats["partitions"] += 1
+            width = _retention(pieces, step)
+            if width is not None:
+                return reset, width, expr
+        return None
+
+    for expr in priorities:
+        if result := try_update(expr):
+            stats["priority_hit"] = True
+            stats["route"] = "priority"
+            return result
+    if priorities:
+        stats["abandoned"] = stats.get("abandoned", 0) + 1
+    stats["route"] = "explore"
+    updates = _updates()
+    candidates = state_evidence.explore(updates, facts, charge) if indexed else updates
+    for expr in candidates:
+        if expr not in priorities and (result := try_update(expr)):
+            return result
+    return None
+
+
+def _infer(value, examples, stats, budget, known, priorities, strategy):
     events = []
     for rows, ys in examples.items():
         events.append(
@@ -238,7 +300,21 @@ def _infer(value, examples, stats, budget, known, priorities):
         )
     if not any(x != y for stream in events for _, _, x, y in stream):
         return None
+    # A bad first write rules out every controller using that address.
+    # Cache the ordinary address checks so the later search shares them.
+    partitions = {}
+
+    def partition(address, modulus):
+        key = address, modulus
+        if key not in partitions:
+            stats["addresses"] += 1
+            partitions[key] = _groups(events, address, modulus)
+        return partitions[key]
+
     for memory in known:
+        if strategy in ("gated", "adaptive") and not partition(memory.address, memory.modulus):
+            stats["skipped_controllers"] = stats.get("skipped_controllers", 0) + 1
+            continue
         if stats["transitions"] >= budget:
             return None
         stats["transitions"] += 1
@@ -252,12 +328,24 @@ def _infer(value, examples, stats, budget, known, priorities):
     # with a genuinely new cell rather than spurious resets.
     candidates = []
     for address, modulus in _addresses():
-        stats["addresses"] += 1
-        groups = _groups(events, address, modulus)
+        groups = partition(address, modulus)
         if groups:
             unexplained = sum(x == y for g in groups for _, _, x, y in g[1:])
             candidates.append((unexplained, address, modulus, groups))
     for _, address, modulus, groups in sorted(candidates, key=lambda row: row[0]):
+        if strategy in ("gated", "adaptive"):
+            facts = state_evidence.witnesses(groups)
+            stats["witnesses"] = len(facts)
+            if facts:
+                try:
+                    fit = _guided(groups, facts, stats, budget, priorities, strategy == "adaptive")
+                except _Exhausted:
+                    return None
+                if fit is not None:
+                    return Machine(value, Memory(address, modulus, *fit))
+                continue
+            # No discriminating second writes. Do not infer a conflict.
+            stats["route"] = "uncertain"
         for reset, pieces, first, updates in _schedule(groups, priorities):
             if not pieces:
                 continue
@@ -443,19 +531,37 @@ def _collisions(plan, seed):
     yield from _boundaries(plan, rng)
 
 
-def solve(ask, rigc, *, known=(), budget=80000, seed=713, strategy="parts"):
+@dataclass
+class _Session:
+    question_budget: int | None
+    observations: dict = data_field(default_factory=dict)
+    attempts: list = data_field(default_factory=list)
+
+    def finish(self, reason, plan=None):
+        return Result(plan, len(self.observations), tuple(self.attempts), reason)
+
+
+def solve(ask, rigc, *, known=(), budget=80000, seed=713, strategy="adaptive", question_budget=None):
     """The solver receives no task name, reference program or private probes."""
     if type(budget) is not int or not 1 <= budget <= 500000 or len(known) > 64:
         raise ValueError("Invalid memory search budget")
-    priorities = _priorities(known, strategy)
-    observations = {}
-    attempts = []
+    if question_budget is not None and (type(question_budget) is not int or question_budget < 1):
+        raise ValueError("Invalid teacher question budget")
+    session = _Session(question_budget)
+    try:
+        return _solve(ask, rigc, known, budget, seed, strategy, session)
+    except _Exhausted:
+        return session.finish("question budget exhausted")
 
-    def finish(reason, plan=None):
-        return Result(plan, len(observations), tuple(attempts), reason)
+
+def _solve(ask, rigc, known, budget, seed, strategy, session):
+    priorities = _priorities(known, strategy)
+    observations, finish = session.observations, session.finish
 
     def observe(rows):
         if rows not in observations:
+            if session.question_budget is not None and len(observations) >= session.question_budget:
+                raise _Exhausted
             observations[rows] = _observe(ask, rows)
         return observations[rows]
 
@@ -484,11 +590,13 @@ def solve(ask, rigc, *, known=(), budget=80000, seed=713, strategy="parts"):
             "reuse_trials": 0,
             "reuse_hit": False,
         }
-        attempts.append(stats)
+        session.attempts.append(stats)
         value = _deposit(samples, stats)
         if value is None:
             return finish("no deposit")
-        plan = _infer(value, examples, stats, remaining, known, priorities)
+        plan = _infer(value, examples, stats, remaining, known, priorities, strategy)
+        if stats["reuse_hit"]:
+            stats["route"] = "whole"
         remaining -= stats["transitions"]
         if plan is None:
             return finish("budget exhausted" if not remaining else "no memory fit")

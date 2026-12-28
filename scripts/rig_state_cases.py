@@ -1,5 +1,7 @@
 """Independent executable specifications for hidden-memory transfer experiments."""
 
+import itertools
+import operator
 import random
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -46,7 +48,17 @@ def deposit(code, a, b):
     )
 
 
+# A separate two-instruction interpreter for the arithmetic holdout.
+_INSTRUCTIONS = (operator.add, operator.sub, operator.mul, operator.xor, min, max)
+
+
 def merge(code, old, new):
+    if isinstance(code, tuple):
+        first, a, b, second, c, flip = code
+        regs = (old, new)
+        temp = signed(_INSTRUCTIONS[first](regs[a], regs[b]))
+        lhs, rhs = (regs[c], temp) if flip else (temp, regs[c])
+        return signed(_INSTRUCTIONS[second](lhs, rhs))
     return signed(
         (
             old + new,
@@ -66,7 +78,7 @@ def merge(code, old, new):
 class Contract:
     family: str
     formula: int
-    combine: int
+    combine: int | tuple
     slots: int
     clear_at: int | None
     span: int
@@ -151,6 +163,35 @@ def historical():
         yield from (task for task in tasks if task.suite == "frontier")
 
 
+def unseen_updates(rng, count=64):
+    """Deduplicate by observed arithmetic, without importing solver expressions."""
+    probes = list(itertools.product((-13, -2, 0, 1, 7, 2**63 - 1, -(2**63)), repeat=2))
+
+    def fingerprint(code):
+        return tuple(merge(code, s, x) for s, x in probes)
+
+    used = {fingerprint(code) for code in range(9)}
+    for operation in _INSTRUCTIONS:
+        used.add(tuple(signed(operation(s, x)) for s, x in probes))
+        used.add(tuple(signed(operation(x, s)) for s, x in probes))
+    codes = list(itertools.product(range(6), range(2), range(2), range(6), range(2), range(2)))
+    rng.shuffle(codes)
+    for code in codes:
+        outputs = fingerprint(code)
+        if outputs in used or len(set(outputs)) < 6:
+            continue
+        if not any(merge(code, s, x) != merge(code, 0, x) for s, x in probes):
+            continue
+        if not any(merge(code, s, x) != merge(code, s, 0) for s, x in probes):
+            continue
+        used.add(outputs)
+        yield code
+        count -= 1
+        if not count:
+            return
+    raise ValueError("Too few distinct update functions")
+
+
 def exam(seed, training, excluded=()):
     rng = random.Random(seed)
     used = {_signature(t) for t in training} | set(excluded)
@@ -205,6 +246,19 @@ def exam(seed, training, excluded=()):
                     break
             else:
                 raise ValueError("Insufficient independent updates")
+
+    for family, code in zip(
+        ("ledger", "sessions", "stripes", "buckets") * 16, unseen_updates(rng), strict=True
+    ):
+        for _ in range(1000):
+            task = replace(_contract(family, rng), formula=rng.randrange(8, 24), shifted=True, combine=code)
+            key = _signature(task)
+            if key not in used:
+                used.add(key)
+                yield "unseen", family, key, task
+                break
+        else:
+            raise ValueError("Insufficient independent tasks")
 
 
 def private(seed):

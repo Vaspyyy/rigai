@@ -43,8 +43,15 @@ class Library:
         # its own deposit and may refute a stored controller at any point.
         return tuple(self._entries)
 
-    def solve(self, ask, *, budget=80000):
-        return solve(ask, self.rigc, known=self.controllers, budget=budget)
+    def solve(self, ask, *, budget=80000, strategy="adaptive", question_budget=None):
+        return solve(
+            ask,
+            self.rigc,
+            known=self.controllers,
+            budget=budget,
+            strategy=strategy,
+            question_budget=question_budget,
+        )
 
     def _receipt(self, plan, index, teacher=None):
         probes = tuple(admission(58391 + index))
@@ -55,7 +62,7 @@ class Library:
             return None
         return digest((plan.source(), probes, observed))
 
-    def learn(self, ask, *, split, budget=80000):
+    def learn(self, ask, *, split, budget=80000, question_budget=None):
         if split != "train":
             raise ValueError("Memory admission requires a training task")
         seen = {}
@@ -65,9 +72,16 @@ class Library:
                 seen[rows] = _observe(ask, rows)
             return seen[rows]
 
-        result = self.solve(teacher, budget=budget)
+        result = self.solve(teacher, budget=budget, question_budget=question_budget)
         plan = result.plan
         if plan:
+            if (
+                question_budget is not None
+                and len(set(seen).union(admission(58391 + len(self._entries)))) > question_budget
+            ):
+                return replace(
+                    result, plan=None, reason="admission question budget exhausted", questions=len(seen)
+                )
             receipt = self._receipt(plan, len(self._entries), teacher)
             if receipt is None:
                 return replace(result, plan=None, reason="admission mismatch", questions=len(seen))

@@ -30,7 +30,9 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 ## RigState
 
-[Learning how to remember events](RIG_STATE.md) let Rig solve 44 of 66 earlier frontier tasks and 40 of 60 fresh ones from an empty memory library. The earlier transfer solver abstained on all of them and used substantially fewer teacher calls. On 60 new memory tasks with familiar arithmetic, practicing and reusing parts of a rule solved 60 at a 128-trial ceiling. A fixed search order solved 50 and whole-rule reuse solved 34. With unfamiliar arithmetic, prioritizing old updates lost one solve. Full-budget coverage was tied. Next, test when to abandon old updates under a matched teacher-call budget.
+[Learning how to remember events](RIG_STATE.md) let Rig solve 44 of 66 earlier frontier tasks and 40 of 60 fresh ones from an empty memory library. The earlier transfer solver abstained on all of them and used substantially fewer teacher calls.
+
+[Checking when an old bank rule stops fitting](RIG_STATE.md#deciding-when-to-abandon-a-familiar-rule) raised coverage on 64 new balance formulas from 25 to 47. Working backward raised it to 62, with the same limits of 128 trials and 64 teacher calls per problem. The new solver with an empty archive solved 63. Across all 196 memory tasks, adaptive search solved 193 both with and without practice. Practice saved trials on familiar rules and lost one unfamiliar case. Measure how to allocate attempts between prior rules and new arithmetic under a fixed number of input rows on a new draw before changing the live practice service.
 
 ## Rig discovery
 
