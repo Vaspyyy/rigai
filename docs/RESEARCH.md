@@ -12,6 +12,10 @@
 
 The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with trajectory hashes and 75 rankings for a separate, bounded two-instruction repair task. Incorrect programs exposed missing tests for same-sign extremes and tied masked logits. Rebuild generated v7.1 validation records to pick up both corrected drivers.
 
+## RigQuality
+
+[Compiler-guided synthesis and new benchmarks](RIGQUALITY.md) measure what the model contributes when the compiler can enumerate full programs. One nine-row input separates 432 stream implementations. The fitted heads failed on rewritten requests, and a model-free decoder recovered every held-out composition with three selected examples. Next, measure family selection and false acceptance on independently authored contracts with a fixed verification budget.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:

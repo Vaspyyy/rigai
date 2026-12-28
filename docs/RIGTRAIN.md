@@ -4,6 +4,8 @@ RigTrain is an opt-in execution path for the existing dense Qwen2 LoRA trainers 
 
 The [combination study](RIGTRAIN_COMBINATIONS.md) measured **2.52× end to end** on a T4 with matching prompt and completion hashes. It also compares typed instruction prediction, program search, and different loss masks on a separate kernel repair task.
 
+[RigQuality](RIGQUALITY.md) tests program correctness, transfer to new wording and the effect of asking for examples. Its example budgets and native passes are separate from training throughput.
+
 ## Running a matched pair
 
 Run from the checkout root on Colab with a local merged model and its tokenizer, the project's static rigc binary and adjacent std directory, and spirv-tools installed. The measured environment used PyTorch 2.14.1+cu130, Transformers 5.24.1 and PEFT 0.22.0. The decoder uses Transformers cache and generation internals. Recheck parity on other versions.
