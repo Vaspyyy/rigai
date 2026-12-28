@@ -4,6 +4,10 @@ This opt-in RigQuality experiment links program search, counterexample generatio
 
 **Main finding.** Access to an executable specification made the biggest difference. On 216 new four-stage programs, searching the whole grammar with up to six example requests gave 214 correct programs and two wrong ones. The learned 128-candidate search was sensitive to the wording of a request. Keep independent verification in the loop.
 
+## Beyond the pipeline
+
+[Discovery mode](RIG_DISCOVERY.md) can ask an executable teacher its own questions, infer new loop expressions, and reuse learned relationships on other tasks. It recovered all four previous rejections. Pairwise programs can require quadratic work.
+
 ## Use it
 
 From the checkout root, set `RIGC_BIN` to an executable Rig compiler, then run

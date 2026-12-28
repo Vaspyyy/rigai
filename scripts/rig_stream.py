@@ -1,8 +1,10 @@
 """Print distinguishing inputs, or lower a trusted implementation's observed outputs to Rig."""
 
 import argparse
+import importlib
 import json
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from rigai.compiler import default_rigc_bin
@@ -31,7 +33,60 @@ def main():
     mode.add_argument(
         "--interview", action="store_true", help="Read JSON array replies on stdin. Queries go to stderr."
     )
+    mode.add_argument(
+        "--discover",
+        metavar="MODULE:CALLABLE",
+        help="Run an explicitly trusted Python teacher in this process and synthesize a Rig program",
+    )
+    parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
+    parser.add_argument("--learn", action="store_true", help="Admit this training task to --archive")
+    parser.add_argument("--budget", type=int, default=12000, help="Local expression expansions per search")
     args = parser.parse_args()
+    if args.discover is not None:
+        from rigai.rigtrain.discovery_library import Discoverer
+
+        if args.answer is not None or args.check is not None:
+            parser.error("--discover obtains observations from the teacher")
+        if args.learn and args.archive is None:
+            parser.error("--learn requires --archive")
+        module, sep, name = args.discover.partition(":")
+        if not (sep and name.isidentifier() and all(x.isidentifier() for x in module.split("."))):
+            parser.error("Provide a trusted Python module:callable")
+        try:
+            # A teacher that prints diagnostics must not corrupt generated Rig.
+            with redirect_stdout(sys.stderr):
+                ask = getattr(importlib.import_module(module), name)
+                if not callable(ask):
+                    parser.error("Expected a callable teacher")
+                if args.archive and (args.archive.exists() or not args.learn):
+                    engine = Discoverer.load(args.archive, args.rigc)
+                else:
+                    engine = Discoverer(args.rigc)
+                if args.learn:
+                    result = engine.learn(ask, split="train", budget=args.budget)
+                    if result.plan is not None:
+                        engine.save(args.archive)
+                else:
+                    result = engine.solve(ask, budget=args.budget)
+        except (ValueError, TypeError, ImportError, AttributeError, OSError) as exc:
+            parser.error(str(exc))
+        print(
+            json.dumps(
+                {
+                    "result": result.reason,
+                    "queries": result.questions,
+                    "trace": result.attempts,
+                    "relations": len(engine.relations),
+                }
+            ),
+            file=sys.stderr,
+        )
+        if result.plan is None:
+            parser.exit(1, "No verified candidate. No code generated.\n")
+        print(result.plan.source(), end="")
+        return
+    if args.archive or args.learn:
+        parser.error("--archive and --learn require --discover")
     if args.interview:
         if args.answer is not None or args.check is not None:
             parser.error("--interview reads all answers from stdin")

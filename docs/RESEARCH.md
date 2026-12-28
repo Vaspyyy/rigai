@@ -20,6 +20,10 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Closed-loop synthesis, counterexamples and curriculum experiments](RIGLOOP.md) extend the stream grammar to four stages. Exhaustive behavioral search with a trusted teacher reached 214 of 216 on the new confirmation set. The learned solver remains vulnerable to wording changes, and targeting near misses did not beat random paired training. Preserve the random control. Next, test independently authored contracts and charge for teacher work, index construction and all failed attempts before promotion.
 
+## Rig discovery
+
+[Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:
