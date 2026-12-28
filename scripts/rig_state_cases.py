@@ -190,6 +190,16 @@ def private(seed):
     for sign in (-1, 1):
         yield tuple((rng.choice([-74, -1, 0, 9, 83]), sign * rng.randint(40, 100000)) for _ in range(313))
     yield tuple((23, rng.randint(-20, 25)) for _ in range(351))
+    for swap in (False, True):
+        for _ in range(2):
+            # Visit both sides of unknown boundaries repeatedly in a small set
+            # of interleaved accounts. Include long uninterrupted histories.
+            keys = rng.sample(range(-1024, 1024), 3)
+            values = list(range(-38, 39)) * 6
+            rng.shuffle(values)
+            values += [rng.randrange(40, 100000) for _ in range(180)]
+            rows = [(rng.choice(keys), value) for value in values]
+            yield tuple((b, a) if swap else (a, b) for a, b in rows)
     yield tuple((rng.randint(-(10**9), 10**9), rng.randint(100, 10**9)) for _ in range(733))
     yield tuple((i * 97, 2**30 - i * 97) for i in range(147))
     for k in (3, 7, 17, 29):

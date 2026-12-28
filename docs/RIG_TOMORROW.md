@@ -18,7 +18,7 @@ Use a trusted Python callable that accepts rows of signed 64-bit pairs and retur
 PYTHONPATH=src:. python3 scripts/rig_stream.py --discover my_teacher:transform --transfer > candidate.rig
 ```
 
-The opt-in path tries two broad static libraries with different fixed seeds, then the active learned library on a double miss. If practice is unavailable or disabled it skips the third pass. All passes share public observations and stop on the first verified match. A miss falls through to regular discovery. The ordinary discovery budget applies to that fallback. Relational archive training with `--learn` stays separate. The benchmark scores transfer on its own, without the regular fallback.
+The opt-in path tries two broad static libraries with different fixed seeds, then the active learned library on a double miss. If practice is unavailable or disabled it skips the third pass. The command now tries [inferred memory](RIG_STATE.md) from scratch after those passes, followed by regular discovery. All passes share public observations and stop on the first verified match. The ordinary discovery budget applies to the final fallback. Archive training with `--learn` stays separate. The historical benchmark scores transfer on its own and the frozen overnight audit retains its original code.
 
 ## Exam design
 

@@ -131,7 +131,7 @@ def main():
                             engine.save(args.archive)
                     else:
                         result = engine.solve(ask, **options)
-        except (ValueError, TypeError, ImportError, AttributeError, OSError) as exc:
+        except (ValueError, TypeError, KeyError, ImportError, AttributeError, OSError) as exc:
             parser.error(str(exc))
         print(
             json.dumps(

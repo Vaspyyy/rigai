@@ -301,6 +301,60 @@ def _persistence(plan, pairs):
             yield (first, *suffix)
 
 
+def _boundaries(plan, rng):
+    """Try to make every possible reset observable, even for an absorbing update."""
+    m = plan.memory
+
+    def deposit(row):
+        return evaluate(plan.value, dict(zip(("a", "b"), row, strict=True)))
+
+    def visible(prior, target):
+        s, x = deposit(prior), deposit(target)
+        if m.ranked:
+            return sorted((s, x))[m.update[1][1]] != x
+        return m.step(s, x) != x
+
+    # Time stripes can batch all the primers followed by all the targets.
+    stride = m.modulus if m.address == "i" else 1
+    for field in (0, 1):
+
+        def pair(v, other, swap=field):
+            return (other, v) if swap else (v, other)
+
+        primers = {}
+        if m.modulus and m.address != "i":
+            for _ in range(32 * m.modulus):
+                row = pair(rng.randint(-10000, 10000), rng.randint(-10000, 10000))
+                primers.setdefault(m.cell(*row, 0), []).append(row)
+        values = list(range(-LIMIT - 1, LIMIT + 2))
+        rng.shuffle(values)
+        trials = []
+        for v in values:
+            for other in (rng.randint(40, 10000), rng.randint(-10000, -40)):
+                target = pair(v, other)
+                if m.modulus and m.address != "i":
+                    choices = primers.get(m.cell(*target, 0), [target])
+                elif m.address in ("a", "b") and ("a", "b")[field] == m.address:
+                    choices = [pair(v, -other), target]
+                elif not m.modulus and isinstance(m.address, tuple):
+                    swapped = target[::-1]
+                    choices = [target]
+                    if m.cell(*target, 0) == m.cell(*swapped, 0):
+                        choices.append(swapped)
+                else:
+                    choices = [pair(k, other) for k in (47, -47, MAX, MIN, 0, other - 1)]
+                prior = next((p for p in choices if visible(p, target)), choices[0])
+                trials.append((prior, target))
+        rows = []
+        for start in range(0, len(trials), stride):
+            batch = trials[start : start + stride]
+            before, after = zip(*batch, strict=True)
+            rows.extend(before)
+            rows.extend([before[0]] * (stride - len(batch)))
+            rows.extend(after)
+        yield tuple(rows)
+
+
 def _collisions(plan, seed):
     """Make long histories for the proposed address, even for rarely reused keys."""
     memory = plan.memory
@@ -320,6 +374,7 @@ def _collisions(plan, seed):
 
     if memory.address == "i":
         yield tuple(row() for _ in range(memory.modulus * (LIMIT + 3)))
+        yield from _boundaries(plan, rng)
         return
     a, b = row()
     key = memory.cell(a, b, 0)
@@ -338,15 +393,7 @@ def _collisions(plan, seed):
     if len(pairs) > 1:
         yield tuple(pairs)
         yield from _persistence(plan, pairs)
-    # Interleave two keys, signs and values right on both sides of the reset.
-    if memory.reset:
-        name, _, k = memory.reset
-        pairs = []
-        for v in (k - 2, k - 1, k, k + 1):
-            for _ in range(3):
-                x, y = row()
-                pairs.extend([(a, b), (x, y), (v, b) if name == "a" else (a, v), (a, b)])
-        yield tuple(pairs)
+    yield from _boundaries(plan, rng)
 
 
 def solve(ask, rigc, *, known=(), budget=80000, seed=713):

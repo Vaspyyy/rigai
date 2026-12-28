@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from rigai.compiler import default_rigc_bin
-from rigai.rigtrain import state_library, state_search
+from rigai.rigtrain import state_library, state_search, tomorrow
 from rigai.rigtrain.behavior import execute
 from rigai.rigtrain.pipeline import MAX, MIN, wrap
 from rigai.rigtrain.state_ir import LIMIT, Machine, Memory
@@ -104,6 +104,20 @@ def test_masked_eviction_is_refuted(rigc):
     assert all(result.plan.run(p) == oracle.answer(p) for p in cases.private(584392))
 
 
+@pytest.mark.parametrize(
+    "oracle",
+    [
+        cases.Contract("buckets", 22, 3, 10, 11, 7, (), True),
+        cases.Contract("sessions", 16, 3, 0, 14, 8, ()),
+    ],
+)
+def test_threshold_probes_hit_the_same_cell(oracle, rigc):
+    result = state_search.solve(oracle.answer, rigc)
+    assert result.plan and result.plan.memory.reset[2] == oracle.clear_at
+    probes = tuple(cases.private(2904))
+    assert execute(result.plan, probes, rigc) == tuple(oracle.answer(p) for p in probes)
+
+
 def test_refuse_and_native_veto(rigc, monkeypatch):
     assert not state_search.solve(lambda rows: (), rigc).plan
     assert not state_search.solve(lambda rows: tuple(range(len(rows))), rigc).plan
@@ -167,6 +181,72 @@ def test_reject_audit_overlap():
     record = {"arms": {"state": {"public": [digest(probe)]}}}
     with pytest.raises(ValueError, match="leaked"):
         bench.verify(record, cases.curriculum(23)[0], (probe,), {digest(probe)}, None)
+
+
+def test_exam_requires_sealed_answers_and_excludes_previous_draws(tmp_path):
+    frozen = {"excluded": ["pilot"]}
+    exam = {"freeze": digest(frozen)}
+    responses = {
+        "exam": digest(exam),
+        "records": [{"suite": "regression", "id": "seen"}, {"suite": "fresh", "id": "unseen"}],
+    }
+    for name, obj in [
+        ("freeze", frozen),
+        ("exam", exam),
+        ("submissions", responses),
+        ("audit", {"submissions": digest(responses)}),
+    ]:
+        tomorrow.save(tmp_path / (name + ".gz"), obj)
+    assert bench.exclusions(tmp_path) == {"pilot", "unseen"}
+    responses["records"].reverse()
+    tomorrow.save(tmp_path / "submissions.gz", responses)
+    with pytest.raises(ValueError, match="audit chain"):
+        bench.replay(tmp_path, None)
+
+
+def test_control_must_be_separate_and_size_matched(tmp_path, rigc):
+    library = state_library.Library(rigc)
+    assert library.learn(balance, split="train").plan
+    control = state_library.Library(rigc)
+    archive = tmp_path / "memory.json"
+    alternative = tmp_path / "control.json"
+    library.save(archive)
+    control.save(alternative)
+    frozen = {
+        "version": bench.version(),
+        "compiler": library.compiler,
+        "library": digest(json.loads(archive.read_bytes())),
+        "control": digest(json.loads(alternative.read_bytes())),
+    }
+    with pytest.raises(ValueError, match="Unequal library"):
+        bench.check(frozen, archive, rigc)
+    library.save(alternative)
+    with pytest.raises(ValueError, match="Changed control"):
+        bench.check(frozen, archive, rigc)
+    used = {cases._signature(t) for t in cases.curriculum(77)}
+    independent = bench.independent_tasks(92, used)
+    sample = {cases._signature(next(independent)) for _ in range(25)}
+    assert len(sample) == 25 and not used.intersection(sample)
+
+
+def test_control_and_practice_scored_per_request():
+    def row(key, correct):
+        arms = {
+            name: {
+                "status": "correct" if name in correct else "abstain",
+                "ns": 1,
+                "public": [1],
+                "transitions": 1,
+                "reused": False,
+                "refinements": 0,
+            }
+            for name in bench.arms_for("new_contract")
+        }
+        return {"id": key, "arms": arms}
+
+    scores = bench.summary([row("a", ["limited_practiced"]), row("b", ["limited_control"]), row("c", [])])
+    assert scores["paired"]["limited_control_to_limited_practiced"] == {"gained": ["a"], "lost": ["b"]}
+    assert scores["scores"]["limited_practiced"]["queries"] == 3
 
 
 def test_cli_native_output(tmp_path, rigc):
