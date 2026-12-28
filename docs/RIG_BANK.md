@@ -4,6 +4,8 @@ Alice deposits €5, then €7. Her balance is €19. The bank doubles deposits 
 
 RigBank lets Rig invent products like these, isolate an easier lesson when it fails and use the lesson in a new product. The examples are synthetic integer programs. No customer data or financial decisions are involved.
 
+[Learning how to teach](RIG_CURRICULUM.md) adds a separate competition between teaching methods. The figures below describe the original frozen experiments. The current service tests teachers before selecting a textbook and the discovery command makes extra checks for ambiguous memory windows.
+
 ## What changed after practice
 
 The [first frozen exam](../results/rig_bank/report.json) followed three rounds. The [second exam](../results/rig_bank/service/report.json) followed a fourth round run by the local service. Each column below holds the exam fixed. [Earlier notebooks](../scripts/bench_rig_bank_history.py) were graded afterward for analysis. Those grades never change a promotion.

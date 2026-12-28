@@ -38,6 +38,8 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Inventing new bank products](RIG_BANK.md) gave Rig practice in combining small balance calculations. Grading the accepted notebooks against the same 160 problems after the first scheduled round gave 21, 43, 62 and 80 solves. The last notebook kept all earlier answers. An equally large notebook sampled directly from the inventor's formulas scored 89. The advantage over random formulas was concentrated in related problems. Test lesson selection on more distant arithmetic before increasing the notebook limit.
 
+[Learning how to choose lessons](RIG_CURRICULUM.md) gave the student 123 versus 118 correct programs in one 384-problem experiment and 101 versus 93 in another. Paired intervals include zero. Equal credit and counting frequent lesson ingredients were competitive. Test simpler teaching policies and skill replacement at fixed capacity before increasing notebook size.
+
 ## Rig discovery
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.

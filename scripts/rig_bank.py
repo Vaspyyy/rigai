@@ -5,14 +5,26 @@ import json
 from pathlib import Path
 
 from rigai.compiler import default_rigc_bin
-from rigai.rigtrain import autonomy
+from rigai.rigtrain import autonomy, tomorrow
 from rigai.rigtrain import bank_practice as bank
+from rigai.rigtrain import bank_school as school
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("run", "status", "pause", "resume", "rollback", "audit", "replay")
+        "command",
+        choices=(
+            "run",
+            "status",
+            "pause",
+            "resume",
+            "rollback",
+            "reset-teacher",
+            "replay-teacher",
+            "audit",
+            "replay",
+        ),
     )
     parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
     parser.add_argument("--state", type=Path, default=bank.home())
@@ -39,8 +51,16 @@ def main():
             if args.command == "rollback":
                 bank.rollback(root, rigc)
             if args.command == "run":
-                bank.cycle(root, rigc)
-            result = bank.status(root, rigc)
+                school.cycle(root, rigc)
+            if args.command == "reset-teacher":
+                school.reset(root, rigc)
+            result = school.status(root, rigc)
+            if args.command == "replay-teacher":
+                autonomy.idle()
+                filename = f"{result['cycles']:08d}.gz"
+                result = school.replay(
+                    tomorrow.read(root / "school" / filename), tomorrow.read(root / "rounds" / filename), rigc
+                )
     except autonomy.Deferred as exc:
         if args.command != "run":
             parser.error(str(exc))

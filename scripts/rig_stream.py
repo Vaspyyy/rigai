@@ -69,7 +69,7 @@ def main():
     )
     args = parser.parse_args()
     if args.bank:
-        from rigai.rigtrain import bank_practice, bank_search
+        from rigai.rigtrain import bank_guard, bank_practice, bank_search
 
         if args.learn or args.archive:
             parser.error("--bank uses its own practice state. Use --stateful for controller archives")
@@ -153,7 +153,7 @@ def main():
                             skills = bank_practice.policy(
                                 args.practice_state or bank_practice.home(), args.rigc
                             )
-                        result = bank_search.solve(ask, args.rigc, skills=skills, **options)
+                        result = bank_guard.solve(ask, args.rigc, skills=skills, **options)
                     elif args.learn:
                         result = engine.learn(ask, split="train", **options)
                         if result.plan is not None:
