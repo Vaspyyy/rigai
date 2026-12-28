@@ -106,6 +106,8 @@ class RigConstrainedLogitsProcessor:
       cut the forced EOS and reproduce exactly the old per-call `max_new_tokens` truncation.
     """
 
+    decoder_type = RigConstrainedDecoder
+
     def __init__(
         self,
         vocab: VocabConstraintIndex,
@@ -138,7 +140,7 @@ class RigConstrainedLogitsProcessor:
             [int(x) for x in row_max_new_tokens] if row_max_new_tokens is not None else None
         )
         self._decoders: list[RigConstrainedDecoder | None] = [
-            (RigConstrainedDecoder(vocab, hdr, mode=rm) if rm != "none" else None)
+            (self.decoder_type(vocab, hdr, mode=rm) if rm != "none" else None)
             for hdr, rm in zip(headers, self.row_modes)
         ]
         self._all_unconstrained = all(rm == "none" for rm in self.row_modes)
@@ -202,52 +204,12 @@ class RigConstrainedLogitsProcessor:
         if bsz != self._batch_size:
             raise ValueError(f"Batch size mismatch: expected {self._batch_size}, got {bsz}")
 
-        cur_gen = int(input_ids.shape[1]) - self.prompt_len
-        if cur_gen > self._processed_gen_steps:
-            # Append newly emitted tokens (normally exactly 1 step)
-            for pos in range(self.prompt_len + self._processed_gen_steps, int(input_ids.shape[1])):
-                col = input_ids[:, pos].tolist()
-                for b, tid in enumerate(col):
-                    if self._done[b]:
-                        continue
-                    itid = int(tid)
-                    if itid == self._eos_id:
-                        self._done[b] = True
-                        continue
-                    piece = self._id_to_text.get(itid, "")
-                    if piece:
-                        self._texts[b] += piece
-                        if self.stop_on_fence_close and self._is_fence_closed(self._texts[b]):
-                            self._done[b] = True
-            self._processed_gen_steps = cur_gen
-
-        # Per-row completion budget: row `b` already emitted `cur_gen` tokens.
-        if self.row_max_new_tokens is not None:
-            for b in range(bsz):
-                if not self._done[b] and cur_gen >= self.row_max_new_tokens[b]:
-                    self._done[b] = True
-                    self.budget_truncated[b] = True
-
-        if self._all_unconstrained and not self.stop_on_fence_close and self.row_max_new_tokens is None:
-            if self.record_masks:
-                for b in range(bsz):
-                    self.step_masks[b].append(None)
-            return scores
-
+        for pos in range(self.prompt_len + self._processed_gen_steps, int(input_ids.shape[1])):
+            self.advance(input_ids[:, pos].tolist())
+        masks = self.next_masks()
         vocab_dim = int(scores.shape[-1])
         neg_inf = float("-inf")
-        for b in range(bsz):
-            dec = self._decoders[b]
-            if self._done[b]:
-                allowed: frozenset[int] | None = self._eos_only
-            elif dec is not None:
-                allowed = dec.allowed_tokens(self._texts[b])
-            else:
-                allowed = None
-
-            if self.record_masks:
-                self.step_masks[b].append(allowed)
-
+        for b, allowed in enumerate(masks):
             if allowed is not None and allowed:
                 is_comp, idx_t = self._get_mask_tensor(allowed, vocab_dim, scores.device, torch)
                 if is_comp:
@@ -258,6 +220,51 @@ class RigConstrainedLogitsProcessor:
                     scores[b].fill_(neg_inf)
                     scores[b].index_copy_(0, idx_t, keep)
         return scores
+
+    def advance(self, col: Sequence[int]) -> None:
+        """Consume one sampled column, already on the host."""
+        self._processed_gen_steps += 1
+        for b, tid in enumerate(col):
+            if self._done[b]:
+                continue
+            if int(tid) == self._eos_id:
+                self._done[b] = True
+                continue
+            piece = self._id_to_text.get(int(tid), "")
+            if piece:
+                self._texts[b] += piece
+                if self.stop_on_fence_close and self._is_fence_closed(self._texts[b]):
+                    self._done[b] = True
+
+    def next_masks(self) -> list[frozenset[int] | None]:
+        cur_gen = self._processed_gen_steps
+
+        # Per-row completion budget: row `b` already emitted `cur_gen` tokens.
+        if self.row_max_new_tokens is not None:
+            for b in range(self._batch_size):
+                if not self._done[b] and cur_gen >= self.row_max_new_tokens[b]:
+                    self._done[b] = True
+                    self.budget_truncated[b] = True
+
+        if self._all_unconstrained and not self.stop_on_fence_close and self.row_max_new_tokens is None:
+            if self.record_masks:
+                for history in self.step_masks:
+                    history.append(None)
+            return [None] * self._batch_size
+
+        masks = []
+        for b, dec in enumerate(self._decoders):
+            if self._done[b]:
+                allowed: frozenset[int] | None = self._eos_only
+            elif dec is not None:
+                allowed = dec.allowed_tokens(self._texts[b])
+            else:
+                allowed = None
+
+            if self.record_masks:
+                self.step_masks[b].append(allowed)
+            masks.append(allowed)
+        return masks
 
 
 class FenceCloseStoppingCriteria:

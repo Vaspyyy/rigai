@@ -6,6 +6,10 @@
 
 ---
 
+## RigTrain on Colab
+
+[Implementation, controlled measurements and replay protocol](RIGTRAIN.md) cover streamed frozen-head losses, batched GRPO, graph decoding, and SSA-renamed block proposals. The 8× full-run target remains open. Keep the one-token graph as the control for draft experiments. Compare verified outcomes per complete run before promoting a new policy representation.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:

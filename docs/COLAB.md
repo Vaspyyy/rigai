@@ -4,6 +4,8 @@ Your Google AI Ultra subscription includes **2,000 Colab GPU compute units/month
 
 Because `rigc` is a **~418 KB static zero-libc x86-64 ELF**, you can upload `rigc` straight to any Colab Linux A100/H100/L4 VM and run **0.2 ms RLVR verification** directly on the Colab CPU alongside GPU training.
 
+For paired SFT and RLVR speed measurements on a single Colab GPU, see [RigTrain](RIGTRAIN.md).
+
 ## One-Time Setup
 
 ```bash
