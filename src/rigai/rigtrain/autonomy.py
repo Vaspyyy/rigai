@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import perf_counter_ns
 
 from .laboratory import attempt, audit_probes, compare, generate, study
 from .primitives import MAX_PRIMITIVES, decode
@@ -160,6 +161,7 @@ def cycle(root, rigc, *, seed=None):
 
     with _lock(root):
         checkpoint()
+        started = perf_counter_ns()
         compiler = compiler_id(rigc)
         state = _load(root, compiler)
         champion = state["active"]
@@ -215,6 +217,7 @@ def cycle(root, rigc, *, seed=None):
             "practice": lesson,
             "gate": result,
             "confirmation": confirmation,
+            "elapsed_ns": perf_counter_ns() - started,
         }
         history = root / "rounds"
         _atomic(

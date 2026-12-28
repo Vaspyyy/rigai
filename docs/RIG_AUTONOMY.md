@@ -66,3 +66,7 @@ python3 scripts/bench_rig_autonomy.py --out /tmp/rig-audit.json.gz --seed 418302
 ```
 
 Replay verifies the saved native programs and requires the recorded compiler. A new measurement uses the currently active bank. The benchmark does not change it.
+
+## Independent evaluation
+
+[RigTomorrow](RIG_TOMORROW.md) freezes the current library and compares it with a later copy using fresh, reserved requests. The evaluation reads practice history and never promotes a candidate. The practice timer continues on its own schedule. Use `python3 scripts/rig_practice_service.py refresh` to update a matching installation's packaged code without triggering a cycle or rewriting its units.

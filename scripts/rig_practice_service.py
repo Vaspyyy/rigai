@@ -10,6 +10,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from rigai.compiler import default_rigc_bin
 from rigai.rigtrain.autonomy import _atomic, home
@@ -19,11 +20,11 @@ MARKER = "# Managed by RigAI rig_practice_service.py"
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def snapshot():
+def snapshot(entry="rig_autonomy.py"):
     """Package a fixed copy. The scheduled job never executes a changing checkout."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        z.write(ROOT / "scripts/rig_autonomy.py", "__main__.py")
+        z.write(ROOT / "scripts" / entry, "__main__.py")
         for path in sorted((ROOT / "src/rigai").rglob("*.py")):
             z.write(path, path.relative_to(ROOT / "src"))
     return buf.getvalue()
@@ -99,8 +100,18 @@ def manage(command, rigc):
     if not pulse or not os.access(rigc, os.X_OK):
         raise ValueError("Both pulse and an executable Rig compiler are required")
     texts = units(bundle, rigc.resolve(), Path(pulse), home())
-    _atomic(bundle, snapshot())
-    subprocess.run([sys.executable, "-I", str(bundle), "status", "--rigc", str(rigc)], check=True)
+    if command == "refresh" and (
+        not bundle.is_file() or service.read_text() != texts[0] or timer.read_text() != texts[1]
+    ):
+        raise ValueError("Refresh requires matching installed practice units")
+    contents = snapshot()
+    with TemporaryDirectory() as temporary:
+        candidate = Path(temporary) / "practice.pyz"
+        candidate.write_bytes(contents)
+        subprocess.run([sys.executable, "-I", str(candidate), "status", "--rigc", str(rigc)], check=True)
+    _atomic(bundle, contents)
+    if command == "refresh":
+        return
     for path, body in zip((service, timer), texts, strict=True):
         _atomic(path, body.encode())
     systemctl("daemon-reload")
@@ -110,7 +121,7 @@ def manage(command, rigc):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("install", "remove"))
+    parser.add_argument("command", choices=("install", "refresh", "remove"))
     parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
     args = parser.parse_args()
     manage(args.command, args.rigc)

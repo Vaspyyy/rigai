@@ -80,7 +80,7 @@ def propose(current, solutions, *, limit=MAX_PRIMITIVES):
     return tuple(sorted(votes, key=lambda p: (-votes[p], size(p), p not in current, repr(p)))[:limit])
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=12)
 def _expand(operations):
     # Compile a DAG once per policy. Common subtrees across learned operators
     # share instructions. There is no persistent cache of task answers.
