@@ -1,0 +1,115 @@
+{
+  "checkpoint": "random_2",
+  "initial": 448,
+  "cases": [
+    {
+      "request": "From aligned (x,y) use rows where y is >= 0. Map to x * y. Pipeline: inclusive prefix total -> inclusive prefix XOR -> inclusive prefix min.",
+      "limited": "b.ge/mul/sum/xor/min",
+      "limited_correct": true,
+      "learned": "b.ge/mul/sum/xor/min",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 2
+    },
+    {
+      "request": "Pack rows where first is nonzero in order. Take their sum. Apply in order: negate each entry then current minus previous, starting from zero then absolute values then running maximum.",
+      "limited": "a.ne/add/delta/abs/max",
+      "limited_correct": true,
+      "learned": "a.ne/add/delta/abs/max",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 1
+    },
+    {
+      "request": "From aligned (x,y) use rows where x is != 0. Map to min(x, y). Pipeline: change each sign -> inclusive prefix total -> inclusive prefix min.",
+      "limited": "a.ne/min/neg/sum/min",
+      "limited_correct": true,
+      "learned": "a.ne/min/sum/neg/min",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 2
+    },
+    {
+      "request": "Pack rows where first is nonzero in order. Take their sum. Apply in order: current minus previous, starting from zero then reverse order then exclusive prefix sum then negate each entry.",
+      "limited": null,
+      "limited_correct": false,
+      "learned": "a.ne/add/delta/reverse/exclusive/neg",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 1
+    },
+    {
+      "request": "From aligned (x,y) use rows where y is != 0. Map to x - y. Pipeline: inclusive prefix total -> inclusive prefix max -> inclusive prefix min -> change each sign.",
+      "limited": "b.ne/sub/sum/max/neg/max",
+      "limited_correct": false,
+      "learned": "b.ne/rsub/min/max",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 2
+    },
+    {
+      "request": "Pack rows where second is nonzero in order. Take first minus second. Apply in order: current plus previous, starting from zero then running sum then absolute values.",
+      "limited": null,
+      "limited_correct": false,
+      "learned": "b.ne/sub/sum/adjacent/abs",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 1
+    },
+    {
+      "request": "Pack all pairs in order. Take the smaller input. Apply in order: running sum then exclusive prefix sum then current plus previous, starting from zero.",
+      "limited": null,
+      "limited_correct": false,
+      "learned": "all/min/sum/exclusive/adjacent",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 1
+    },
+    {
+      "request": "Pack rows where second is negative in order. Take the first input. Apply in order: reverse order then running sum then reverse order then running bitwise XOR.",
+      "limited": null,
+      "limited_correct": false,
+      "learned": "b.lt/a/reverse/sum/reverse/xor",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 1
+    },
+    {
+      "request": "Pack rows where first is negative in order. Take the first input. Apply in order: current plus previous, starting from zero then running sum then current minus previous, starting from zero.",
+      "limited": "a.lt/a/adjacent/sum/delta",
+      "limited_correct": true,
+      "learned": "a.lt/a/adjacent/sum/delta",
+      "verified": true,
+      "refuted_initial": false,
+      "searches": 0
+    },
+    {
+      "request": "Pack rows where first is positive in order. Take the second input. Apply in order: current plus previous, starting from zero then running sum.",
+      "limited": "a.gt/b/adjacent/sum",
+      "limited_correct": true,
+      "learned": "a.gt/b/adjacent/sum",
+      "verified": true,
+      "refuted_initial": false,
+      "searches": 0
+    },
+    {
+      "request": "Pack rows where second is nonnegative in order. Take the first input. Apply in order: running sum then running maximum.",
+      "limited": "b.ge/a/sum/max",
+      "limited_correct": true,
+      "learned": "b.ge/a/sum/max",
+      "verified": true,
+      "refuted_initial": false,
+      "searches": 0
+    },
+    {
+      "request": "From aligned (x,y) use rows where y is > 0. Map to x * y. Pipeline: first differences with predecessor zero -> sum of preceding entries, initially zero -> change each sign -> inclusive prefix max.",
+      "limited": "b.gt/mul/exclusive/neg/max",
+      "limited_correct": false,
+      "learned": "b.gt/mul/exclusive/delta/neg/max",
+      "verified": true,
+      "refuted_initial": true,
+      "searches": 3
+    }
+  ],
+  "restored": 460
+}

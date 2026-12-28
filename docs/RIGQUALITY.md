@@ -2,6 +2,8 @@
 
 Rig can use its compiler to choose questions, generate complete implementations, and check whether an evaluation can tell different algorithms apart. This experiment targets small stream kernels. The [training speed study](RIGTRAIN_COMBINATIONS.md) still measures 2.52× end to end. These new numbers measure correctness under different input and verification budgets.
 
+[RigLoop](RIGLOOP.md) adds up to four sequential operations, an interactive example protocol, train-only library growth and a three-round Colab curriculum. The results below describe the original single-stage experiment.
+
 ## What to use
 
 - **An executable specification is available.** Run it on a distinguishing input. The [stream catalog](../src/rigai/rigtrain/behavior.py) can identify a matching program among 432 with one call. Use a second, independent input to catch some unsupported functions. Keep the existing verifier.

@@ -16,6 +16,10 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Compiler-guided synthesis and new benchmarks](RIGQUALITY.md) measure what the model contributes when the compiler can enumerate full programs. One nine-row input separates 432 stream implementations. The fitted heads failed on rewritten requests, and a model-free decoder recovered every held-out composition with three selected examples. Next, measure family selection and false acceptance on independently authored contracts with a fixed verification budget.
 
+## RigLoop
+
+[Closed-loop synthesis, counterexamples and curriculum experiments](RIGLOOP.md) extend the stream grammar to four stages. Exhaustive behavioral search with a trusted teacher reached 214 of 216 on the new confirmation set. The learned solver remains vulnerable to wording changes, and targeting near misses did not beat random paired training. Preserve the random control. Next, test independently authored contracts and charge for teacher work, index construction and all failed attempts before promotion.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:
