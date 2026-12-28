@@ -10,6 +10,8 @@
 
 [Implementation, controlled measurements and replay protocol](RIGTRAIN.md) cover streamed frozen-head losses, batched GRPO, graph decoding, and SSA-renamed block proposals. The 8× full-run target remains open. Keep the one-token graph as the control for draft experiments. Compare verified outcomes per complete run before promoting a new policy representation.
 
+The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with trajectory hashes and 75 rankings for a separate, bounded two-instruction repair task. Incorrect programs exposed missing tests for same-sign extremes and tied masked logits. Rebuild generated v7.1 validation records to pick up both corrected drivers.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:

@@ -2,6 +2,8 @@
 
 RigTrain is an opt-in execution path for the existing dense Qwen2 LoRA trainers on one Colab GPU. The research target is 8× less time for a complete SFT and multi-turn RLVR run at equivalent verified quality. That target remains open.
 
+The [combination study](RIGTRAIN_COMBINATIONS.md) measured **2.52× end to end** on a T4 with matching prompt and completion hashes. It also compares typed instruction prediction, program search, and different loss masks on a separate kernel repair task.
+
 ## Running a matched pair
 
 Run from the checkout root on Colab with a local merged model and its tokenizer, the project's static rigc binary and adjacent std directory, and spirv-tools installed. The measured environment used PyTorch 2.14.1+cu130, Transformers 5.24.1 and PEFT 0.22.0. The decoder uses Transformers cache and generation internals. Recheck parity on other versions.
@@ -29,6 +31,9 @@ The driver creates a fresh destination, builds the small family-disjoint fixture
 3. **Optional drafts.** `--draft-tokens K` checks up to K positions in one model call, including a target token. The default is one. `--eval-draft-tokens K` gives greedy evaluation a separate shape, with extra KV memory when it differs. A row may copy a suffix from the current prompt or answer. Greedy evaluation can also propose a previous answer to the same prompt. Every tentative position uses the current model, causal KV visibility and prefix-specific grammar. Keep the matching prefix and the target's first disagreement, then overwrite the rejected KV suffix. Sampling can consume random draws in a different order. Even greedy results may change near a low-precision tie.
 4. **Rig-specific proposals.** `--rig-drafts PATH` indexes SFT training answers. It aligns recent Rig lexemes while preserving opcode/type spellings, binds matching SSA names one-to-one and substitutes those names into proposed instructions. Use only a disjoint training corpus. Tagged validation examples are rejected, and untagged SFT files are assumed to be training data. The proposer cannot promote a candidate, bypass the verifier or change a reward.
 
+5. **Compiler and parallel drafts.** `--compiler-drafts` fills singleton grammar masks on a temporary branch. The current model checks every token. `--parallel-drafts` also samples tentative prefixes together. This changes random draw order and requires a sampled block size above one. The two switches are independent. Neither changes the default path.
+6. **Matched work.** Each logged step or evaluation chains a SHA-256 digest over ordered prompt strings and completion token IDs for every turn. A differing digest disqualifies a pair from the aggregate speedup. Archived runs without hashes report `matched_trajectories=false`. Matching trajectories do not prove equal weights, gradients or functional correctness.
+
 ## Replay the proposal experiment
 
 ```bash
@@ -43,7 +48,7 @@ All 3,822 masks matched the reference, with 509 singleton decisions and 1,022 po
 
 ## Colab evidence
 
-Both test runtimes were Tesla T4s. The small 1.5B fixture exercises real compiler calls and optimizer steps. Each result below comes from one pair, reference first. Warm filesystem caches may benefit the second arm.
+These earlier tests used Tesla T4s. The small 1.5B fixture exercises real compiler calls and optimizer steps. Each result below comes from one pair, reference first. Warm filesystem caches may benefit the second arm.
 
 | Matched chained run | HF reference | RigTrain, single token |
 | --- | ---: | ---: |
