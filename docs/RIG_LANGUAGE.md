@@ -65,7 +65,7 @@ python3 scripts/rig_language.py audit --output "$(mktemp -d)/exam"
 
 The first `rig_language.py run` pins a snapshot of the current bank. Use `--bank-state DIR` to choose another initial notebook and `--state DIR` for an independent language. Subsequent rounds never read later changes to the live bank. `rig_stream.py --discover trusted_module:callable --language` uses that pinned bank plus the promoted dictionary. Add `--no-practice` to use the exact same bank without macros. The original `--bank` mode still uses the independently evolving bank.
 
-The language service uses its own immutable Python bundle, state directory and half-hour CPU timer. It defers on a busy machine or lock contention. It starts another market after three levels or a rejection. The present limits are 24 definitions, six consecutive unsuccessful rounds, expansion depth six and 63 arithmetic nodes per expanded update. Capacity and repeated rejections stop further proposals. The timer continues to check the state. No Colab credits or local GPU training are involved.
+The [expandable archive](RIG_GROWTH.md) succeeds the 24-definition experiment. The timer now waits 15 seconds after each completed cycle by default. Busy machines and lock contention defer work. Rejections switch markets, as does completing all three levels. A lookup can select up to 24 definitions including dependencies. Updates still have depth at most six and at most 63 arithmetic nodes. The original state and historical replay format remain available. No Colab credits or local GPU training are involved.
 
 ```bash
 systemctl --user list-timers rigai-language.timer

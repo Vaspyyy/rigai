@@ -2,12 +2,32 @@
 
 import argparse
 import json
+import time
 from pathlib import Path
 
 from rigai.compiler import default_rigc_bin
 from rigai.rigtrain import autonomy, bank_consolidation, tomorrow
 from rigai.rigtrain import bank_practice as bank
 from rigai.rigtrain import bank_school as school
+
+
+def practice(root, rigc):
+    """Retry a stalled curriculum after a rest proportional to the failed batch."""
+    with autonomy._lock(root):
+        if (root / "paused").exists():
+            raise autonomy.Deferred("Bank practice paused")
+        state = bank_consolidation._load(root, rigc)
+        if state["stalls"] >= bank.STALL_LIMIT:
+            path = root / "state.gz"
+            first = root / "rounds" / f"{state['cycles'] - state['stalls'] + 1:08d}.gz"
+            last = path.stat().st_mtime
+            rest = max(0, last - first.stat().st_mtime) if first.exists() else 0
+            if time.time() < last + rest:
+                raise autonomy.Deferred("Cooling down after unsuccessful practice")
+            autonomy.idle()
+            state["stalls"] = 0
+            tomorrow.save(path, state)
+    return bank_consolidation.cycle(root, rigc)
 
 
 def main():
@@ -58,7 +78,7 @@ def main():
             if args.command == "rollback":
                 bank.rollback(root, rigc)
             if args.command == "run":
-                bank_consolidation.cycle(root, rigc)
+                practice(root, rigc)
             if args.command == "reset-teacher":
                 school.reset(root, rigc)
             result = bank_consolidation.status(root, rigc)

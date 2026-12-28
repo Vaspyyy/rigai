@@ -59,6 +59,13 @@ def main():
         action="store_true",
         help="Try a frozen bank followed by its independently promoted macro language",
     )
+    search.add_argument(
+        "--invent",
+        action="store_true",
+        help="Infer a two-register procedure and its branches from a trusted teacher",
+    )
+    parser.add_argument("--invent-depth", type=int, help="Access tree depth for --invent (default 4)")
+    parser.add_argument("--invent-length", type=int, help="Diagnostic suffix length for --invent (default 8)")
     parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
     parser.add_argument(
         "--no-practice",
@@ -76,8 +83,12 @@ def main():
         "--question-budget", type=int, help="Cap distinct --stateful teacher calls, including admission"
     )
     args = parser.parse_args()
-    if args.no_practice and args.practice_state and not args.language:
-        parser.error("--no-practice with --practice-state requires --language")
+    if (args.invent_depth is not None or args.invent_length is not None) and not args.invent:
+        parser.error("Procedure settings require --invent")
+    if args.invent and (not args.discover or args.learn or args.archive or args.budget is not None):
+        parser.error("--invent requires --discover and uses its own practice state and --invent-depth")
+    if args.no_practice and args.practice_state and not (args.language or args.invent):
+        parser.error("--no-practice with --practice-state requires --language or --invent")
     if args.bank or args.language:
         from rigai.rigtrain import (
             bank_consolidation,
@@ -93,7 +104,7 @@ def main():
             args.budget = bank_search.TRIALS
         if args.question_budget is None:
             args.question_budget = bank_search.QUESTIONS
-    if args.question_budget is not None and not args.stateful:
+    if args.question_budget is not None and not (args.stateful or args.invent):
         parser.error("--question-budget requires --stateful")
     if args.discover is not None:
         from rigai.rigtrain import autonomy
@@ -119,10 +130,35 @@ def main():
             parser.error("Provide a trusted Python module:callable")
         try:
             # A teacher that prints diagnostics must not corrupt generated Rig.
+            output = sys.stdout
             with redirect_stdout(sys.stderr):
                 ask = getattr(importlib.import_module(module), name)
                 if not callable(ask):
                     parser.error("Expected a callable teacher")
+                if args.invent:
+                    from rigai.rigtrain import growth, procedure
+                    from rigai.rigtrain.interview_length import resize
+
+                    depth = 4 if args.invent_depth is None else args.invent_depth
+                    length = 8 if args.invent_length is None else args.invent_length
+                    if min(depth, length) < 1 or depth + length > 30:
+                        parser.error("Use positive depth and length with sum at most 30 for signed probes")
+                    # Two continuations per history plus calibration and native admission.
+                    calls = 2 * (2 ** (depth + 1) - 1) + len(procedure.CALIBRATION) + 2
+                    if args.question_budget is not None and args.question_budget < calls:
+                        parser.error(f"This depth requires up to {calls} calls including native admission")
+                    policy = (
+                        procedure.FIXED
+                        if args.no_practice
+                        else growth.policy(args.practice_state or growth.home(), args.rigc)
+                    )
+                    policy = resize(policy, length)
+                    program = procedure.discover(ask, args.rigc, policy, depth=depth)
+                    if program is None:
+                        parser.exit(1, "No verified procedure. No code generated.\n")
+                    print(json.dumps({"states": len(program.edges), "queries": calls}), file=sys.stderr)
+                    print(program.source(), file=output, end="")
+                    return
                 if args.archive and (args.archive.exists() or not args.learn):
                     engine = backend.load(args.archive, args.rigc)
                 else:
@@ -163,18 +199,33 @@ def main():
                     else:
                         options["primitives"] = bank
                     if args.language:
-                        from rigai.rigtrain import lex_practice, lex_search
+                        from rigai.rigtrain import (
+                            lex_practice,
+                            lex_search,
+                            word_memory,
+                            word_service,
+                        )
 
-                        notebook, words = lex_practice.policy(
-                            args.practice_state or lex_practice.home(), args.rigc
-                        )
-                        result = lex_search.solve(
-                            ask,
-                            args.rigc,
-                            notebook=notebook,
-                            definitions=() if args.no_practice else words,
-                            **options,
-                        )
+                        root = args.practice_state or lex_practice.home()
+                        if (root / "memory.gz").exists():
+                            notebook, archive = word_service.policy(root, args.rigc)
+                            words = archive.words
+                            result = word_service.solve(
+                                ask,
+                                args.rigc,
+                                notebook=notebook,
+                                archive=word_memory.Archive.build(()) if args.no_practice else archive,
+                                **options,
+                            )
+                        else:
+                            notebook, words = lex_practice.policy(root, args.rigc)
+                            result = lex_search.solve(
+                                ask,
+                                args.rigc,
+                                notebook=notebook,
+                                definitions=() if args.no_practice else words,
+                                **options,
+                            )
                     elif args.bank:
                         notebook = bank_recall.Notebook(())
                         if not args.no_practice:

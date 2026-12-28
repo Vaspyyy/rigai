@@ -44,6 +44,10 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Learning reusable two-argument operations](RIG_LANGUAGE.md) let Rig define eight of twelve words in terms of earlier inventions. On 96 fresh compositions the original notebook solved zero, the four first-generation words solved 32 and the full dictionary solved 92. A new market gave zero correct on 32 tasks. After three practice rounds in that market, an isolated copy solved 30 of 32 fresh problems against zero for the frozen dictionary. Ordinary bank performance stayed at 14 of 32 in the original comparison. Test less structured practice sources and independent markets before extrapolating beyond these families.
 
+## RigGrowth
+
+[Expandable memory and learned interviews](RIG_GROWTH.md) move the 24-word bound to a per-request working set. Across 128 new laws in familiar markets, the archive solved 108 versus 101 for its first 24 words. A new register-machine learner can synthesize branching procedures from balances alone. Over six rounds its promoted interview solved 321 of 576 ordinary cases versus 254 with fixed questions. Matched random search starting from the same inherited policy solved 320. Gains appeared in round one, then stalled. The next comparison should isolate inherited knowledge from the value of the search procedure itself and test transfer across different types of registers.
+
 ## Rig discovery
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.

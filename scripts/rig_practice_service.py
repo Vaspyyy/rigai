@@ -37,8 +37,16 @@ def _quoted(path):
     return '"' + value + '"'
 
 
-def units(bundle, rigc, pulse, root, *, name=NAME):
-    subject = {"rigai-bank": "bank", "rigai-language": "language"}.get(name, "discovery")
+def units(bundle, rigc, pulse, root, *, name=NAME, interval=None):
+    if interval is None:
+        interval = 1800 if name == NAME else 15
+    if type(interval) is not int or interval <= 0:
+        raise ValueError("Provide a positive number of seconds")
+    delay = f"{interval // 60}min" if interval % 60 == 0 else f"{interval}s"
+    accuracy = "1min" if interval >= 1800 else "1s"
+    subject = {"rigai-bank": "bank", "rigai-language": "language", "rigai-growth": "procedure"}.get(
+        name, "discovery"
+    )
     service = f"""{MARKER}
 [Unit]
 Description=RigAI local {subject} practice
@@ -62,9 +70,9 @@ UMask=0077
 Description=Practice Rig {subject} when the host is quiet
 
 [Timer]
-OnActiveSec=30min
-OnUnitInactiveSec=30min
-AccuracySec=1min
+OnActiveSec={delay}
+OnUnitInactiveSec={delay}
+AccuracySec={accuracy}
 Unit={name}.service
 
 [Install]
@@ -77,8 +85,12 @@ def systemctl(*args):
     subprocess.run(["systemctl", "--user", *args], check=True)
 
 
-def manage(command, rigc, *, bank=False, language=False):
-    if language:
+def manage(command, rigc, *, bank=False, language=False, growth=False, interval=None):
+    if growth:
+        from rigai.rigtrain.growth import home as growth_home
+
+        name, entry, folder, root = "rigai-growth", "rig_growth.py", "growth", growth_home()
+    elif language:
         from rigai.rigtrain import lex_practice
 
         name, entry, folder, root = "rigai-language", "rig_language.py", "language", lex_practice.home()
@@ -113,7 +125,19 @@ def manage(command, rigc, *, bank=False, language=False):
     pulse = shutil.which("pulse")
     if not pulse or not os.access(rigc, os.X_OK):
         raise ValueError("Both pulse and an executable Rig compiler are required")
-    texts = units(bundle, rigc.resolve(), Path(pulse), root, name=name)
+    if interval is None and command == "refresh" and timer.is_file():
+        for line in timer.read_text().splitlines():
+            if line.startswith("OnUnitInactiveSec="):
+                value = line.split("=", 1)[1]
+                interval = int(value[:-3]) * 60 if value.endswith("min") else int(value.removesuffix("s"))
+    texts = units(bundle, rigc.resolve(), Path(pulse), root, name=name, interval=interval)
+    if command == "pace":
+        if not bundle.is_file() or service.read_text() != texts[0] or not timer.is_file():
+            raise ValueError("Pacing requires an installed, matching service")
+        _atomic(timer, texts[1].encode())
+        systemctl("daemon-reload")
+        systemctl("try-restart", timer.name)
+        return
     if command == "refresh" and (
         not bundle.is_file() or service.read_text() != texts[0] or timer.read_text() != texts[1]
     ):
@@ -137,10 +161,21 @@ def manage(command, rigc, *, bank=False, language=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("install", "refresh", "remove"))
+    parser.add_argument("command", choices=("install", "refresh", "remove", "pace"))
+    parser.add_argument("--interval", type=int, help="Idle seconds between completed practice rounds")
     parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
     subject = parser.add_mutually_exclusive_group()
     subject.add_argument("--bank", action="store_true", help="Manage only RigBank practice")
     subject.add_argument("--language", action="store_true", help="Manage only macro language practice")
+    subject.add_argument("--growth", action="store_true", help="Manage procedure learning and growth exams")
     args = parser.parse_args()
-    manage(args.command, args.rigc, bank=args.bank, language=args.language)
+    if args.interval is not None and (args.command not in ("install", "pace") or args.interval <= 0):
+        parser.error("--interval requires install or pace and a positive number of seconds")
+    manage(
+        args.command,
+        args.rigc,
+        bank=args.bank,
+        language=args.language,
+        growth=args.growth,
+        interval=args.interval,
+    )
