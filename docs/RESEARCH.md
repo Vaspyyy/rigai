@@ -24,6 +24,10 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.
 
+## Autonomous practice
+
+[Autonomous Rig discovery](RIG_AUTONOMY.md) generates its own stream curriculum and promotes measured improvements to a persistent library. On 48 synthetic tasks the practiced bank solved 42, versus 41 with an empty bank, and reduced total solve time from 13.82 to 7.15 seconds. The production worker and neural weights are unchanged. Test a new workload before extending these results to general coding.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:

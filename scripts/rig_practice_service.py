@@ -1,0 +1,116 @@
+"""Install or remove the local, low-priority user timer for Rig discovery."""
+
+from __future__ import annotations
+
+import argparse
+import io
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+from rigai.compiler import default_rigc_bin
+from rigai.rigtrain.autonomy import _atomic, home
+
+NAME = "rigai-practice"
+MARKER = "# Managed by RigAI rig_practice_service.py"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def snapshot():
+    """Package a fixed copy. The scheduled job never executes a changing checkout."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.write(ROOT / "scripts/rig_autonomy.py", "__main__.py")
+        for path in sorted((ROOT / "src/rigai").rglob("*.py")):
+            z.write(path, path.relative_to(ROOT / "src"))
+    return buf.getvalue()
+
+
+def _quoted(path):
+    value = str(path)
+    if any(c in value for c in ("\n", "\r", '"', "\\", "$", "%")):
+        raise ValueError(f"Unsupported systemd path {path!s}")
+    return '"' + value + '"'
+
+
+def units(bundle, rigc, pulse, root):
+    service = f"""{MARKER}
+[Unit]
+Description=RigAI local discovery practice
+ConditionPathExists=!{root}/paused
+
+[Service]
+Type=oneshot
+ExecStart={_quoted(sys.executable)} -I {_quoted(bundle)} run --rigc {_quoted(rigc)} --state {_quoted(root)}
+Environment={_quoted("PATH=" + str(pulse.parent) + ":/usr/local/bin:/usr/bin:/bin")}
+Environment=CUDA_VISIBLE_DEVICES=
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=768M
+TasksMax=64
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+UMask=0077
+"""
+    timer = f"""{MARKER}
+[Unit]
+Description=Practice Rig discovery when the host is quiet
+
+[Timer]
+OnActiveSec=30min
+OnUnitInactiveSec=30min
+AccuracySec=1min
+Unit={NAME}.service
+
+[Install]
+WantedBy=timers.target
+"""
+    return service, timer
+
+
+def systemctl(*args):
+    subprocess.run(["systemctl", "--user", *args], check=True)
+
+
+def manage(command, rigc):
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd/user"
+    bundle = (
+        Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "rigai/autonomy/practice.pyz"
+    )
+    service = config / (NAME + ".service")
+    timer = config / (NAME + ".timer")
+    for path in (service, timer):
+        if path.exists() and not path.read_text().startswith(MARKER + "\n"):
+            raise ValueError(f"Refusing to overwrite an unrelated unit {path}")
+    if command == "remove":
+        if timer.exists():
+            systemctl("disable", "--now", timer.name)
+        if service.exists():
+            systemctl("stop", service.name)
+        service.unlink(missing_ok=True)
+        timer.unlink(missing_ok=True)
+        bundle.unlink(missing_ok=True)
+        systemctl("daemon-reload")
+        return
+    pulse = shutil.which("pulse")
+    if not pulse or not os.access(rigc, os.X_OK):
+        raise ValueError("Both pulse and an executable Rig compiler are required")
+    texts = units(bundle, rigc.resolve(), Path(pulse), home())
+    _atomic(bundle, snapshot())
+    subprocess.run([sys.executable, "-I", str(bundle), "status", "--rigc", str(rigc)], check=True)
+    for path, body in zip((service, timer), texts, strict=True):
+        _atomic(path, body.encode())
+    systemctl("daemon-reload")
+    systemctl("enable", "--now", timer.name)
+    systemctl("start", "--no-block", service.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("install", "remove"))
+    parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
+    args = parser.parse_args()
+    manage(args.command, args.rigc)

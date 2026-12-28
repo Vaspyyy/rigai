@@ -4,6 +4,10 @@ RigLoop can now investigate a stream function without a human proposing the next
 
 This is an opt-in CPU experiment. It changes no model weights, production worker or sealed benchmark. The contract still takes aligned pairs of signed i64 inputs, writes a packed prefix, leaves the tail intact and returns its length. Arithmetic wraps. A finite audit cannot prove equivalence to a black box.
 
+## Autonomous practice
+
+[The optional local practice service](RIG_AUTONOMY.md) learns reusable state updates between requests. When an accepted bank is available, discovery uses it automatically. Add `--no-practice` to bypass it. The measurements below predate the service and the extra wide-integer stress probes.
+
 ## Run it
 
 Set `RIGC_BIN` to an executable compiler. From the project root, this example teaches a pairwise cost, then asks for the cost restricted to earlier rows. Only the trusted reference implementations below run as Python. The solver sees their answers.

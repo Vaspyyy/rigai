@@ -39,10 +39,14 @@ def main():
         help="Run an explicitly trusted Python teacher in this process and synthesize a Rig program",
     )
     parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
+    practice = parser.add_mutually_exclusive_group()
+    practice.add_argument("--no-practice", action="store_true", help="Ignore autonomous search primitives")
+    practice.add_argument("--practice-state", type=Path, help="Use a particular autonomous state directory")
     parser.add_argument("--learn", action="store_true", help="Admit this training task to --archive")
     parser.add_argument("--budget", type=int, default=12000, help="Local expression expansions per search")
     args = parser.parse_args()
     if args.discover is not None:
+        from rigai.rigtrain import autonomy
         from rigai.rigtrain.discovery_library import Discoverer
 
         if args.answer is not None or args.check is not None:
@@ -62,12 +66,18 @@ def main():
                     engine = Discoverer.load(args.archive, args.rigc)
                 else:
                     engine = Discoverer(args.rigc)
+                bank = None
+                if not args.no_practice:
+                    try:
+                        bank = autonomy.load_policy(args.practice_state or autonomy.home(), engine.compiler)
+                    except (ValueError, TypeError, KeyError, OSError) as exc:
+                        print(f"Practice inactive. {exc}", file=sys.stderr)
                 if args.learn:
-                    result = engine.learn(ask, split="train", budget=args.budget)
+                    result = engine.learn(ask, split="train", budget=args.budget, primitives=bank)
                     if result.plan is not None:
                         engine.save(args.archive)
                 else:
-                    result = engine.solve(ask, budget=args.budget)
+                    result = engine.solve(ask, budget=args.budget, primitives=bank)
         except (ValueError, TypeError, ImportError, AttributeError, OSError) as exc:
             parser.error(str(exc))
         print(
@@ -77,6 +87,7 @@ def main():
                     "queries": result.questions,
                     "trace": result.attempts,
                     "relations": len(engine.relations),
+                    "primitives": len(bank or ()),
                 }
             ),
             file=sys.stderr,
@@ -85,8 +96,8 @@ def main():
             parser.exit(1, "No verified candidate. No code generated.\n")
         print(result.plan.source(), end="")
         return
-    if args.archive or args.learn:
-        parser.error("--archive and --learn require --discover")
+    if args.archive or args.learn or args.practice_state or args.no_practice:
+        parser.error("Archive and practice options require --discover")
     if args.interview:
         if args.answer is not None or args.check is not None:
             parser.error("--interview reads all answers from stdin")

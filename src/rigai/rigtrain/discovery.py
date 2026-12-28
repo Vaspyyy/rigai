@@ -7,6 +7,7 @@ integer expressions by observational equivalence, restarting on refutation.
 from __future__ import annotations
 
 import itertools
+import random
 from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
@@ -503,6 +504,13 @@ def _decompose(observe, examples, budget):
 
 def _stress(seed):
     yield from checks(seed)
+    # Small integers and isolated extrema miss branches exposed by wrapped
+    # products. Include independent wide values and mixed-width operands.
+    rng = random.Random(seed)
+    for bits in (32, 63, 63):
+        yield tuple(
+            (rng.randrange(-(1 << bits), 1 << bits), rng.randrange(-(1 << 63), 1 << 63)) for _ in range(19)
+        )
     for x, y in itertools.product((-1, 0, 1), repeat=2):
         yield ((3, 5), (3 + x, 5 + y))
     # Exercise multiple size regimes, even when the candidate never reads n.
@@ -516,6 +524,7 @@ def discover(
     *,
     relations=(),
     terms=(),
+    primitives=None,
     seed=1907,
     rounds=8,
     budget=12000,
@@ -541,8 +550,13 @@ def discover(
     trace = []
     probed = False
     for _ in range(rounds):
-        fit = None if legacy else induce(examples, relations=relations, terms=terms, budget=budget)
-        plan = fit and fit.plan
+        fast, expanded = None, 0
+        if primitives is not None and not legacy:
+            from .primitives import match
+
+            fast, expanded = match(primitives, examples)
+        fit = None if legacy or fast else induce(examples, relations=relations, terms=terms, budget=budget)
+        plan = fast or (fit and fit.plan)
         added = ()
         if (
             fit
@@ -571,6 +585,8 @@ def discover(
             "expressions": fit.expressions if fit else 0,
             "inversions": fit.inversions if fit else 0,
         }
+        if expanded:
+            record.update(primitive_expressions=expanded, primitive_match=fast is not None)
         if added:
             record["intervention"] = added
         trace.append(record)
