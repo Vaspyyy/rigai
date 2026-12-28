@@ -37,10 +37,11 @@ def _quoted(path):
     return '"' + value + '"'
 
 
-def units(bundle, rigc, pulse, root):
+def units(bundle, rigc, pulse, root, *, name=NAME):
+    subject = "bank" if name == "rigai-bank" else "discovery"
     service = f"""{MARKER}
 [Unit]
-Description=RigAI local discovery practice
+Description=RigAI local {subject} practice
 ConditionPathExists=!{root}/paused
 
 [Service]
@@ -58,13 +59,13 @@ UMask=0077
 """
     timer = f"""{MARKER}
 [Unit]
-Description=Practice Rig discovery when the host is quiet
+Description=Practice Rig {subject} when the host is quiet
 
 [Timer]
 OnActiveSec=30min
 OnUnitInactiveSec=30min
 AccuracySec=1min
-Unit={NAME}.service
+Unit={name}.service
 
 [Install]
 WantedBy=timers.target
@@ -76,13 +77,22 @@ def systemctl(*args):
     subprocess.run(["systemctl", "--user", *args], check=True)
 
 
-def manage(command, rigc):
+def manage(command, rigc, *, bank=False):
+    if bank:
+        from rigai.rigtrain import bank_practice
+
+        name, entry, folder, root = "rigai-bank", "rig_bank.py", "bank", bank_practice.home()
+    else:
+        name, entry, folder, root = NAME, "rig_autonomy.py", "autonomy", home()
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd/user"
     bundle = (
-        Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "rigai/autonomy/practice.pyz"
+        Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        / "rigai"
+        / folder
+        / "practice.pyz"
     )
-    service = config / (NAME + ".service")
-    timer = config / (NAME + ".timer")
+    service = config / (name + ".service")
+    timer = config / (name + ".timer")
     for path in (service, timer):
         if path.exists() and not path.read_text().startswith(MARKER + "\n"):
             raise ValueError(f"Refusing to overwrite an unrelated unit {path}")
@@ -99,12 +109,12 @@ def manage(command, rigc):
     pulse = shutil.which("pulse")
     if not pulse or not os.access(rigc, os.X_OK):
         raise ValueError("Both pulse and an executable Rig compiler are required")
-    texts = units(bundle, rigc.resolve(), Path(pulse), home())
+    texts = units(bundle, rigc.resolve(), Path(pulse), root, name=name)
     if command == "refresh" and (
         not bundle.is_file() or service.read_text() != texts[0] or timer.read_text() != texts[1]
     ):
         raise ValueError("Refresh requires matching installed practice units")
-    contents = snapshot()
+    contents = snapshot(entry)
     with TemporaryDirectory() as temporary:
         candidate = Path(temporary) / "practice.pyz"
         candidate.write_bytes(contents)
@@ -123,5 +133,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("install", "refresh", "remove"))
     parser.add_argument("--rigc", type=Path, default=default_rigc_bin())
+    parser.add_argument("--bank", action="store_true", help="Manage only RigBank practice")
     args = parser.parse_args()
-    manage(args.command, args.rigc)
+    # The bank timer has its own bundle, state directory and service name.
+    manage(args.command, args.rigc, bank=args.bank)

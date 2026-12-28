@@ -49,6 +49,11 @@ def main():
         action="store_true",
         help="Infer memory only. Use a separate --archive for reusable memory rules",
     )
+    search.add_argument(
+        "--bank",
+        action="store_true",
+        help="Try inferred memory and combine promoted balance skills on a miss (128 trials, 64 questions)",
+    )
     parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
     practice = parser.add_mutually_exclusive_group()
     practice.add_argument("--no-practice", action="store_true", help="Ignore autonomous search primitives")
@@ -63,6 +68,16 @@ def main():
         "--question-budget", type=int, help="Cap distinct --stateful teacher calls, including admission"
     )
     args = parser.parse_args()
+    if args.bank:
+        from rigai.rigtrain import bank_practice, bank_search
+
+        if args.learn or args.archive:
+            parser.error("--bank uses its own practice state. Use --stateful for controller archives")
+        args.stateful = True
+        if args.budget is None:
+            args.budget = bank_search.TRIALS
+        if args.question_budget is None:
+            args.question_budget = bank_search.QUESTIONS
     if args.question_budget is not None and not args.stateful:
         parser.error("--question-budget requires --stateful")
     if args.discover is not None:
@@ -73,7 +88,7 @@ def main():
             parser.error("--discover obtains observations from the teacher")
         if args.learn and args.transfer:
             parser.error("Choose --stateful or regular discovery to train an archive")
-        if args.stateful and (args.no_practice or args.practice_state):
+        if args.stateful and not args.bank and (args.no_practice or args.practice_state):
             parser.error("--stateful uses its own --archive, independent of arithmetic practice")
         backend = Discoverer
         if args.stateful:
@@ -132,7 +147,14 @@ def main():
                         options["question_budget"] = args.question_budget
                     else:
                         options["primitives"] = bank
-                    if args.learn:
+                    if args.bank:
+                        skills = ()
+                        if not args.no_practice:
+                            skills = bank_practice.policy(
+                                args.practice_state or bank_practice.home(), args.rigc
+                            )
+                        result = bank_search.solve(ask, args.rigc, skills=skills, **options)
+                    elif args.learn:
                         result = engine.learn(ask, split="train", **options)
                         if result.plan is not None:
                             engine.save(args.archive)
@@ -147,7 +169,9 @@ def main():
                     "queries": len(observations) if args.transfer else result.questions,
                     "trace": result.attempts,
                     **(
-                        {"controllers": len(engine.controllers)}
+                        {"skills": len(skills)}
+                        if args.bank
+                        else {"controllers": len(engine.controllers)}
                         if args.stateful
                         else {"relations": len(engine.relations), "primitives": len(bank or ())}
                     ),

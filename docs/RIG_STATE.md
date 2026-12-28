@@ -4,6 +4,8 @@ Consider three transactions, in order. Alice deposits 5, Bob deposits 7, and Ali
 
 The learned artifact is a small rule for managing memory. Rig can reuse that rule when the amount changes from a simple deposit to a calculation involving both inputs. This is symbolic program synthesis on a CPU. The model weights, autonomous practice service and frozen morning audit are unchanged.
 
+[RigBank](RIG_BANK.md) extends this experiment. Rig invents harder accounts, practices the parts that defeated it and checks whether those calculations help on other banks. Use `--bank` to try the latest accepted notebook.
+
 ## How discovery works
 
 1. A trusted callable consumes a complete sequence of signed 64-bit pairs. Each call starts fresh. The solver receives only observations. It tests single events to learn the value written by the first event in a cell. It enumerates up to three arithmetic operations over the inputs and zero, merging expressions that agree on all samples.

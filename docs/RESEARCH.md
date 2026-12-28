@@ -34,6 +34,10 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 [Checking when an old bank rule stops fitting](RIG_STATE.md#deciding-when-to-abandon-a-familiar-rule) raised coverage on 64 new balance formulas from 25 to 47. Working backward raised it to 62, with the same limits of 128 trials and 64 teacher calls per problem. The new solver with an empty archive solved 63. Across all 196 memory tasks, adaptive search solved 193 both with and without practice. Practice saved trials on familiar rules and lost one unfamiliar case. Measure how to allocate attempts between prior rules and new arithmetic under a fixed number of input rows on a new draw before changing the live practice service.
 
+## RigBank
+
+[Inventing new bank products](RIG_BANK.md) gave Rig practice in combining small balance calculations. Grading the accepted notebooks against the same 160 problems after the first scheduled round gave 21, 43, 62 and 80 solves. The last notebook kept all earlier answers. An equally large notebook sampled directly from the inventor's formulas scored 89. The advantage over random formulas was concentrated in related problems. Test lesson selection on more distant arithmetic before increasing the notebook limit.
+
 ## Rig discovery
 
 [Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.
