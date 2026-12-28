@@ -546,14 +546,22 @@ fin(%tot: f32):
         wmask = [1] * n
         wmask[2] = 0
         drv.call_emit([drv.ro(pk_f32(wide)), drv.ro(pk_u8(wmask)), f"{n}:i64"], "f32", _lse([v for v, k in zip(wide, wmask) if k]))
+        # Two equal large kept logits force a nonzero log correction and
+        # expose invalid running pivots even when the random mask keeps one.
+        tied = drv.ro(pk_f32([160.0, 160.0]))
+        both = drv.ro(pk_u8([1, 2]))
+        drv.call_emit([tied, both, "2:i64"], "f32", _lse([160.0, 160.0]))
         drv.call_emit([px, pm, "0:i64"], "f32", -1e30)
         pm0 = drv.ro(pk_u8([0] * n))
         drv.call_emit([px, pm0, f"{n}:i64"], "f32", -1e30)
     else:
         y = rand_f32(rng, n, -4.0, 4.0)
-        # Two pairs that overflow `exp` unless the larger element is the pivot.
+        # Mixed signs catch an unshifted exp. Same-sign extremes catch the
+        # plausible but unstable pivot a+b, which otherwise passes this driver.
         x[1], y[1] = 180.0, -40.0
         x[2], y[2] = -60.0, 170.0
+        x[3], y[3] = 160.0, 159.0
+        x[4], y[4] = -155.0, -156.0
         params = [("%out", "ptr"), ("%a", "ptr"), ("%b", "ptr"), ("%n", "i64")]
         ret = "void"
         stub = "entry:\n  ret"
