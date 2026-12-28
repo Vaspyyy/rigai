@@ -26,7 +26,11 @@ The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with tr
 
 ## RigTomorrow and RigTransfer
 
-[Overnight evaluation, transfer and native efficiency](RIG_TOMORROW.md) freeze the starting and practiced libraries before generating new challenges. Five measured practice cycles produced no promotion. On a separate 432-task test, preserving all short patterns raised coverage from 209 to 232. An untrained library solved 230. Keep the untrained controls and report cost and paired losses. Next, test learning a new source of state from observations and verify it on an independently generated family. Keep unfamiliar wording as a separate evaluation.
+[Overnight evaluation, transfer and native efficiency](RIG_TOMORROW.md) freeze the starting and practiced libraries before generating new challenges. Five measured practice cycles produced no promotion. On a separate 432-task test, preserving all short patterns raised coverage from 209 to 232. An untrained library solved 230. Keep the untrained controls and report cost and paired losses. Keep unfamiliar wording as a separate evaluation.
+
+## RigState
+
+[Learning how to remember events](RIG_STATE.md) let Rig solve 44 of 66 earlier frontier tasks and 40 of 60 fresh ones from an empty memory library. The earlier transfer solver abstained on all of them and used substantially fewer teacher calls. On 60 new memory tasks with familiar arithmetic, practicing and reusing parts of a rule solved 60 at a 128-trial ceiling. A fixed search order solved 50 and whole-rule reuse solved 34. With unfamiliar arithmetic, prioritizing old updates lost one solve. Full-budget coverage was tied. Next, test when to abandon old updates under a matched teacher-call budget.
 
 ## Rig discovery
 

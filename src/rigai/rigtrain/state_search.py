@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import random
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache, reduce
+from itertools import islice
 
 from .behavior import CROSS_CHECK, WITNESS, execute
 from .induction import _observe
@@ -185,7 +187,50 @@ def _ranks(groups):
     return None
 
 
-def _infer(value, examples, stats, budget, known):
+def _priorities(known, strategy):
+    """Reuse a transition even when every other part of its controller changes."""
+    if strategy not in ("whole", "simple", "parts"):
+        raise ValueError("Invalid memory reuse strategy")
+    if strategy == "whole" or not known:
+        return ()
+    # Try all binary one-operation interactions for either schedule. Fill the
+    # same number of extra slots from practice or plain enumeration order.
+    updates = _updates()
+    basic = tuple(e for e in updates if set(e[1:]) == {"s", "x"})
+    counts = Counter(
+        m.update for m in known if not m.ranked and m.update not in basic and m.update in updates
+    )
+    n = min(len(counts), 8)
+    if strategy == "simple":
+
+        def uses(e):
+            if not isinstance(e, tuple):
+                return {e}
+            return uses(e[1]) | uses(e[2])
+
+        extra = tuple(islice((e for e in updates if e not in basic and uses(e) == {"s", "x"}), n))
+    else:
+        extra = tuple(e for e, _ in counts.most_common(n))
+    return basic + extra
+
+
+def _schedule(groups, priorities):
+    # Test several resets before exhausting the transition space for the first.
+    # Preserve the remaining work and never charge twice for the same trial.
+    cuts = _cuts(groups)
+    if priorities:
+        deferred = []
+        for reset, pieces in islice(cuts, 6):
+            yield reset, pieces, True, priorities
+            deferred.append((reset, pieces))
+        tail = tuple(e for e in _updates() if e not in priorities)
+        for reset, pieces in deferred:
+            yield reset, pieces, False, tail
+    for reset, pieces in cuts:
+        yield reset, pieces, True, _updates()
+
+
+def _infer(value, examples, stats, budget, known, priorities):
     events = []
     for rows, ys in examples.items():
         events.append(
@@ -213,16 +258,17 @@ def _infer(value, examples, stats, budget, known):
             unexplained = sum(x == y for g in groups for _, _, x, y in g[1:])
             candidates.append((unexplained, address, modulus, groups))
     for _, address, modulus, groups in sorted(candidates, key=lambda row: row[0]):
-        for reset, pieces in _cuts(groups):
+        for reset, pieces, first, updates in _schedule(groups, priorities):
             if not pieces:
                 continue
-            stats["partitions"] += 1
-            if stats["transitions"] >= budget:
-                return None
-            stats["transitions"] += 1
-            if ranks := _ranks(pieces):
-                return Machine(value, Memory(address, modulus, reset, len(ranks), ("rank", ranks)))
-            for update in _updates():
+            if first:
+                if stats["transitions"] >= budget:
+                    return None
+                stats["partitions"] += 1
+                stats["transitions"] += 1
+                if ranks := _ranks(pieces):
+                    return Machine(value, Memory(address, modulus, reset, len(ranks), ("rank", ranks)))
+            for update in updates:
                 if stats["transitions"] >= budget:
                     return None
                 stats["transitions"] += 1
@@ -232,6 +278,7 @@ def _infer(value, examples, stats, budget, known):
 
                 w = _retention(pieces, step)
                 if w is not None:
+                    stats["priority_hit"] = update in priorities
                     return Machine(value, Memory(address, modulus, reset, w, update))
     return None
 
@@ -396,10 +443,11 @@ def _collisions(plan, seed):
     yield from _boundaries(plan, rng)
 
 
-def solve(ask, rigc, *, known=(), budget=80000, seed=713):
+def solve(ask, rigc, *, known=(), budget=80000, seed=713, strategy="parts"):
     """The solver receives no task name, reference program or private probes."""
     if type(budget) is not int or not 1 <= budget <= 500000 or len(known) > 64:
         raise ValueError("Invalid memory search budget")
+    priorities = _priorities(known, strategy)
     observations = {}
     attempts = []
 
@@ -440,7 +488,7 @@ def solve(ask, rigc, *, known=(), budget=80000, seed=713):
         value = _deposit(samples, stats)
         if value is None:
             return finish("no deposit")
-        plan = _infer(value, examples, stats, remaining, known)
+        plan = _infer(value, examples, stats, remaining, known, priorities)
         remaining -= stats["transitions"]
         if plan is None:
             return finish("budget exhausted" if not remaining else "no memory fit")

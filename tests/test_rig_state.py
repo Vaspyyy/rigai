@@ -165,6 +165,47 @@ def test_archive_replay_and_transfer(rigc, tmp_path):
         state_library.Library.load(file, rigc)
 
 
+def test_change_key_deposit_reset_and_horizon_keep_only_update(rigc):
+    library = state_library.Library(rigc)
+    first = cases.Contract("ledger", 0, 3, 0, None, 0, ())
+    second = cases.Contract("sessions", 13, 3, 0, -8, 5, (), True)
+    base = library.learn(first.answer, split="train").plan
+    assert base and base.memory.address == "a"
+    for strategy in ("whole", "simple", "parts"):
+        result = state_search.solve(
+            second.answer, rigc, budget=128, known=library.controllers, strategy=strategy
+        )
+        assert sum(a["transitions"] for a in result.attempts) <= 128
+        if strategy != "parts":
+            assert not result.plan
+            continue
+        assert result.plan and result.attempts[-1]["priority_hit"] and not result.attempts[-1]["reuse_hit"]
+        m = result.plan.memory
+        assert m.update == base.memory.update and m.address == "b" and m.retention == 5
+        assert m.reset == ("a", "lt", -8) and result.plan.value != base.value
+        assert all(result.plan.run(p) == second.answer(p) for p in cases.private(61539))
+
+
+def test_priorities_only_reorder_and_never_repeat_trials():
+    seen = Memory("a", 0, None, 0, ("add", "x", ("mul", "s", "x")))
+    groups = [[(1, 0, 1, 1), (3, 2, 2, 3), (4, -1, 2, 2), (4, 7, 3, 5)]]
+    all_updates = set(state_search._updates())
+    by_strategy = {}
+    for strategy in ("whole", "simple", "parts"):
+        priorities = state_search._priorities([seen], strategy)
+        trials = {}
+        for reset, _, rank, updates in state_search._schedule(groups, priorities):
+            assert rank == (reset not in trials)
+            prior = trials.setdefault(reset, set())
+            assert not prior.intersection(updates)
+            prior.update(updates)
+        assert len(trials) > 1 and all(v == all_updates for v in trials.values())
+        by_strategy[strategy] = trials
+    assert by_strategy["parts"] == by_strategy["whole"] == by_strategy["simple"]
+    with pytest.raises(ValueError):
+        state_search._priorities([seen], "unknown")
+
+
 def test_admission_rechecks_the_teacher(rigc):
     library = state_library.Library(rigc)
     hidden = next(rows for rows in state_library.admission(58391) if len(rows) == 237)
@@ -238,6 +279,7 @@ def test_control_and_practice_scored_per_request():
                 "public": [1],
                 "transitions": 1,
                 "reused": False,
+                "priority": False,
                 "refinements": 0,
             }
             for name in bench.arms_for("new_contract")

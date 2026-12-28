@@ -48,7 +48,17 @@ def deposit(code, a, b):
 
 def merge(code, old, new):
     return signed(
-        (old + new, old ^ new, old - new, max(new, signed(old + new)), signed(old * new) + new)[code]
+        (
+            old + new,
+            old ^ new,
+            old - new,
+            max(new, signed(old + new)),
+            signed(old * new) + new,
+            old ^ signed(old + new),
+            min(signed(old + new), new),
+            signed(old * new) - old,
+            max(old, signed(new - old)),
+        )[code]
     )
 
 
@@ -181,6 +191,20 @@ def exam(seed, training, excluded=()):
         for family in FAMILIES:
             task = distinct(rng, family, used, practice=False)
             yield "new_contract", family, _signature(task), task
+    # Hold the update arithmetic itself out of both practice libraries.
+    for combine in (5, 6, 7, 8):
+        for family in ("ledger", "sessions", "stripes", "buckets") * 2:
+            for _ in range(1000):
+                task = replace(
+                    _contract(family, rng), formula=rng.randrange(8, 24), shifted=True, combine=combine
+                )
+                key = _signature(task)
+                if key not in used:
+                    used.add(key)
+                    yield "new_update", family, key, task
+                    break
+            else:
+                raise ValueError("Insufficient independent updates")
 
 
 def private(seed):

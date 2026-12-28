@@ -60,6 +60,10 @@ def trial(task, arm, rigc, banks, library, control):
         result = library.solve(oracle, budget=LIMITED)
     elif arm == "limited_control":
         result = control.solve(oracle, budget=LIMITED)
+    elif arm in ("limited_whole", "limited_simple"):
+        result = state_search.solve(
+            oracle, rigc, known=library.controllers, budget=LIMITED, strategy=arm.removeprefix("limited_")
+        )
     else:
         raise ValueError(arm)
     ns = perf_counter_ns() - start
@@ -72,6 +76,7 @@ def trial(task, arm, rigc, banks, library, control):
         "public": [digest(rows) for rows in queries],
         "transitions": sum(t.get("transitions", 0) for t in result.attempts),
         "reused": bool(result.plan and result.attempts[-1].get("reuse_hit")),
+        "priority": bool(result.plan and result.attempts[-1].get("priority_hit")),
         "refinements": sum("counterexample_length" in t for t in result.attempts),
     }
 
@@ -79,7 +84,16 @@ def trial(task, arm, rigc, banks, library, control):
 def arms_for(suite):
     if suite in ("regression", "fresh"):
         return ["transfer", "state"]
-    return ["transfer", "state", "practiced", "limited", "limited_control", "limited_practiced"]
+    return [
+        "transfer",
+        "state",
+        "practiced",
+        "limited",
+        "limited_whole",
+        "limited_simple",
+        "limited_control",
+        "limited_practiced",
+    ]
 
 
 def independent_tasks(seed, reserved):
@@ -233,6 +247,7 @@ def summary(records):
             seconds=round(sum(r["ns"] for r in samples) / 1e9, 6),
             transitions=sum(r["transitions"] for r in samples),
             reused=sum(r["reused"] for r in samples),
+            priority=sum(r["priority"] for r in samples),
             refinements=sum(r["refinements"] for r in samples),
         )
     deltas = {}
@@ -242,6 +257,9 @@ def summary(records):
         ("limited", "limited_practiced"),
         ("limited", "limited_control"),
         ("limited_control", "limited_practiced"),
+        ("limited_whole", "limited_practiced"),
+        ("limited_simple", "limited_practiced"),
+        ("limited", "limited_simple"),
     ):
         if b not in scores:
             continue
