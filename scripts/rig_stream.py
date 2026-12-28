@@ -38,10 +38,16 @@ def main():
         metavar="MODULE:CALLABLE",
         help="Run an explicitly trusted Python teacher in this process and synthesize a Rig program",
     )
-    parser.add_argument(
+    search = parser.add_mutually_exclusive_group()
+    search.add_argument(
         "--transfer",
         action="store_true",
-        help="Try coupled scans with a broad library, then learned fragments, before regular discovery",
+        help="Try coupled scans and inferred memory before regular discovery",
+    )
+    search.add_argument(
+        "--stateful",
+        action="store_true",
+        help="Infer memory only. Use a separate --archive for reusable memory rules",
     )
     parser.add_argument("--archive", type=Path, help="Reuse a replay-checked discovery archive")
     practice = parser.add_mutually_exclusive_group()
@@ -51,8 +57,7 @@ def main():
     parser.add_argument(
         "--budget",
         type=int,
-        default=12000,
-        help="Expansions for regular discovery, including fallback after --transfer",
+        help="Regular discovery expansions (12,000) or --stateful transition trials (80,000)",
     )
     args = parser.parse_args()
     if args.discover is not None:
@@ -62,7 +67,16 @@ def main():
         if args.answer is not None or args.check is not None:
             parser.error("--discover obtains observations from the teacher")
         if args.learn and args.transfer:
-            parser.error("--learn archives relational traces only and cannot be combined with --transfer")
+            parser.error("Choose --stateful or regular discovery to train an archive")
+        if args.stateful and (args.no_practice or args.practice_state):
+            parser.error("--stateful uses its own --archive, independent of arithmetic practice")
+        backend = Discoverer
+        if args.stateful:
+            from rigai.rigtrain.state_library import Library
+
+            backend = Library
+        if args.budget is None:
+            args.budget = 80000 if args.stateful else 12000
         if args.learn and args.archive is None:
             parser.error("--learn requires --archive")
         module, sep, name = args.discover.partition(":")
@@ -75,11 +89,11 @@ def main():
                 if not callable(ask):
                     parser.error("Expected a callable teacher")
                 if args.archive and (args.archive.exists() or not args.learn):
-                    engine = Discoverer.load(args.archive, args.rigc)
+                    engine = backend.load(args.archive, args.rigc)
                 else:
-                    engine = Discoverer(args.rigc)
+                    engine = backend(args.rigc)
                 bank = None
-                if not args.no_practice:
+                if not args.no_practice and not args.stateful:
                     try:
                         bank = autonomy.load_policy(args.practice_state or autonomy.home(), engine.compiler)
                     except (ValueError, TypeError, KeyError, OSError) as exc:
@@ -99,17 +113,24 @@ def main():
 
                     result = portfolio(ask, args.rigc, deployment(bank))
                     if result.plan is None:
-                        print(
-                            json.dumps({"transfer_miss": result.reason, "queries": result.questions}),
-                            file=sys.stderr,
-                        )
+                        from rigai.rigtrain.state_search import solve
+
+                        result = solve(ask, args.rigc)
+                        if result.plan is None:
+                            print(
+                                json.dumps({"memory_miss": result.reason, "queries": len(observations)}),
+                                file=sys.stderr,
+                            )
                 if result is None or result.plan is None:
+                    options = {"budget": args.budget}
+                    if not args.stateful:
+                        options["primitives"] = bank
                     if args.learn:
-                        result = engine.learn(ask, split="train", budget=args.budget, primitives=bank)
+                        result = engine.learn(ask, split="train", **options)
                         if result.plan is not None:
                             engine.save(args.archive)
                     else:
-                        result = engine.solve(ask, budget=args.budget, primitives=bank)
+                        result = engine.solve(ask, **options)
         except (ValueError, TypeError, ImportError, AttributeError, OSError) as exc:
             parser.error(str(exc))
         print(
@@ -118,8 +139,11 @@ def main():
                     "result": result.reason,
                     "queries": len(observations) if args.transfer else result.questions,
                     "trace": result.attempts,
-                    "relations": len(engine.relations),
-                    "primitives": len(bank or ()),
+                    **(
+                        {"controllers": len(engine.controllers)}
+                        if args.stateful
+                        else {"relations": len(engine.relations), "primitives": len(bank or ())}
+                    ),
                 }
             ),
             file=sys.stderr,
@@ -128,7 +152,14 @@ def main():
             parser.exit(1, "No verified candidate. No code generated.\n")
         print(result.plan.source(), end="")
         return
-    if args.archive or args.learn or args.practice_state or args.no_practice or args.transfer:
+    if (
+        args.archive
+        or args.learn
+        or args.practice_state
+        or args.no_practice
+        or args.transfer
+        or args.stateful
+    ):
         parser.error("Archive and practice options require --discover")
     if args.interview:
         if args.answer is not None or args.check is not None:
