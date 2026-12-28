@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import random
@@ -117,6 +118,7 @@ def _generate_batch_with_masks(
     top_p: float,
     record_masks: bool,
     max_gen_rows: int = 0,
+    engine: Any = None,
 ) -> tuple[list[torch.Tensor], list[list[int]], list[list[frozenset[int] | None] | None], list[str]]:
     """Generate ALL rows (P prompts x G samples) in one left-padded `generate()` call.
 
@@ -132,24 +134,24 @@ def _generate_batch_with_masks(
 
     prompt_ids = [list(tok(p)["input_ids"]) for p in prompts]
     row_modes = [constrained_mode if (c and constrained_mode != "none") else "none" for c in row_constrained]
-    rows = generate_constrained_rollouts(
-        model,
-        prompt_ids,
-        headers=headers,
-        vocab=vocab_idx,
-        eos_id=int(tok.eos_token_id),
-        pad_id=int(tok.pad_token_id),
-        mode=constrained_mode,
-        row_modes=row_modes,
-        row_max_new_tokens=row_max_new_tokens,
-        max_new_tokens=max(row_max_new_tokens),
-        do_sample=do_sample,
-        temperature=temperature,
-        top_p=top_p,
-        record_masks=bool(record_masks and vocab_idx is not None),
-        stop_on_fence_close=True,
-        max_rows_per_generate=max_gen_rows,
-    )
+    common = {
+        "eos_id": int(tok.eos_token_id),
+        "pad_id": int(tok.pad_token_id),
+        "do_sample": do_sample,
+        "temperature": temperature,
+        "top_p": top_p,
+        "record_masks": bool(record_masks and vocab_idx is not None),
+    }
+    if engine is None:
+        rows = generate_constrained_rollouts(
+            model, prompt_ids, headers=headers, vocab=vocab_idx, mode=constrained_mode,
+            row_modes=row_modes, row_max_new_tokens=row_max_new_tokens,
+            max_new_tokens=max(row_max_new_tokens), stop_on_fence_close=True,
+            max_rows_per_generate=max_gen_rows, **common,
+        )
+    else:
+        rows = engine.generate(prompt_ids, headers, row_modes, row_max_new_tokens,
+                               max_rows=max_gen_rows, **common)
     p_list = [torch.tensor([r.prompt_ids], dtype=torch.long, device=model.device) for r in rows]
     c_list = [r.comp_ids for r in rows]
     m_list = [r.step_masks if record_masks else None for r in rows]
@@ -180,6 +182,8 @@ def _rollout_multiturn_groups(
     patch_max_new_tokens: int = 512,
     max_gen_rows: int = 0,
     system_prompt: str = SYSTEM_PROMPT_V3_COMPACT,
+    engine: Any = None,
+    stats: dict | None = None,
 ) -> list[tuple[list[CandidateLineage], list[list[TurnRollout]]]]:
     """Run `group_size` multi-turn trajectories for EACH of `recs` with batched generation.
 
@@ -280,6 +284,7 @@ def _rollout_multiturn_groups(
 
         # ONE generate() for every active slot of every prompt. Full-body rows keep the
         # compiler-derived constraint + full budget even when other rows emit rigpatch.
+        gen_start = time.perf_counter()
         p_list, c_list, m_list, raw_texts = _generate_batch_with_masks(
             model,
             tok,
@@ -294,7 +299,16 @@ def _rollout_multiturn_groups(
             top_p=top_p,
             record_masks=record_masks,
             max_gen_rows=max_gen_rows,
+            **({"engine": engine} if engine is not None else {}),
         )
+        if stats is not None:
+            stats["generate_s"] += time.perf_counter() - gen_start
+            stats["completion_tokens"] += sum(map(len, c_list))
+            stats["prompt_tokens"] += sum(p.size(1) for p in p_list)
+            # Counts alone miss same-length substitutions and near-tie flips.
+            previous = stats.get("trajectory_sha256", "")
+            payload = json.dumps([previous, prompts, c_list], separators=(",", ":"))
+            stats["trajectory_sha256"] = hashlib.sha256(payload.encode()).hexdigest()
 
         # Apply patches/extract bodies and verify in parallel CPU pool
         eval_items: list[tuple[str, str, str, str, int, int, str | None]] = []
@@ -431,6 +445,7 @@ def _backward_prompt_group(
     n_groups_total: int,
     mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]],
     step_kls: list[float],
+    bank: Any = None,
 ) -> int:
     """Accumulate the Dr. GRPO multi-turn loss of ONE prompt's group; return 1 if it had signal.
 
@@ -458,6 +473,15 @@ def _backward_prompt_group(
         return 0
 
     norm_denom = float(args.max_new_tokens * args.group_size * n_groups_total * args.max_turns)
+    if bank is not None:
+        from rigai.rigtrain.loss import backward_batch, batches
+        weighted = [(ts, adv) for items, advs in turn_advs for ts, adv in zip(items, advs)
+                    if abs(adv) >= 1e-6 or args.beta_kl > 0]
+        if weighted:
+            values = [backward_batch(model, batch, args, norm_denom, bank)
+                      for batch in batches(weighted, args.backward_tokens)]
+            step_kls.extend(torch.cat(values).tolist())
+        return 1
     for items, advs in turn_advs:
         for ts, adv in zip(items, advs):
             if abs(adv) < 1e-6 and args.beta_kl <= 0.0:
@@ -547,8 +571,35 @@ def main() -> int:
         help="Disable DAPO-style zero-winner dynamic filtering & alpha-clone positive-advantage clamp.",
     )
     ap.add_argument("--quant-4bit", action="store_true")
+    ap.add_argument("--rigtrain", action="store_true", help="Use Qwen2 graph decode and streamed batched GRPO")
+    ap.add_argument("--hf-rollouts", action="store_true", help="Keep HF generation with RigTrain backward")
+    ap.add_argument("--draft-tokens", type=int, default=1, help="Target-verified prompt lookup block size (1 disables)")
+    ap.add_argument("--eval-draft-tokens", type=int, help="Separate greedy block size, up to 64")
+    ap.add_argument("--compiler-drafts", action="store_true", help="Fill singleton Rig masks in draft blocks")
+    ap.add_argument("--parallel-drafts", action="store_true", help="Sample all tentative prefixes together (changes RNG order)")
+    ap.add_argument("--rig-drafts", type=Path, help="SFT training JSONL for SSA-renamed block proposals")
+    ap.add_argument("--backward-tokens", type=int, default=4096, help="Padded tokens per RigTrain microbatch")
+    ap.add_argument("--no-grad-ckpt", action="store_true", help="Avoid layer recomputation if VRAM permits")
+    ap.add_argument("--fp16-base", action="store_true", help="Load FP16 base on pre-Ampere devices")
     ap.add_argument("--seed", type=int, default=20261204)
     args = ap.parse_args()
+    if args.hf_rollouts and not args.rigtrain:
+        ap.error("--hf-rollouts requires --rigtrain")
+    blocks = (args.draft_tokens, args.eval_draft_tokens if args.eval_draft_tokens is not None else 1)
+    if min(blocks) < 1 or max(blocks) > 64:
+        ap.error("Draft block sizes must be between 1 and 64")
+    if max(blocks) > 1 and (not args.rigtrain or args.hf_rollouts):
+        ap.error("Drafting requires --rigtrain graph rollouts")
+    if (args.rig_drafts or args.compiler_drafts) and max(blocks) == 1:
+        ap.error("Proposal sources need a draft block larger than one")
+    if args.parallel_drafts and args.draft_tokens == 1:
+        ap.error("Parallel sampling requires --draft-tokens above one")
+    if args.rigtrain and args.quant_4bit:
+        ap.error("RigTrain requires dense Qwen2 LoRA")
+    if args.fp16_base and (args.quant_4bit or torch.cuda.get_device_capability()[0] >= 8):
+        ap.error("--fp16-base requires a dense model and a pre-Ampere GPU")
+    if args.backward_tokens < 1 or args.max_gen_rows < 0:
+        ap.error("Invalid token or generation row limit")
     if args.prompts_per_batch < 1:
         ap.error("--prompts-per-batch must be >= 1")
     eval_ppb = args.eval_prompts_per_batch if args.eval_prompts_per_batch > 0 else args.prompts_per_batch
@@ -613,8 +664,8 @@ def main() -> int:
     else:
         base_model = AutoModelForCausalLM.from_pretrained(
             args.base_model,
-            torch_dtype=torch.bfloat16,
-            device_map="auto",
+            dtype=torch.float16 if args.fp16_base else torch.bfloat16,
+            device_map={"": 0} if args.rigtrain else "auto",
             attn_implementation="sdpa",
             trust_remote_code=True,
         )
@@ -623,11 +674,16 @@ def main() -> int:
         if got_sha != args.expected_base_fingerprint:
             raise RuntimeError(f"FINGERPRINT MISMATCH: got={got_sha} expected={args.expected_base_fingerprint}")
 
+    if args.rigtrain:
+        from rigai.weight_fingerprint import verify_adapter_base_fingerprint
+
+        verify_adapter_base_fingerprint(base_model, args.init_adapter, allow_missing=True)
     model = PeftModel.from_pretrained(base_model, args.init_adapter, adapter_name="default", is_trainable=True)
     model.load_adapter(args.init_adapter, adapter_name="sft_ref", is_trainable=False)
     model.set_adapter("default")
     model.enable_input_require_grads()
-    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    if not args.no_grad_ckpt:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     trainable_params = [p for n, p in model.named_parameters() if p.requires_grad and "sft_ref" not in n]
     if args.quant_4bit:
@@ -640,6 +696,18 @@ def main() -> int:
     # budgets and fence-close early stop for batched rows (rows then carry no grammar masks).
     vocab_idx = build_vocab_index_from_hf_tokenizer(tok)
     mask_cache: OrderedDict[frozenset[int], tuple[torch.Tensor, dict[int, int]]] = OrderedDict()
+    engine = bank = None
+    if args.rigtrain:
+        from rigai.rigtrain.decode import RolloutEngine
+        from rigai.rigtrain.grammar import MaskBank
+        if not args.hf_rollouts:
+            from rigai.rigtrain.templates import RigTemplates
+
+            templates = RigTemplates.load(args.rig_drafts, tok) if args.rig_drafts else None
+            engine = RolloutEngine(model, vocab_idx, block=args.draft_tokens,
+                                   eval_block=args.eval_draft_tokens, templates=templates,
+                                   compiler_drafts=args.compiler_drafts, parallel_drafts=args.parallel_drafts)
+        bank = engine.bank if engine else MaskBank(model.config.vocab_size, model.device)
     budget = BudgetCap(max_iterations=args.max_turns)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     n_rows = args.group_size * max(args.prompts_per_batch, eval_ppb)
@@ -658,6 +726,7 @@ def main() -> int:
         patch_max_new_tokens=args.patch_max_new_tokens,
         max_gen_rows=args.max_gen_rows,
         system_prompt=system_prompt_for_version(args.prompt_version),
+        engine=engine,
     )
 
     rng = random.Random(args.seed + 11)
@@ -683,14 +752,23 @@ def main() -> int:
             -ev["alpha_clones"],
         )
 
+    started = time.perf_counter()
+
     def _flush_metrics() -> None:
-        (args.out_dir / "v73_rlvr_metrics.json").write_text(
-            json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        report = {
+            "fingerprint": got_sha, "steps": metrics_log, "evals": eval_log,
+            "loop_wall_s": time.perf_counter() - started,
+            "peak_allocated_gib": torch.cuda.max_memory_allocated() / 2**30,
+            "gpu": torch.cuda.get_device_name(), "torch": torch.__version__,
+            "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
+            "block_forwards": engine.blocks if engine else None,
+            "draft_stats": engine.draft_stats if engine else None,
+        }
+        (args.out_dir / "v73_rlvr_metrics.json").write_text(json.dumps(report, indent=2) + "\n")
 
     def run_eval(step_n: int) -> dict[str, Any]:
         t0 = time.perf_counter()
+        stats = {"generate_s": 0.0, "completion_tokens": 0, "prompt_tokens": 0}
         eval_lins: list[CandidateLineage] = []
         for s in range(0, len(val_tasks), eval_ppb):
             for lins, _ in _rollout_multiturn_groups(
@@ -702,6 +780,7 @@ def main() -> int:
                 temperature=0.0,
                 top_p=1.0,
                 record_masks=False,
+                stats=stats,
                 **rollout_kw,
             ):
                 eval_lins.extend(lins)
@@ -715,6 +794,7 @@ def main() -> int:
         )
         out = {
             "step": step_n,
+            **stats,
             "elapsed_s": round(time.perf_counter() - t0, 1),
             "compile_count": compile_count,
             "total_candidates": len(non_root),
@@ -738,6 +818,7 @@ def main() -> int:
             step_lins: list[CandidateLineage] = []
             step_kls: list[float] = []
             active_groups = 0
+            stats = {"generate_s": 0.0, "completion_tokens": 0, "prompt_tokens": 0, "backward_s": 0.0}
 
             P = args.prompts_per_batch
             n_groups_total = args.grad_accum * P
@@ -769,6 +850,7 @@ def main() -> int:
                     temperature=args.temperature,
                     top_p=args.top_p,
                     record_masks=(args.constrained_mode != "none"),
+                    stats=stats,
                     **rollout_kw,
                 )
                 for lins, _ in group_results:
@@ -776,7 +858,9 @@ def main() -> int:
 
                 # Per-prompt Dr. GRPO backward (advantages are centered within each prompt's group).
                 _set_use_cache(model, False)
-                model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                if not args.no_grad_ckpt:
+                    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                backward_start = time.perf_counter()
                 for _lins, trajs in group_results:
                     active_groups += _backward_prompt_group(
                         model,
@@ -785,23 +869,30 @@ def main() -> int:
                         n_groups_total=n_groups_total,
                         mask_cache=mask_cache,
                         step_kls=step_kls,
+                        bank=bank,
                     )
+                stats["backward_s"] += time.perf_counter() - backward_start
 
             if active_groups > 0:
-                torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+                torch.nn.utils.clip_grad_norm_(
+                    trainable_params, 1.0, error_if_nonfinite=args.rigtrain or args.fp16_base
+                )
                 optim.step()
             optim.zero_grad(set_to_none=True)
 
+            torch.cuda.synchronize()
             sm = compute_engineering_metrics(step_lins)
             step_non_root = [n for lin in step_lins for nid, n in lin.nodes.items() if nid != "c0"]
             step_clones = sum(1 for n in step_non_root if n.alpha_equivalent_to_parent or n.alpha_equivalent_to_root)
             row = {
                 "step": step,
                 "active_groups": active_groups,
+                **stats,
                 "groups_total": n_groups_total,
                 "prompts_per_batch": P,
                 "alpha_clones": step_clones,
                 "total_candidates": len(step_non_root),
+                "compile_count": sum(n.oracle.compile_ok for n in step_non_root),
                 "mean_kl": round(sum(step_kls) / max(1, len(step_kls)), 5) if step_kls else 0.0,
                 "elapsed_s": round(time.perf_counter() - t_s, 1),
                 **sm.to_dict(),
@@ -832,10 +923,7 @@ def main() -> int:
                 _flush_metrics()
 
         save_adapter_with_fp(model, tok, args.out_dir / "adapter_final", fp)
-        (args.out_dir / "v73_rlvr_metrics.json").write_text(
-            json.dumps({"fingerprint": got_sha, "steps": metrics_log, "evals": eval_log}, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _flush_metrics()
         print(f"[v7.3 MULTI-TURN RLVR DONE] Saved to {args.out_dir}", flush=True)
     finally:
         pool.shutdown(wait=False)

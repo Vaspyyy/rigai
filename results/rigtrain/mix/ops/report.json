@@ -1,0 +1,2447 @@
+{
+  "args": {
+    "base_model": "/content/merged",
+    "rigc_bin": "/content/build/rigc",
+    "out_dir": "/content/op-results",
+    "per_family": 32,
+    "steps": 60,
+    "repeats": 3,
+    "seed": 20261228
+  },
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "skipped": {
+    "fewer_than_two": 234,
+    "duplicate": 50,
+    "gpu": 160
+  },
+  "rigc_sha256": "32b04a01841542d31f0f5dc58a29a3873c8e6b15796724f460a7bffeadaed56e",
+  "families": {
+    "train": {
+      "quant_nib_dot": 7,
+      "quant_nib_dequant": 13,
+      "vec_avx2_nib": 9,
+      "norm_softmax3": 29,
+      "norm_online_wsum": 30,
+      "scan_argsel": 10,
+      "norm_rms_gain": 27,
+      "meta_desc_affine": 31,
+      "meta_view_reduce": 4,
+      "tree_path_accept": 16
+    },
+    "dev": {
+      "norm_layer_var": 29,
+      "cache_rope_pairs": 29,
+      "cache_causal_attn": 30
+    },
+    "val": {
+      "mat_fused2_gemv": 30,
+      "norm_logsumexp": 30,
+      "scan_top2": 25,
+      "scan_mask_compact": 7
+    }
+  },
+  "load_s": 4.405122799999958,
+  "draft_index_s": 0.012159516999986408,
+  "train_extract_s": 22.965681608999944,
+  "fit": {
+    "fields-dense": {
+      "targets": 747,
+      "runs": [
+        {
+          "seed": 0,
+          "loss": 0.0826592743396759,
+          "fit_s": 0.27695754900003067
+        },
+        {
+          "seed": 1,
+          "loss": 0.07891444116830826,
+          "fit_s": 0.10789088000001357
+        },
+        {
+          "seed": 2,
+          "loss": 0.11513958871364594,
+          "fit_s": 0.09646393399998487
+        }
+      ]
+    },
+    "fields-holes": {
+      "targets": 352,
+      "runs": [
+        {
+          "seed": 0,
+          "loss": 0.07949276268482208,
+          "fit_s": 0.11673284799996964
+        },
+        {
+          "seed": 1,
+          "loss": 0.06522583961486816,
+          "fit_s": 0.10669299400001364
+        },
+        {
+          "seed": 2,
+          "loss": 0.07721593976020813,
+          "fit_s": 0.09541340600003423
+        }
+      ]
+    },
+    "joint-dense": {
+      "targets": 747,
+      "runs": [
+        {
+          "seed": 0,
+          "loss": 0.02713969349861145,
+          "fit_s": 0.07463794099999177
+        },
+        {
+          "seed": 1,
+          "loss": 0.028399132192134857,
+          "fit_s": 0.0742332360000546
+        },
+        {
+          "seed": 2,
+          "loss": 0.025459790602326393,
+          "fit_s": 0.07382361099996615
+        }
+      ]
+    },
+    "joint-holes": {
+      "targets": 352,
+      "runs": [
+        {
+          "seed": 0,
+          "loss": 0.015450730919837952,
+          "fit_s": 0.07323437699994884
+        },
+        {
+          "seed": 1,
+          "loss": 0.01784420572221279,
+          "fit_s": 0.07490623199998936
+        },
+        {
+          "seed": 2,
+          "loss": 0.015237041749060154,
+          "fit_s": 0.08067565999999715
+        }
+      ]
+    }
+  },
+  "dev": {
+    "rules/typed/1": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 1,
+      "solved": 27,
+      "exact": 27,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 11,
+        "cache_rope_pairs": 16
+      }
+    },
+    "rules/typed/2": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 2,
+      "solved": 40,
+      "exact": 40,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 18,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 6
+      }
+    },
+    "rules/typed/4": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 4,
+      "solved": 43,
+      "exact": 42,
+      "attempts": 243,
+      "by_family": {
+        "norm_layer_var": 20,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 7
+      }
+    },
+    "rules/typed/8": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 8,
+      "solved": 61,
+      "exact": 60,
+      "attempts": 402,
+      "by_family": {
+        "norm_layer_var": 25,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 8
+      }
+    },
+    "rules/typed/16": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 16,
+      "solved": 84,
+      "exact": 83,
+      "attempts": 589,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/off/1": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 1,
+      "solved": 26,
+      "exact": 25,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 5,
+        "cache_rope_pairs": 10,
+        "cache_causal_attn": 11
+      }
+    },
+    "fields-dense/off/2": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 2,
+      "solved": 44,
+      "exact": 41,
+      "attempts": 150,
+      "by_family": {
+        "norm_layer_var": 9,
+        "cache_rope_pairs": 14,
+        "cache_causal_attn": 21
+      }
+    },
+    "fields-dense/off/4": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 4,
+      "solved": 65,
+      "exact": 61,
+      "attempts": 229,
+      "by_family": {
+        "norm_layer_var": 13,
+        "cache_rope_pairs": 23,
+        "cache_causal_attn": 29
+      }
+    },
+    "fields-dense/off/8": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 8,
+      "solved": 74,
+      "exact": 70,
+      "attempts": 306,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 27,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/off/16": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 16,
+      "solved": 81,
+      "exact": 76,
+      "attempts": 398,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/first/2": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 2,
+      "solved": 43,
+      "exact": 42,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 13,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 11
+      }
+    },
+    "fields-dense/first/4": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 4,
+      "solved": 67,
+      "exact": 64,
+      "attempts": 225,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 24,
+        "cache_causal_attn": 26
+      }
+    },
+    "fields-dense/first/8": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 8,
+      "solved": 78,
+      "exact": 74,
+      "attempts": 283,
+      "by_family": {
+        "norm_layer_var": 20,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/first/16": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 16,
+      "solved": 81,
+      "exact": 77,
+      "attempts": 354,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/blend/1": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 44,
+      "exact": 44,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 11,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 17
+      }
+    },
+    "fields-dense/blend/2": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 53,
+      "exact": 53,
+      "attempts": 132,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 22
+      }
+    },
+    "fields-dense/blend/4": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 68,
+      "exact": 68,
+      "attempts": 196,
+      "by_family": {
+        "norm_layer_var": 21,
+        "cache_rope_pairs": 20,
+        "cache_causal_attn": 27
+      }
+    },
+    "fields-dense/blend/8": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 82,
+      "exact": 81,
+      "attempts": 247,
+      "by_family": {
+        "norm_layer_var": 24,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-dense/blend/16": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 85,
+      "exact": 83,
+      "attempts": 280,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-holes/off/1": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 1,
+      "solved": 27,
+      "exact": 27,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 8,
+        "cache_rope_pairs": 13,
+        "cache_causal_attn": 6
+      }
+    },
+    "fields-holes/off/2": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 2,
+      "solved": 37,
+      "exact": 36,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 12,
+        "cache_rope_pairs": 15,
+        "cache_causal_attn": 10
+      }
+    },
+    "fields-holes/off/4": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 4,
+      "solved": 60,
+      "exact": 57,
+      "attempts": 237,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 21,
+        "cache_causal_attn": 22
+      }
+    },
+    "fields-holes/off/8": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 8,
+      "solved": 79,
+      "exact": 74,
+      "attempts": 315,
+      "by_family": {
+        "norm_layer_var": 21,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 29
+      }
+    },
+    "fields-holes/off/16": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 16,
+      "solved": 84,
+      "exact": 79,
+      "attempts": 370,
+      "by_family": {
+        "norm_layer_var": 25,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-holes/first/2": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 2,
+      "solved": 38,
+      "exact": 38,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 17,
+        "cache_causal_attn": 6
+      }
+    },
+    "fields-holes/first/4": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 4,
+      "solved": 56,
+      "exact": 54,
+      "attempts": 240,
+      "by_family": {
+        "norm_layer_var": 18,
+        "cache_rope_pairs": 22,
+        "cache_causal_attn": 16
+      }
+    },
+    "fields-holes/first/8": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 8,
+      "solved": 79,
+      "exact": 74,
+      "attempts": 325,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 28
+      }
+    },
+    "fields-holes/first/16": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 16,
+      "solved": 84,
+      "exact": 79,
+      "attempts": 383,
+      "by_family": {
+        "norm_layer_var": 25,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-holes/blend/1": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 40,
+      "exact": 40,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 12,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 12
+      }
+    },
+    "fields-holes/blend/2": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 47,
+      "exact": 47,
+      "attempts": 136,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 16
+      }
+    },
+    "fields-holes/blend/4": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 66,
+      "exact": 65,
+      "attempts": 210,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 25
+      }
+    },
+    "fields-holes/blend/8": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 82,
+      "exact": 81,
+      "attempts": 266,
+      "by_family": {
+        "norm_layer_var": 25,
+        "cache_rope_pairs": 27,
+        "cache_causal_attn": 30
+      }
+    },
+    "fields-holes/blend/16": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 85,
+      "exact": 84,
+      "attempts": 297,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/off/1": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 1,
+      "solved": 36,
+      "exact": 35,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 8,
+        "cache_rope_pairs": 10,
+        "cache_causal_attn": 18
+      }
+    },
+    "joint-dense/off/2": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 2,
+      "solved": 52,
+      "exact": 51,
+      "attempts": 140,
+      "by_family": {
+        "norm_layer_var": 14,
+        "cache_rope_pairs": 12,
+        "cache_causal_attn": 26
+      }
+    },
+    "joint-dense/off/4": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 4,
+      "solved": 65,
+      "exact": 63,
+      "attempts": 204,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 18,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/off/8": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 8,
+      "solved": 72,
+      "exact": 70,
+      "attempts": 285,
+      "by_family": {
+        "norm_layer_var": 21,
+        "cache_rope_pairs": 21,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/off/16": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 16,
+      "solved": 83,
+      "exact": 81,
+      "attempts": 359,
+      "by_family": {
+        "norm_layer_var": 25,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/first/2": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 2,
+      "solved": 51,
+      "exact": 50,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 18,
+        "cache_causal_attn": 18
+      }
+    },
+    "joint-dense/first/4": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 4,
+      "solved": 65,
+      "exact": 64,
+      "attempts": 213,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 29
+      }
+    },
+    "joint-dense/first/8": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 8,
+      "solved": 74,
+      "exact": 72,
+      "attempts": 290,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 22,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/first/16": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 16,
+      "solved": 84,
+      "exact": 82,
+      "attempts": 353,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/blend/1": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 46,
+      "exact": 46,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 12,
+        "cache_rope_pairs": 15,
+        "cache_causal_attn": 19
+      }
+    },
+    "joint-dense/blend/2": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 56,
+      "exact": 56,
+      "attempts": 130,
+      "by_family": {
+        "norm_layer_var": 16,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 24
+      }
+    },
+    "joint-dense/blend/4": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 66,
+      "exact": 65,
+      "attempts": 185,
+      "by_family": {
+        "norm_layer_var": 21,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 29
+      }
+    },
+    "joint-dense/blend/8": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 75,
+      "exact": 74,
+      "attempts": 261,
+      "by_family": {
+        "norm_layer_var": 23,
+        "cache_rope_pairs": 22,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-dense/blend/16": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 85,
+      "exact": 84,
+      "attempts": 317,
+      "by_family": {
+        "norm_layer_var": 27,
+        "cache_rope_pairs": 28,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/off/1": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 1,
+      "solved": 41,
+      "exact": 41,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 13,
+        "cache_rope_pairs": 14,
+        "cache_causal_attn": 14
+      }
+    },
+    "joint-holes/off/2": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 2,
+      "solved": 49,
+      "exact": 49,
+      "attempts": 135,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 18
+      }
+    },
+    "joint-holes/off/4": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 4,
+      "solved": 64,
+      "exact": 62,
+      "attempts": 206,
+      "by_family": {
+        "norm_layer_var": 19,
+        "cache_rope_pairs": 18,
+        "cache_causal_attn": 27
+      }
+    },
+    "joint-holes/off/8": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 8,
+      "solved": 76,
+      "exact": 74,
+      "attempts": 284,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 24,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/off/16": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 16,
+      "solved": 86,
+      "exact": 83,
+      "attempts": 325,
+      "by_family": {
+        "norm_layer_var": 27,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/first/2": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 2,
+      "solved": 47,
+      "exact": 47,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 16,
+        "cache_rope_pairs": 17,
+        "cache_causal_attn": 14
+      }
+    },
+    "joint-holes/first/4": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 4,
+      "solved": 59,
+      "exact": 58,
+      "attempts": 225,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 23
+      }
+    },
+    "joint-holes/first/8": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 8,
+      "solved": 76,
+      "exact": 74,
+      "attempts": 311,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 24,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/first/16": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 16,
+      "solved": 86,
+      "exact": 83,
+      "attempts": 353,
+      "by_family": {
+        "norm_layer_var": 27,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/blend/1": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 40,
+      "exact": 40,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 13,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 11
+      }
+    },
+    "joint-holes/blend/2": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 47,
+      "exact": 47,
+      "attempts": 136,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 16
+      }
+    },
+    "joint-holes/blend/4": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 65,
+      "exact": 64,
+      "attempts": 206,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 17,
+        "cache_causal_attn": 26
+      }
+    },
+    "joint-holes/blend/8": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 76,
+      "exact": 75,
+      "attempts": 282,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 20,
+        "cache_causal_attn": 30
+      }
+    },
+    "joint-holes/blend/16": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 85,
+      "exact": 84,
+      "attempts": 324,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/off/1": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 1,
+      "solved": 40,
+      "exact": 39,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 11,
+        "cache_rope_pairs": 13,
+        "cache_causal_attn": 16
+      }
+    },
+    "ensemble/off/2": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 2,
+      "solved": 56,
+      "exact": 55,
+      "attempts": 136,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 18,
+        "cache_causal_attn": 23
+      }
+    },
+    "ensemble/off/4": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 4,
+      "solved": 66,
+      "exact": 64,
+      "attempts": 194,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/off/8": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 8,
+      "solved": 80,
+      "exact": 78,
+      "attempts": 258,
+      "by_family": {
+        "norm_layer_var": 21,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/off/16": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 16,
+      "solved": 85,
+      "exact": 83,
+      "attempts": 297,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/first/2": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 2,
+      "solved": 52,
+      "exact": 51,
+      "attempts": 149,
+      "by_family": {
+        "norm_layer_var": 17,
+        "cache_rope_pairs": 19,
+        "cache_causal_attn": 16
+      }
+    },
+    "ensemble/first/4": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 4,
+      "solved": 66,
+      "exact": 65,
+      "attempts": 214,
+      "by_family": {
+        "norm_layer_var": 18,
+        "cache_rope_pairs": 20,
+        "cache_causal_attn": 28
+      }
+    },
+    "ensemble/first/8": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 8,
+      "solved": 79,
+      "exact": 77,
+      "attempts": 272,
+      "by_family": {
+        "norm_layer_var": 20,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/first/16": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 16,
+      "solved": 85,
+      "exact": 83,
+      "attempts": 313,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/blend/1": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 45,
+      "exact": 45,
+      "attempts": 88,
+      "by_family": {
+        "norm_layer_var": 12,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 17
+      }
+    },
+    "ensemble/blend/2": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 54,
+      "exact": 54,
+      "attempts": 131,
+      "by_family": {
+        "norm_layer_var": 15,
+        "cache_rope_pairs": 16,
+        "cache_causal_attn": 23
+      }
+    },
+    "ensemble/blend/4": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 66,
+      "exact": 65,
+      "attempts": 192,
+      "by_family": {
+        "norm_layer_var": 22,
+        "cache_rope_pairs": 17,
+        "cache_causal_attn": 27
+      }
+    },
+    "ensemble/blend/8": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 83,
+      "exact": 82,
+      "attempts": 251,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 27,
+        "cache_causal_attn": 30
+      }
+    },
+    "ensemble/blend/16": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 85,
+      "exact": 84,
+      "attempts": 280,
+      "by_family": {
+        "norm_layer_var": 26,
+        "cache_rope_pairs": 29,
+        "cache_causal_attn": 30
+      }
+    }
+  },
+  "selected": [
+    "joint-holes/off/16",
+    "rules/typed/16",
+    "joint-holes/first/16",
+    "fields-dense/blend/16",
+    "fields-dense/off/1"
+  ],
+  "val": {
+    "rules/typed/1": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 1,
+      "solved": 44,
+      "exact": 43,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 22,
+        "norm_logsumexp": 5,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "rules/typed/2": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 2,
+      "solved": 60,
+      "exact": 56,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 22,
+        "norm_logsumexp": 17,
+        "scan_top2": 14,
+        "scan_mask_compact": 7
+      }
+    },
+    "rules/typed/4": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 4,
+      "solved": 72,
+      "exact": 68,
+      "attempts": 202,
+      "by_family": {
+        "mat_fused2_gemv": 22,
+        "norm_logsumexp": 22,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "rules/typed/8": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 8,
+      "solved": 77,
+      "exact": 73,
+      "attempts": 278,
+      "by_family": {
+        "mat_fused2_gemv": 22,
+        "norm_logsumexp": 23,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "rules/typed/16": {
+      "policy": null,
+      "mode": "typed",
+      "budget": 16,
+      "solved": 83,
+      "exact": 79,
+      "attempts": 361,
+      "by_family": {
+        "mat_fused2_gemv": 22,
+        "norm_logsumexp": 29,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/off/1": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 1,
+      "solved": 20,
+      "exact": 20,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 11,
+        "norm_logsumexp": 8,
+        "scan_top2": 1
+      }
+    },
+    "fields-dense/off/2": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 2,
+      "solved": 50,
+      "exact": 50,
+      "attempts": 164,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 11,
+        "scan_top2": 3,
+        "scan_mask_compact": 6
+      }
+    },
+    "fields-dense/off/4": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 4,
+      "solved": 71,
+      "exact": 71,
+      "attempts": 238,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 13,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/off/8": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 8,
+      "solved": 77,
+      "exact": 77,
+      "attempts": 316,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 19,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/off/16": {
+      "policy": "fields-dense",
+      "mode": "off",
+      "budget": 16,
+      "solved": 89,
+      "exact": 89,
+      "attempts": 384,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/first/2": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 2,
+      "solved": 53,
+      "exact": 52,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 11,
+        "scan_top2": 11,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/first/4": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 4,
+      "solved": 71,
+      "exact": 70,
+      "attempts": 208,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 13,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/first/8": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 8,
+      "solved": 75,
+      "exact": 74,
+      "attempts": 287,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 17,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/first/16": {
+      "policy": "fields-dense",
+      "mode": "first",
+      "budget": 16,
+      "solved": 89,
+      "exact": 88,
+      "attempts": 360,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/blend/1": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 43,
+      "exact": 42,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 7,
+        "scan_top2": 5,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/blend/2": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 59,
+      "exact": 58,
+      "attempts": 141,
+      "by_family": {
+        "mat_fused2_gemv": 26,
+        "norm_logsumexp": 16,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/blend/4": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 79,
+      "exact": 78,
+      "attempts": 192,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 21,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/blend/8": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 85,
+      "exact": 81,
+      "attempts": 230,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-dense/blend/16": {
+      "policy": "fields-dense",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 91,
+      "exact": 87,
+      "attempts": 263,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 29,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/off/1": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 1,
+      "solved": 22,
+      "exact": 22,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 14,
+        "norm_logsumexp": 5,
+        "scan_top2": 3
+      }
+    },
+    "fields-holes/off/2": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 2,
+      "solved": 42,
+      "exact": 42,
+      "attempts": 162,
+      "by_family": {
+        "mat_fused2_gemv": 29,
+        "norm_logsumexp": 8,
+        "scan_top2": 5
+      }
+    },
+    "fields-holes/off/4": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 4,
+      "solved": 71,
+      "exact": 71,
+      "attempts": 249,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 13,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/off/8": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 8,
+      "solved": 76,
+      "exact": 76,
+      "attempts": 324,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 18,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/off/16": {
+      "policy": "fields-holes",
+      "mode": "off",
+      "budget": 16,
+      "solved": 88,
+      "exact": 88,
+      "attempts": 403,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 26,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/first/2": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 2,
+      "solved": 51,
+      "exact": 50,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 9,
+        "scan_top2": 11,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/first/4": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 4,
+      "solved": 71,
+      "exact": 70,
+      "attempts": 212,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 13,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/first/8": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 8,
+      "solved": 75,
+      "exact": 74,
+      "attempts": 288,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 17,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/first/16": {
+      "policy": "fields-holes",
+      "mode": "first",
+      "budget": 16,
+      "solved": 88,
+      "exact": 87,
+      "attempts": 370,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 26,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/blend/1": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 42,
+      "exact": 41,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 6,
+        "scan_top2": 5,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/blend/2": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 63,
+      "exact": 62,
+      "attempts": 142,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 14,
+        "scan_top2": 12,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/blend/4": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 78,
+      "exact": 76,
+      "attempts": 191,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 20,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/blend/8": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 86,
+      "exact": 82,
+      "attempts": 236,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 22,
+        "scan_mask_compact": 7
+      }
+    },
+    "fields-holes/blend/16": {
+      "policy": "fields-holes",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 92,
+      "exact": 88,
+      "attempts": 258,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 30,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/off/1": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 1,
+      "solved": 22,
+      "exact": 22,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 11,
+        "norm_logsumexp": 11
+      }
+    },
+    "joint-dense/off/2": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 2,
+      "solved": 51,
+      "exact": 51,
+      "attempts": 162,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 11,
+        "scan_top2": 4,
+        "scan_mask_compact": 6
+      }
+    },
+    "joint-dense/off/4": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 4,
+      "solved": 78,
+      "exact": 78,
+      "attempts": 236,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 20,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/off/8": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 8,
+      "solved": 84,
+      "exact": 84,
+      "attempts": 282,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 26,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/off/16": {
+      "policy": "joint-dense",
+      "mode": "off",
+      "budget": 16,
+      "solved": 90,
+      "exact": 90,
+      "attempts": 333,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 28,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/first/2": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 2,
+      "solved": 53,
+      "exact": 52,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 12,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/first/4": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 4,
+      "solved": 76,
+      "exact": 75,
+      "attempts": 211,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 18,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/first/8": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 8,
+      "solved": 84,
+      "exact": 83,
+      "attempts": 259,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 26,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/first/16": {
+      "policy": "joint-dense",
+      "mode": "first",
+      "budget": 16,
+      "solved": 90,
+      "exact": 89,
+      "attempts": 311,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 28,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/blend/1": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 41,
+      "exact": 40,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 19,
+        "norm_logsumexp": 6,
+        "scan_top2": 9,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/blend/2": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 57,
+      "exact": 56,
+      "attempts": 143,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 17,
+        "scan_top2": 9,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/blend/4": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 81,
+      "exact": 78,
+      "attempts": 204,
+      "by_family": {
+        "mat_fused2_gemv": 28,
+        "norm_logsumexp": 25,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/blend/8": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 87,
+      "exact": 83,
+      "attempts": 234,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 29,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-dense/blend/16": {
+      "policy": "joint-dense",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 92,
+      "exact": 88,
+      "attempts": 255,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 30,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/off/1": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 1,
+      "solved": 23,
+      "exact": 23,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 14,
+        "norm_logsumexp": 8,
+        "scan_top2": 1
+      }
+    },
+    "joint-holes/off/2": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 2,
+      "solved": 45,
+      "exact": 45,
+      "attempts": 161,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 10,
+        "scan_top2": 5
+      }
+    },
+    "joint-holes/off/4": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 4,
+      "solved": 73,
+      "exact": 73,
+      "attempts": 248,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 15,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/off/8": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 8,
+      "solved": 83,
+      "exact": 83,
+      "attempts": 313,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 25,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/off/16": {
+      "policy": "joint-holes",
+      "mode": "off",
+      "budget": 16,
+      "solved": 89,
+      "exact": 89,
+      "attempts": 368,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/first/2": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 2,
+      "solved": 51,
+      "exact": 50,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 10,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/first/4": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 4,
+      "solved": 74,
+      "exact": 73,
+      "attempts": 211,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 16,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/first/8": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 8,
+      "solved": 82,
+      "exact": 81,
+      "attempts": 277,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 24,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/first/16": {
+      "policy": "joint-holes",
+      "mode": "first",
+      "budget": 16,
+      "solved": 89,
+      "exact": 88,
+      "attempts": 334,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/blend/1": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 43,
+      "exact": 42,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 20,
+        "norm_logsumexp": 7,
+        "scan_top2": 9,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/blend/2": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 59,
+      "exact": 58,
+      "attempts": 141,
+      "by_family": {
+        "mat_fused2_gemv": 26,
+        "norm_logsumexp": 16,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/blend/4": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 78,
+      "exact": 77,
+      "attempts": 198,
+      "by_family": {
+        "mat_fused2_gemv": 29,
+        "norm_logsumexp": 21,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/blend/8": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 85,
+      "exact": 82,
+      "attempts": 237,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "joint-holes/blend/16": {
+      "policy": "joint-holes",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 92,
+      "exact": 88,
+      "attempts": 263,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 30,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/off/1": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 1,
+      "solved": 20,
+      "exact": 20,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 11,
+        "norm_logsumexp": 9
+      }
+    },
+    "ensemble/off/2": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 2,
+      "solved": 43,
+      "exact": 43,
+      "attempts": 164,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 11,
+        "scan_top2": 2
+      }
+    },
+    "ensemble/off/4": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 4,
+      "solved": 74,
+      "exact": 74,
+      "attempts": 253,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 16,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/off/8": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 8,
+      "solved": 82,
+      "exact": 82,
+      "attempts": 311,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 24,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/off/16": {
+      "policy": "ensemble",
+      "mode": "off",
+      "budget": 16,
+      "solved": 89,
+      "exact": 89,
+      "attempts": 365,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/first/2": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 2,
+      "solved": 52,
+      "exact": 51,
+      "attempts": 140,
+      "by_family": {
+        "mat_fused2_gemv": 24,
+        "norm_logsumexp": 11,
+        "scan_top2": 10,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/first/4": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 4,
+      "solved": 73,
+      "exact": 72,
+      "attempts": 212,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 15,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/first/8": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 8,
+      "solved": 81,
+      "exact": 80,
+      "attempts": 274,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 23,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/first/16": {
+      "policy": "ensemble",
+      "mode": "first",
+      "budget": 16,
+      "solved": 89,
+      "exact": 88,
+      "attempts": 330,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 27,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/blend/1": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 1,
+      "solved": 40,
+      "exact": 39,
+      "attempts": 92,
+      "by_family": {
+        "mat_fused2_gemv": 20,
+        "norm_logsumexp": 6,
+        "scan_top2": 7,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/blend/2": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 2,
+      "solved": 59,
+      "exact": 58,
+      "attempts": 144,
+      "by_family": {
+        "mat_fused2_gemv": 29,
+        "norm_logsumexp": 15,
+        "scan_top2": 8,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/blend/4": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 4,
+      "solved": 81,
+      "exact": 80,
+      "attempts": 199,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 23,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/blend/8": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 8,
+      "solved": 86,
+      "exact": 82,
+      "attempts": 232,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 28,
+        "scan_top2": 21,
+        "scan_mask_compact": 7
+      }
+    },
+    "ensemble/blend/16": {
+      "policy": "ensemble",
+      "mode": "blend",
+      "budget": 16,
+      "solved": 92,
+      "exact": 88,
+      "attempts": 260,
+      "by_family": {
+        "mat_fused2_gemv": 30,
+        "norm_logsumexp": 30,
+        "scan_top2": 25,
+        "scan_mask_compact": 7
+      }
+    }
+  },
+  "live": {
+    "joint-holes/off/16": [
+      {
+        "seconds": 15.533393359000002,
+        "solved": 89,
+        "exact": 89,
+        "attempts": 368,
+        "compiled": 368,
+        "prefills": 92,
+        "model_s": 14.346696612000073
+      },
+      {
+        "seconds": 15.739282815000024,
+        "solved": 89,
+        "exact": 89,
+        "attempts": 368,
+        "compiled": 368,
+        "prefills": 92,
+        "model_s": 14.55139241500001
+      },
+      {
+        "seconds": 15.532336176999934,
+        "solved": 89,
+        "exact": 89,
+        "attempts": 368,
+        "compiled": 368,
+        "prefills": 92,
+        "model_s": 14.708480493000025
+      }
+    ],
+    "rules/typed/16": [
+      {
+        "seconds": 0.8215027039999541,
+        "solved": 83,
+        "exact": 79,
+        "attempts": 361,
+        "compiled": 361,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 0.7737956739999845,
+        "solved": 83,
+        "exact": 79,
+        "attempts": 361,
+        "compiled": 361,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 1.1521818710000389,
+        "solved": 83,
+        "exact": 79,
+        "attempts": 361,
+        "compiled": 361,
+        "prefills": 0,
+        "model_s": 0
+      }
+    ],
+    "joint-holes/first/16": [
+      {
+        "seconds": 6.4321900149999465,
+        "solved": 89,
+        "exact": 88,
+        "attempts": 334,
+        "compiled": 334,
+        "prefills": 48,
+        "model_s": 5.665879234000045
+      },
+      {
+        "seconds": 6.503780334999874,
+        "solved": 89,
+        "exact": 88,
+        "attempts": 334,
+        "compiled": 334,
+        "prefills": 48,
+        "model_s": 5.721881763999818
+      },
+      {
+        "seconds": 6.547508989999869,
+        "solved": 89,
+        "exact": 88,
+        "attempts": 334,
+        "compiled": 334,
+        "prefills": 48,
+        "model_s": 5.754416136999907
+      }
+    ],
+    "fields-dense/blend/16": [
+      {
+        "seconds": 14.978614085999993,
+        "solved": 91,
+        "exact": 87,
+        "attempts": 263,
+        "compiled": 263,
+        "prefills": 92,
+        "model_s": 14.387500486000022
+      },
+      {
+        "seconds": 14.96126116000005,
+        "solved": 91,
+        "exact": 87,
+        "attempts": 263,
+        "compiled": 263,
+        "prefills": 92,
+        "model_s": 14.320211071999893
+      },
+      {
+        "seconds": 14.939814945999842,
+        "solved": 91,
+        "exact": 87,
+        "attempts": 263,
+        "compiled": 263,
+        "prefills": 92,
+        "model_s": 14.363345584999934
+      }
+    ],
+    "fields-dense/off/1": [
+      {
+        "seconds": 14.463476780000065,
+        "solved": 20,
+        "exact": 20,
+        "attempts": 92,
+        "compiled": 92,
+        "prefills": 92,
+        "model_s": 14.27031857899999
+      },
+      {
+        "seconds": 14.664021225999932,
+        "solved": 20,
+        "exact": 20,
+        "attempts": 92,
+        "compiled": 92,
+        "prefills": 92,
+        "model_s": 14.45578744799991
+      },
+      {
+        "seconds": 14.59089565499994,
+        "solved": 20,
+        "exact": 20,
+        "attempts": 92,
+        "compiled": 92,
+        "prefills": 92,
+        "model_s": 14.396243548999792
+      }
+    ],
+    "rules/typed/49": [
+      {
+        "seconds": 1.2615649970000504,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 404,
+        "compiled": 404,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 0.8685126519999358,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 404,
+        "compiled": 404,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 0.9654319180001494,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 404,
+        "compiled": 404,
+        "prefills": 0,
+        "model_s": 0
+      }
+    ],
+    "joint-holes/off/49": [
+      {
+        "seconds": 15.185421708000035,
+        "solved": 92,
+        "exact": 92,
+        "attempts": 397,
+        "compiled": 397,
+        "prefills": 92,
+        "model_s": 14.292391031999955
+      },
+      {
+        "seconds": 15.203358012999956,
+        "solved": 92,
+        "exact": 92,
+        "attempts": 397,
+        "compiled": 397,
+        "prefills": 92,
+        "model_s": 14.341043303999982
+      },
+      {
+        "seconds": 15.329469644000028,
+        "solved": 92,
+        "exact": 92,
+        "attempts": 397,
+        "compiled": 397,
+        "prefills": 92,
+        "model_s": 14.472436923999794
+      }
+    ],
+    "joint-holes/first/49": [
+      {
+        "seconds": 6.524038517999998,
+        "solved": 92,
+        "exact": 91,
+        "attempts": 363,
+        "compiled": 363,
+        "prefills": 48,
+        "model_s": 5.652297130000079
+      },
+      {
+        "seconds": 6.540209672999936,
+        "solved": 92,
+        "exact": 91,
+        "attempts": 363,
+        "compiled": 363,
+        "prefills": 48,
+        "model_s": 5.70620468900006
+      },
+      {
+        "seconds": 6.580104596999945,
+        "solved": 92,
+        "exact": 91,
+        "attempts": 363,
+        "compiled": 363,
+        "prefills": 48,
+        "model_s": 5.754596860999982
+      }
+    ],
+    "fields-dense/blend/49": [
+      {
+        "seconds": 14.725587280000013,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 264,
+        "compiled": 264,
+        "prefills": 92,
+        "model_s": 14.121210315999974
+      },
+      {
+        "seconds": 14.984769671000095,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 264,
+        "compiled": 264,
+        "prefills": 92,
+        "model_s": 14.39132332700001
+      },
+      {
+        "seconds": 15.15098067000008,
+        "solved": 92,
+        "exact": 88,
+        "attempts": 264,
+        "compiled": 264,
+        "prefills": 92,
+        "model_s": 14.479458115999932
+      }
+    ],
+    "rules/shuffle/49": [
+      {
+        "seconds": 3.660477597999943,
+        "solved": 92,
+        "exact": 90,
+        "attempts": 1448,
+        "compiled": 1448,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 4.116032389999987,
+        "solved": 92,
+        "exact": 89,
+        "attempts": 1421,
+        "compiled": 1421,
+        "prefills": 0,
+        "model_s": 0
+      },
+      {
+        "seconds": 3.7161434340000596,
+        "solved": 92,
+        "exact": 89,
+        "attempts": 1369,
+        "compiled": 1369,
+        "prefills": 0,
+        "model_s": 0
+      }
+    ]
+  },
+  "peak_allocated_gib": 3.196063995361328
+}

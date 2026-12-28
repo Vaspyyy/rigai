@@ -1,0 +1,106 @@
+fn stream(%dst: ptr, %a: ptr, %b: ptr, %n: i64) -> i64 {
+entry:
+  br test(0:i64, 3:i64, 7:i64, 0:i64)
+test(%i: i64, %lo: i64, %hi: i64, %pc: i64):
+  %more: bool = lt.i64 %i, %n
+  br %more, read, done
+read:
+  %ap: ptr = elem_ptr.i64 %a, %i
+  %bp: ptr = elem_ptr.i64 %b, %i
+  %av: i64 = load.i64 %ap
+  %bv: i64 = load.i64 %bp
+  %neg: bool = lt.i64 %av, 0:i64
+  br dispatch0
+dispatch0:
+  %at0: bool = eq.i64 %pc, 0:i64
+  br %at0, select0, dispatch1
+select0:
+  br %neg, edge0_0, edge0_1
+edge0_0:
+  %v0_0: i64 = sub.i64 %bv, %hi
+  br save(%v0_0, %hi, 1:i64, %v0_0)
+edge0_1:
+  %v0_1: i64 = sub.i64 %bv, %hi
+  br save(%v0_1, %hi, 2:i64, %v0_1)
+dispatch1:
+  %at1: bool = eq.i64 %pc, 1:i64
+  br %at1, select1, dispatch2
+select1:
+  br %neg, edge1_0, edge1_1
+edge1_0:
+  %v1_0: i64 = sub.i64 %bv, %hi
+  br save(%v1_0, %hi, 3:i64, %v1_0)
+edge1_1:
+  %v1_1: i64 = sub.i64 %bv, %hi
+  br save(%v1_1, %hi, 4:i64, %v1_1)
+dispatch2:
+  %at2: bool = eq.i64 %pc, 2:i64
+  br %at2, select2, dispatch3
+select2:
+  br %neg, edge2_0, edge2_1
+edge2_0:
+  %v2_0: i64 = sub.i64 %bv, %hi
+  br save(%v2_0, %hi, 0:i64, %v2_0)
+edge2_1:
+  %v2_1: i64 = sub.i64 %bv, %hi
+  br save(%v2_1, %hi, 5:i64, %v2_1)
+dispatch3:
+  %at3: bool = eq.i64 %pc, 3:i64
+  br %at3, select3, dispatch4
+select3:
+  br %neg, edge3_0, edge3_1
+edge3_0:
+  %v3_0: i64 = sub.i64 %bv, %hi
+  br save(%v3_0, %hi, 6:i64, %v3_0)
+edge3_1:
+  %v3_1: i64 = sub.i64 %bv, %hi
+  br save(%v3_1, %hi, 6:i64, %v3_1)
+dispatch4:
+  %at4: bool = eq.i64 %pc, 4:i64
+  br %at4, select4, dispatch5
+select4:
+  br %neg, edge4_0, edge4_1
+edge4_0:
+  %v4_0: i64 = sub.i64 %bv, %hi
+  br save(%v4_0, %hi, 0:i64, %v4_0)
+edge4_1:
+  %v4_1: i64 = add.i64 %hi, %bv
+  br save(%lo, %v4_1, 7:i64, %v4_1)
+dispatch5:
+  %at5: bool = eq.i64 %pc, 5:i64
+  br %at5, select5, dispatch6
+select5:
+  br %neg, edge5_0, edge5_1
+edge5_0:
+  %v5_0: i64 = sub.i64 %bv, %hi
+  br save(%v5_0, %hi, 0:i64, %v5_0)
+edge5_1:
+  %v5_1: i64 = sub.i64 %hi, %bv
+  br save(%lo, %v5_1, 6:i64, %v5_1)
+dispatch6:
+  %at6: bool = eq.i64 %pc, 6:i64
+  br %at6, select6, dispatch7
+select6:
+  br %neg, edge6_0, edge6_1
+edge6_0:
+  %v6_0: i64 = sub.i64 %bv, %hi
+  br save(%v6_0, %hi, 0:i64, %v6_0)
+edge6_1:
+  %v6_1: i64 = sub.i64 %bv, %hi
+  br save(%v6_1, %hi, 1:i64, %v6_1)
+dispatch7:
+  br %neg, edge7_0, edge7_1
+edge7_0:
+  %v7_0: i64 = sub.i64 %bv, %hi
+  br save(%v7_0, %hi, 0:i64, %v7_0)
+edge7_1:
+  %v7_1: i64 = sub.i64 %hi, %bv
+  br save(%lo, %v7_1, 7:i64, %v7_1)
+save(%l: i64, %r: i64, %next: i64, %result: i64):
+  %out: ptr = elem_ptr.i64 %dst, %i
+  store.i64 %out, %result
+  %inc: i64 = add.i64 %i, 1:i64
+  br test(%inc, %l, %r, %next)
+done:
+  ret %n
+}

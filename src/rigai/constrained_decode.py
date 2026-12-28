@@ -658,9 +658,14 @@ def _analyze_completed_lines(
     header_params: Mapping[str, str],
 ) -> _ParsedBodyContext:
     ctx = _ParsedBodyContext(in_body=True)
-    base_params = dict(header_params)
-    ctx.all_defined_vars = dict(base_params)
-    ctx.current_dom_vars = dict(base_params)
+    ctx.all_defined_vars = dict(header_params)
+    ctx.current_dom_vars = dict(header_params)
+    _append_lines(ctx, completed_body, header_params)
+    return ctx
+
+
+def _append_lines(ctx: _ParsedBodyContext, completed_body: str, base_params: Mapping[str, str]) -> None:
+    """Extend a private decoder state, starting on a completed line boundary."""
 
     for raw in completed_body.splitlines():
         s = raw.rstrip()
@@ -748,9 +753,6 @@ def _analyze_completed_lines(
         else:
             ctx.after_terminator = False
 
-    return ctx
-
-
 def _duplicate_declaration(line: str, ctx: _ParsedBodyContext) -> bool:
     if line.startswith((" ", "\t")):
         lhs = re.match(r"[ \t]+(%\w+)[ \t]*:", line)
@@ -807,6 +809,12 @@ class RigConstrainedDecoder:
         self.mask_hits: int = 0
         self.total_steps: int = 0
 
+    def _context(self, completed: str) -> _ParsedBodyContext:
+        if completed != self._cached_completed or self._cached_ctx is None:
+            self._cached_ctx = _analyze_completed_lines(completed, self.header_params)
+            self._cached_completed = completed
+        return self._cached_ctx
+
     def allowed_tokens(self, generated_text: str) -> frozenset[int] | None:
         """Return the set of allowed next token IDs, or `None` when unconstrained."""
         if self.mode == "none":
@@ -823,12 +831,7 @@ class RigConstrainedDecoder:
         if completed is None:
             return None
 
-        if completed == self._cached_completed and self._cached_ctx is not None:
-            ctx = self._cached_ctx
-        else:
-            ctx = _analyze_completed_lines(completed, self.header_params)
-            self._cached_completed = completed
-            self._cached_ctx = ctx
+        ctx = self._context(completed)
 
         allowed = self._grammar_tokens(active, ctx)
         if self.mode != "opcode_type_ssa":

@@ -6,6 +6,56 @@
 
 ---
 
+## RigTrain on Colab
+
+[Implementation, controlled measurements and replay protocol](RIGTRAIN.md) cover streamed frozen-head losses, batched GRPO, graph decoding, and SSA-renamed block proposals. The 8× full-run target remains open. Keep the one-token graph as the control for draft experiments. Compare verified outcomes per complete run before promoting a new policy representation.
+
+The [combination study](RIGTRAIN_COMBINATIONS.md) compares full training with trajectory hashes and 75 rankings for a separate, bounded two-instruction repair task. Incorrect programs exposed missing tests for same-sign extremes and tied masked logits. Rebuild generated v7.1 validation records to pick up both corrected drivers.
+
+## RigQuality
+
+[Compiler-guided synthesis and new benchmarks](RIGQUALITY.md) measure what the model contributes when the compiler can enumerate full programs. One nine-row input separates 432 stream implementations. The fitted heads failed on rewritten requests, and a model-free decoder recovered every held-out composition with three selected examples. Next, measure family selection and false acceptance on independently authored contracts with a fixed verification budget.
+
+## RigLoop
+
+[Closed-loop synthesis, counterexamples and curriculum experiments](RIGLOOP.md) extend the stream grammar to four stages. Exhaustive behavioral search with a trusted teacher reached 214 of 216 on the new confirmation set. The learned solver remains vulnerable to wording changes, and targeting near misses did not beat random paired training. Preserve the random control. Next, test independently authored contracts and charge for teacher work, index construction and all failed attempts before promotion.
+
+## RigPlan
+
+[Typed plans, executable tests and adaptive inference](RIGPLAN.md) improved bounded search from 117 to 127 correct requests out of 216. With two examples the complete symbolic index reached 182, and neural tie-breaking reached 212. A third question alone reached 214. Explicit planning tied direct neural ranking. Keep these cases as regression tests.
+
+## RigTomorrow and RigTransfer
+
+[Overnight evaluation, transfer and native efficiency](RIG_TOMORROW.md) freeze the starting and practiced libraries before generating new challenges. Five measured practice cycles produced no promotion. On a separate 432-task test, preserving all short patterns raised coverage from 209 to 232. An untrained library solved 230. Keep the untrained controls and report cost and paired losses. Keep unfamiliar wording as a separate evaluation.
+
+## RigState
+
+[Learning how to remember events](RIG_STATE.md) let Rig solve 44 of 66 earlier frontier tasks and 40 of 60 fresh ones from an empty memory library. The earlier transfer solver abstained on all of them and used substantially fewer teacher calls.
+
+[Checking when an old bank rule stops fitting](RIG_STATE.md#deciding-when-to-abandon-a-familiar-rule) raised coverage on 64 new balance formulas from 25 to 47. Working backward raised it to 62, with the same limits of 128 trials and 64 teacher calls per problem. The new solver with an empty archive solved 63. Across all 196 memory tasks, adaptive search solved 193 both with and without practice. Practice saved trials on familiar rules and lost one unfamiliar case. Measure how to allocate attempts between prior rules and new arithmetic under a fixed number of input rows on a new draw before changing the live practice service.
+
+## RigBank
+
+[Inventing new bank products](RIG_BANK.md) gave Rig practice in combining small balance calculations. Grading the accepted notebooks against the same 160 problems after the first scheduled round gave 21, 43, 62 and 80 solves. The last notebook kept all earlier answers. An equally large notebook sampled directly from the inventor's formulas scored 89. The advantage over random formulas was concentrated in related problems. Test lesson selection on more distant arithmetic before increasing the notebook limit.
+
+[Learning how to choose lessons](RIG_CURRICULUM.md) gave the student 123 versus 118 correct programs in one 384-problem experiment and 101 versus 93 in another. Paired intervals include zero. Equal credit and counting frequent lesson ingredients were competitive.
+
+[Managing a full notebook](RIG_MEMORY.md) let the service grow from 28 to 46 verified rules with 28 available per full search. On 192 fresh tasks the original notebook solved 23, replacing the oldest rules solved 38, and selective recall solved 54 with no losses against the original. Keeping the newest rules with the same recall mechanism solved 53. Most of the evidence supports retrieval. The learned ranking alone lost six earlier answers. Measure retrieval cost and compare with searching the entire vocabulary before attributing the result to better lesson selection.
+
+[Learning reusable two-argument operations](RIG_LANGUAGE.md) let Rig define eight of twelve words in terms of earlier inventions. On 96 fresh compositions the original notebook solved zero, the four first-generation words solved 32 and the full dictionary solved 92. A new market gave zero correct on 32 tasks. After three practice rounds in that market, an isolated copy solved 30 of 32 fresh problems against zero for the frozen dictionary. Ordinary bank performance stayed at 14 of 32 in the original comparison. Test less structured practice sources and independent markets before extrapolating beyond these families.
+
+## RigGrowth
+
+[Expandable memory and learned interviews](RIG_GROWTH.md) move the 24-word bound to a per-request working set. Across 128 new laws in familiar markets, the archive solved 108 versus 101 for its first 24 words. A new register-machine learner can synthesize branching procedures from balances alone. Over six rounds its promoted interview solved 321 of 576 ordinary cases versus 254 with fixed questions. Matched random search starting from the same inherited policy solved 320. Gains appeared in round one, then stalled. The next comparison should isolate inherited knowledge from the value of the search procedure itself and test transfer across different types of registers.
+
+## Rig discovery
+
+[Black-box program discovery](RIG_DISCOVERY.md) replaces the fixed stage list with expression search, learned pair predicates, counterexamples and intervention experiments. On 79 diagnostic and synthetic tasks the active solver returned 74 programs that passed independent native checks and withheld five. Reusing verified predicates reduced teacher calls on transfer tasks. Measure independent specifications, verifier cost and execution time before promotion.
+
+## Autonomous practice
+
+[Autonomous Rig discovery](RIG_AUTONOMY.md) generates its own stream curriculum and promotes measured improvements to a persistent library. On 48 synthetic tasks the practiced bank solved 42, versus 41 with an empty bank, and reduced total solve time from 13.82 to 7.15 seconds. The production worker and neural weights are unchanged. Test a new workload before extending these results to general coding.
+
 ## Target Hardware Reference (GA104 + Zen 3)
 
 Every experiment below attacks a specific physical limit of the target machine:

@@ -413,3 +413,26 @@ def test_committed_manifest_matches_the_code() -> None:
     assert comp["nonws_char_reduction_vs_v3_compact"]["v4_wire_v2"] >= 0.30
     assert comp["token_reduction_vs_v3_compact"]["v4_wire"] > comp["token_reduction_vs_v3_compact"]["v4_wire_v2"] >= 0.18
     assert comp["explicit_bindings"]["bound_block_params"] == comp["explicit_bindings"]["block_params"]
+
+
+def test_pair_logsumexp_rejects_unstable_sum_pivot(specs, rigc):
+    pairs = [s for s in specs if s.family == "norm_logsumexp" and s.variant == "pair_out"]
+    assert pairs
+    for spec in pairs:
+        assert run_v71_candidate(spec, spec.reference_body, rigc_bin=rigc)[0]
+        unstable = spec.reference_body.replace("max.f32", "add.f32")
+        assert unstable != spec.reference_body
+        ok, reason = run_v71_candidate(spec, unstable, rigc_bin=rigc)
+        assert not ok and "mismatch" in reason, reason
+
+
+def test_masked_logsumexp_rejects_bad_pivot_and_zero_log_shortcuts(specs, rigc):
+    masked = [s for s in specs if s.family == "norm_logsumexp" and s.variant == "masked_bytes"]
+    assert masked
+    for spec in masked:
+        assert run_v71_candidate(spec, spec.reference_body, rigc_bin=rigc)[0]
+        for old, new in (("max.f32 %m, %ve", "sub.f32 %ve, %m"), ("add.f32 %m, %lg", "sub.f32 %m, %lg")):
+            damaged = spec.reference_body.replace(old, new)
+            assert damaged != spec.reference_body
+            ok, reason = run_v71_candidate(spec, damaged, rigc_bin=rigc)
+            assert not ok and "mismatch" in reason, reason

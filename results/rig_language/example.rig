@@ -1,0 +1,78 @@
+fn stream(%dst: ptr, %a: ptr, %b: ptr, %n: i64) -> i64 {
+entry:
+  %counts: ptr = alloca 24:i64
+  %history: ptr = alloca 24:i64
+  br zero(0:i64)
+zero(%z: i64):
+  %v6: ptr = elem_ptr.i64 %counts, %z
+  store.i64 %v6, 0:i64
+  %nz: i64 = add.i64 %z, 1:i64
+  %again: bool = lt.i64 %nz, 3:i64
+  br %again, zero(%nz), start
+start:
+  br test(0:i64)
+test(%i: i64):
+  %more: bool = lt.i64 %i, %n
+  br %more, body, done
+body:
+  %v17: ptr = elem_ptr.i64 %a, %i
+  %v18: i64 = load.i64 %v17
+  %v19: ptr = elem_ptr.i64 %b, %i
+  %v20: i64 = load.i64 %v19
+  %v21: i64 = xor.i64 %v20, %v18
+  %v22: i64 = rem.i64 %i, 3:i64
+  %v23: bool = lt.i64 %v22, 0:i64
+  %v24: i64 = add.i64 %v22, 3:i64
+  %v25: i64 = select.i64 %v23, %v24, %v22
+  %v26: ptr = elem_ptr.i64 %counts, %v25
+  %v27: i64 = load.i64 %v26
+  %v28: i64 = select.i64 0:bool, 0:i64, %v27
+  %v29: bool = eq.i64 %v28, 0:i64
+  %v30: ptr = elem_ptr.i64 %history, %v25
+  store.i64 %v26, 1:i64
+  br %v29, save(%v21), resume
+resume:
+  %v34: i64 = load.i64 %v30
+  %v35: i64 = sub.i64 %v21, %v34
+  %v36: i64 = sub.i64 %v21, %v34
+  %v37: i64 = add.i64 %v35, %v36
+  %v38: i64 = sub.i64 %v21, %v34
+  %v39: i64 = add.i64 %v34, %v21
+  %v40: i64 = min.i64 %v38, %v39
+  %v41: i64 = max.i64 %v37, %v40
+  %v42: i64 = sub.i64 %v21, %v34
+  %v43: i64 = sub.i64 %v21, %v34
+  %v44: i64 = add.i64 %v42, %v43
+  %v45: i64 = sub.i64 %v21, %v34
+  %v46: i64 = add.i64 %v34, %v21
+  %v47: i64 = min.i64 %v45, %v46
+  %v48: i64 = mul.i64 %v44, %v47
+  %v49: i64 = mul.i64 %v41, %v48
+  %v50: i64 = sub.i64 %v21, %v34
+  %v51: i64 = sub.i64 %v21, %v34
+  %v52: i64 = add.i64 %v50, %v51
+  %v53: i64 = sub.i64 %v21, %v34
+  %v54: i64 = add.i64 %v34, %v21
+  %v55: i64 = min.i64 %v53, %v54
+  %v56: i64 = max.i64 %v52, %v55
+  %v57: i64 = sub.i64 %v21, %v34
+  %v58: i64 = sub.i64 %v21, %v34
+  %v59: i64 = add.i64 %v57, %v58
+  %v60: i64 = sub.i64 %v21, %v34
+  %v61: i64 = add.i64 %v34, %v21
+  %v62: i64 = min.i64 %v60, %v61
+  %v63: i64 = mul.i64 %v59, %v62
+  %v64: i64 = max.i64 %v56, %v63
+  %v65: i64 = sub.i64 %v49, %v64
+  br save(%v65)
+save(%total: i64):
+  store.i64 %v30, %total
+  br write(%total)
+write(%result: i64):
+  %dest: ptr = elem_ptr.i64 %dst, %i
+  store.i64 %dest, %result
+  %next: i64 = add.i64 %i, 1:i64
+  br test(%next)
+done:
+  ret %n
+}

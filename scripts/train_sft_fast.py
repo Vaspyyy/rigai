@@ -290,17 +290,23 @@ def eval_val(
     pad_id: int,
     device: torch.device,
     batch_size: int = 8,
+    rigtrain: bool = False,
 ) -> float:
     model.eval()
     tot_loss = 0.0
     tot_tok = 0
     for i in range(0, len(val_data), batch_size):
-        inp, mask, lab, fc = collate_batch(val_data[i : i + batch_size], pad_id, device)
-        loss, n_tok = batch_loss(model, inp, mask, lab, fc)
-        tot_loss += float(loss.item()) * n_tok
+        batch = val_data[i : i + batch_size]
+        if rigtrain:
+            from rigai.rigtrain.loss import sft_batch
+            loss, n_tok = sft_batch(model, batch, pad_id)
+        else:
+            inp, mask, lab, fc = collate_batch(batch, pad_id, device)
+            loss, n_tok = batch_loss(model, inp, mask, lab, fc)
+        tot_loss += loss.double() * n_tok
         tot_tok += n_tok
     model.train()
-    return tot_loss / max(1, tot_tok)
+    return float(tot_loss) / max(1, tot_tok)
 
 
 def export_gguf(
@@ -362,6 +368,8 @@ def main() -> int:
     ap.add_argument("--max-seq-len", type=int, default=1536)
     ap.add_argument("--no-think", action="store_true", help="Pass enable_thinking=False to chat template (for Qwen3)")
     ap.add_argument("--grad-ckpt", action="store_true")
+    ap.add_argument("--rigtrain", action="store_true", help="Stream completion-only CE for dense Qwen2 LoRA")
+    ap.add_argument("--fp16-base", action="store_true", help="Load FP16 instead of BF16 on a T4 (LoRA only)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--shuffle-seed", type=int, default=0, help="Optional separate batch shuffle seed so resumed runs keep identical val split")
     ap.add_argument("--quants", default="Q4_K_M")
@@ -372,6 +380,12 @@ def main() -> int:
     ap.add_argument("--skip-export", action="store_true")
     ap.add_argument("--keep-f16", action="store_true", help="Keep f16 gguf after quantizing")
     args = ap.parse_args()
+    if (args.rigtrain or args.fp16_base) and args.mode != "lora-bf16":
+        ap.error("RigTrain and --fp16-base require --mode lora-bf16")
+    if args.fp16_base and torch.cuda.get_device_capability()[0] >= 8:
+        ap.error("--fp16-base is only for pre-Ampere devices")
+    if args.rigtrain:
+        from rigai.rigtrain.loss import sft_batch
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -404,6 +418,8 @@ def main() -> int:
 
     train_data = encode_examples(train_records, tokenizer, args.max_seq_len, no_think=args.no_think)
     val_data = encode_examples(val_records, tokenizer, args.max_seq_len, no_think=args.no_think)
+    if not train_data or not val_data:
+        raise ValueError("Both training and validation need examples after length filtering")
 
     device = torch.device("cuda")
     torch.cuda.reset_peak_memory_stats()
@@ -471,7 +487,7 @@ def main() -> int:
     else:
         model = AutoModelForCausalLM.from_pretrained(
             args.base_model,
-            dtype=torch.bfloat16,
+            dtype=torch.float16 if args.fp16_base else torch.bfloat16,
             attn_implementation="sdpa",
             device_map={"": 0},
         )
@@ -572,7 +588,7 @@ def main() -> int:
     if args.max_steps > 0:
         total_opt_steps = min(total_opt_steps, args.max_steps)
 
-    init_val = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch)
+    init_val = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch, rigtrain=args.rigtrain)
     print(
         f"Starting {args.mode} on {args.base_model} | train={len(train_data)} val={len(val_data)} "
         f"eff_batch={eff_batch} opt_steps={total_opt_steps} lr={args.lr} init_val={init_val:.4f}",
@@ -585,6 +601,7 @@ def main() -> int:
     micro_in_accum = 0
     running_loss = 0.0
     running_n = 0
+    train_examples = supervised_tokens = 0
     warmup_steps = max(5, total_opt_steps // 10)
     history: list[dict[str, float]] = [{"step": 0, "val_loss": round(init_val, 4)}]
     best_val_loss = init_val
@@ -614,11 +631,17 @@ def main() -> int:
         for b in batches:
             if opt_step >= total_opt_steps:
                 break
-            inp, mask, lab, fc = collate_batch(b, pad_id, device)
-            raw_loss, _ = batch_loss(model, inp, mask, lab, fc)
-            (raw_loss / args.grad_accum).backward()
-            running_loss += float(raw_loss.detach().item())
+            if args.rigtrain:
+                raw_loss, _ = sft_batch(model, b, pad_id, accumulation=args.grad_accum)
+                running_loss += raw_loss.double()
+            else:
+                inp, mask, lab, fc = collate_batch(b, pad_id, device)
+                raw_loss, _ = batch_loss(model, inp, mask, lab, fc)
+                (raw_loss / args.grad_accum).backward()
+                running_loss += float(raw_loss.detach().item())
             running_n += 1
+            train_examples += len(b)
+            supervised_tokens += sum(len(ids) - p for ids, p in b)
             micro_in_accum += 1
 
             if micro_in_accum >= args.grad_accum:
@@ -634,7 +657,8 @@ def main() -> int:
                     pg["lr"] = base_lr * lr_mult
 
                 torch.nn.utils.clip_grad_norm_(
-                    [p for p in model.parameters() if p.requires_grad], 1.0
+                    [p for p in model.parameters() if p.requires_grad], 1.0,
+                    error_if_nonfinite=args.rigtrain or args.fp16_base,
                 )
                 opt.step()
                 opt.zero_grad(set_to_none=True)
@@ -654,13 +678,13 @@ def main() -> int:
                     print(f"  [SNAP] Saved intermediate adapter -> {snap_dir}", flush=True)
 
                 if is_snap or opt_step % 25 == 0 or opt_step == total_opt_steps:
-                    avg_tr = running_loss / max(1, running_n)
+                    avg_tr = float(running_loss) / max(1, running_n)
                     running_loss = 0.0
                     running_n = 0
                     peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
                     elapsed_s = time.perf_counter() - t0
                     if is_snap or opt_step % 100 == 0 or opt_step == total_opt_steps:
-                        vl = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch)
+                        vl = eval_val(model, val_data, pad_id, device, batch_size=args.micro_batch, rigtrain=args.rigtrain)
                         history.append({"step": opt_step, "train_loss": round(avg_tr, 4), "val_loss": round(vl, 4)})
                         best_tag = ""
                         if vl < best_val_loss and args.mode in ("lora-bf16", "qlora-4bit"):
@@ -778,12 +802,17 @@ def main() -> int:
         "adam_lr": args.adam_lr if args.mode == "full-muon" else None,
         "eff_batch": eff_batch,
         "opt_steps": opt_step,
+        "train_examples": train_examples,
+        "supervised_tokens": supervised_tokens,
+        "val_examples": len(val_data),
         "best_val_step": best_val_step,
         "best_val_loss": round(best_val_loss, 4),
         "resume_adapter": args.resume_adapter or None,
         "seed": args.seed,
         "peak_vram_gib": peak_vram_gib,
         "train_elapsed_s": train_elapsed_s,
+        "rigtrain": args.rigtrain,
+        "fp16_base": args.fp16_base,
         "history": history,
         "ggufs": ggufs,
     }
